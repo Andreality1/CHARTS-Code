@@ -1,0 +1,11 @@
+{
+  "host": "127.0.0.1",
+  "port": 8791,
+  "mapping_name": "Local\\GoldOrderBridge",
+  "params_file": "params.json",
+  "market_file": "C:/Users/Elity/AppData/Roaming/MetaQuotes/Terminal/50CA3DFB510CC5A8F28B48D1BF2A5702/MQL4/Files/market.csv",
+  "trades_file": "C:/Users/Elity/AppData/Roaming/MetaQuotes/Terminal/50CA3DFB510CC5A8F28B48D1BF2A5702/MQL4/Files/trades.csv",
+  "bars_file": "C:/Users/Elity/AppData/Roaming/MetaQuotes/Terminal/50CA3DFB510CC5A8F28B48D1BF2A5702/MQL4/Files/bars.csv",
+  "results_file": "C:/Users/Elity/AppData/Roaming/MetaQuotes/Terminal/50CA3DFB510CC5A8F28B48D1BF2A5702/MQL4/Files/orders_results.csv",
+  "heartbeat_timeout_seconds": 10
+}

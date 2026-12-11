@@ -1,0 +1,13 @@
+LIBRARY GoldOrderBridge
+EXPORTS
+    GB_Version
+    GB_Open
+    GB_Close
+    GB_ReadParams
+    GB_ReadSignal
+    GB_WaitSignal
+    GB_Ack
+    GB_Heartbeat
+    GB_HubAge
+    GB_NowUs
+    GB_PostResult

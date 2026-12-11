@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MT5 chart - tests</title>
+<style>
+  body { background: #0d0d0d; color: #c3c2b7; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; margin: 24px; }
+  h1 { color: #f0efec; font-size: 18px; margin: 0 0 8px; }
+  #summary { font-weight: 600; margin: 0 0 12px; color: #898781; }
+  #summary.pass { color: #0ca30c; }
+  #summary.fail { color: #e66767; }
+  li.fail { color: #e66767; }
+  p.note { color: #898781; }
+  code { font: 13px Consolas, "Cascadia Mono", monospace; }
+</style>
+</head>
+<body>
+<h1>Chart tests</h1>
+<p id="summary">running...</p>
+<ol id="results"></ol>
+<p class="note">These check the chart arithmetic in <code>chart_math.js</code>. The Python tests in <code>test_web_bridge.py</code> check the bridge.</p>
+<script src="/chart_math.js"></script>
+<script>
+(function () {
+  "use strict";
+  const M = window.ChartMath;
+  const results = [];
+
+  function check(name, fn) {
+    try {
+      fn();
+      results.push({ name, ok: true });
+    } catch (err) {
+      results.push({ name, ok: false, why: err && err.message ? err.message : String(err) });
+    }
+  }
+  function same(actual, expected, what) {
+    if (actual !== expected) {
+      throw new Error(`${what || "value"}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+    }
+  }
+  function near(actual, expected, what, tol) {
+    const t = tol === undefined ? 1e-6 : tol;
+    if (!(Math.abs(actual - expected) <= t)) {
+      throw new Error(`${what || "value"}: expected about ${expected}, got ${actual}`);
+    }
+  }
+  function yes(condition, what) {
+    if (!condition) throw new Error(`${what} is false`);
+  }
+
+  const box = { left: 10, top: 100, right: 510, bottom: 500 };
+  const bar = (t, o, h, l, c) => ({ t, o, h, l, c, v: 1 });
+
+  check("price range keeps every price inside, with a 6 % margin", () => {
+    const r = M.priceRange([10, 20], 1);
+    near(r.lo, 9.4, "lo");
+    near(r.hi, 20.6, "hi");
+  });
+  check("price range is never narrower than the minimum span", () => {
+    const r = M.priceRange([5, 5], 2);
+    yes(r.hi - r.lo >= 2 - 1e-9, "span >= minimum");
+    yes(r.lo < 5 && r.hi > 5, "5 inside the range");
+  });
+  check("price scale puts high on top and low at the bottom", () => {
+    near(M.yOf(20, 10, 20, box), box.top, "high on top");
+    near(M.yOf(10, 10, 20, box), box.bottom, "low at the bottom");
+    near(M.yOf(15, 10, 20, box), (box.top + box.bottom) / 2, "middle");
+  });
+  check("a price at a screen y is the inverse of yOf", () => {
+    const scene = { box, lo: 10, hi: 20 };
+    near(M.priceAt(scene, M.yOf(13.5, 10, 20, box)), 13.5, "round trip");
+  });
+  check("a rising candle has its edges at the bar's prices", () => {
+    const [c] = M.candles([bar(1, 10, 14, 8, 12)], 8, 14, box);
+    yes(c.up, "rising");
+    near(c.wickTop, box.top, "high is on the top edge");
+    near(c.wickBottom, box.bottom, "low is on the bottom edge");
+    near(c.bodyTop, M.yOf(12, 8, 14, box), "body top at the close");
+    near(c.bodyBottom, M.yOf(10, 8, 14, box), "body bottom at the open");
+  });
+  check("a falling candle is down, and a flat bar keeps a visible body", () => {
+    const [down] = M.candles([bar(1, 12, 13, 9, 10)], 9, 13, box);
+    yes(!down.up, "falling");
+    const [flat] = M.candles([bar(1, 11, 11, 11, 11)], 10, 12, box);
+    yes(flat.bodyBottom - flat.bodyTop >= 1, "flat body is at least 1 px");
+  });
+  check("labels far apart stay put; close ones are pushed apart, keeping their order", () => {
+    same(JSON.stringify(M.apart(100, 200, 14)), JSON.stringify([100, 200]), "far apart");
+    const [a, b] = M.apart(100, 101, 14);
+    near(b - a, 14, "gap");
+    near((a + b) / 2, 100.5, "centre");
+    const [c, d] = M.apart(101, 100, 14);
+    near(c - d, 14, "order kept");
+  });
+  check("candles are spaced left to right inside the box", () => {
+    const bars = [bar(1, 10, 11, 9, 10.5), bar(2, 10, 11, 9, 10.5), bar(3, 10, 11, 9, 10.5)];
+    const xs = M.candles(bars, 9, 11, box).map((c) => c.x);
+    same(JSON.stringify(xs), JSON.stringify([...xs].sort((p, q) => p - q)), "order");
+    yes(xs.every((x) => x > box.left && x < box.right), "inside the box");
+    same(M.candles([], 9, 11, box).length, 0, "no bars");
+  });
+  check("times and prices are formatted for the page", () => {
+    same(M.utcClock(1700000000123), "22:13:20.123", "clock");
+    same(M.utcHm(1700000000), "22:13", "hh:mm");
+    same(M.formatPrice(2650.2, 3), "2650.200", "price");
+    same(M.formatMs(0.25), "0.25 ms", "ms");
+    same(M.formatMs(null), "-", "no ms");
+  });
+
+  const quote = { bid: 2651.0, ask: 2651.3, spread_points: 30, time_msc: 1700000120500 };
+  const forming = { t: 1700000120, o: 2650.2, h: 2651.5, l: 2650.0, c: 2651.0, v: 4 };
+  const closed = [bar(1700000000, 2650.0, 2650.6, 2649.8, 2650.4), bar(1700000060, 2650.4, 2651.0, 2650.2, 2650.2)];
+  const state = { status: "live", note: "", digits: 3, point: 0.001, quote, forming, bars: closed, ticks: [] };
+  const closeAsk = { ...state, quote: { ...quote, ask: quote.bid + 0.01 } };
+
+  check("the scene has one candle per bar plus the forming bar, the forming one last", () => {
+    const s = M.buildScene(state, 800, 400);
+    same(s.kind, "chart", "kind");
+    same(s.candles.length, 3, "candles");
+    same(s.candles[2].forming, true, "forming flag on the newest");
+    same(s.candles[0].forming, false, "closed flag on the oldest");
+  });
+  check("bid and ask labels stay at least the label gap apart when the prices are close", () => {
+    const s = M.buildScene(closeAsk, 800, 400);
+    yes(Math.abs(s.bid.labelY - s.ask.labelY) >= M.LABEL_GAP_PX - 0.01, "label gap");
+  });
+  check("grid labels next to a bid or ask label are left out", () => {
+    const s = M.buildScene(closeAsk, 800, 400);
+    for (const g of s.gridLines) {
+      if (!g.showLabel) continue;
+      yes(Math.abs(g.y - s.bid.labelY) >= M.LABEL_CLEARANCE_PX, "clear of the bid label");
+      yes(Math.abs(g.y - s.ask.labelY) >= M.LABEL_CLEARANCE_PX, "clear of the ask label");
+    }
+  });
+  check("the scene reports waiting without a quote, and no-bars without bars", () => {
+    same(M.buildScene({ ...state, quote: null }, 800, 400).kind, "waiting", "no quote");
+    const empty = { t: 0, o: 0, h: 0, l: 0, c: 0, v: 0 };
+    same(M.buildScene({ ...state, bars: [], forming: empty }, 800, 400).kind, "no-bars", "no bars");
+  });
+  check("indexAt maps a pointer to the candle under it, and -1 outside the candles", () => {
+    const s = M.buildScene(state, 800, 400);
+    same(M.indexAt(s, s.candles[1].x), 1, "middle candle");
+    same(M.indexAt(s, s.box.left - 5), -1, "left of the chart");
+    same(M.indexAt(s, s.box.right + 5), -1, "right of the chart");
+  });
+  check("time labels appear every few bars; the first one is on the oldest visible bar", () => {
+    const many = [];
+    for (let i = 0; i < 200; i++) many.push(bar(1700000000 + 60 * i, 2650, 2651, 2649, 2650.5));
+    const s = M.buildScene({ ...state, bars: many, forming: null }, 800, 400);
+    yes(s.timeLabels.length >= 2, "several labels");
+    near(s.timeLabels[0].x, s.candles[0].x, "first label position");
+    same(s.timeLabels[0].text, M.utcHm(1700000000 + 60 * (200 - M.VISIBLE_BARS)), "first visible label");
+  });
+  check("the chart draws the newest 120 closed bars and the forming bar", () => {
+    const many = [];
+    for (let i = 0; i < 300; i++) many.push(bar(1700000000 + 60 * i, 2650, 2651, 2649, 2650.5));
+    const s = M.buildScene({ ...state, bars: many, forming }, 800, 400);
+    same(M.VISIBLE_BARS, 120, "visible bars");
+    same(s.candles.length, 121, "120 closed plus the forming bar");
+    same(s.candles[s.candles.length - 1].forming, true, "the forming bar is the newest");
+  });
+
+  const summary = document.getElementById("summary");
+  const list = document.getElementById("results");
+  const failed = results.filter((r) => !r.ok).length;
+  summary.textContent = failed ? `${failed} of ${results.length} failed` : `all ${results.length} passed`;
+  summary.className = failed ? "fail" : "pass";
+  for (const r of results) {
+    const li = document.createElement("li");
+    li.className = r.ok ? "" : "fail";
+    li.textContent = (r.ok ? "PASS  " : "FAIL  ") + r.name + (r.ok ? "" : ` - ${r.why}`);
+    list.append(li);
+  }
+})();
+</script>
+</body>
+</html>

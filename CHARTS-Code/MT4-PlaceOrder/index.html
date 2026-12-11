@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gold orders</title>
+<style>
+  :root { --bg:#f5f5f2; --panel:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#d9d9d3;
+          --buy:#1f7a4d; --sell:#b3362b; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg:#15161a; --panel:#1f2026; --ink:#ecebe6; --muted:#9a9a93;
+                                      --line:#34353c; --buy:#3fbf7f; --sell:#e06b5e; }
+  }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui, "Segoe UI", Arial, sans-serif; }
+  main { max-width:1080px; margin:0 auto; padding:16px; }
+  h1 { font-size:20px; margin:8px 0 12px; }
+  h2 { font-size:15px; margin:0 0 8px; }
+  .layout { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; }
+  @media (min-width:900px) { .layout { grid-template-columns:340px minmax(0,1fr); column-gap:16px; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:12px; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:3px 0; }
+  .muted { color:var(--muted); }
+  .mono { font-family:ui-monospace, Consolas, monospace; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--muted); margin-right:6px; vertical-align:middle; }
+  .dot.ok { background:var(--buy); }
+  .dot.bad { background:var(--sell); }
+  label { display:grid; gap:4px; color:var(--muted); font-size:13px; margin-bottom:10px; }
+  input { font:16px ui-monospace, Consolas, monospace; padding:8px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink); }
+  .buttons { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; }
+  button { font:700 17px system-ui, sans-serif; padding:12px; border-radius:8px; border:2px solid; background:transparent; cursor:pointer; }
+  button:disabled { opacity:.45; cursor:default; }
+  .buy { border-color:var(--buy); color:var(--buy); }
+  .sell { border-color:var(--sell); color:var(--sell); }
+  .switch { font:14px system-ui, sans-serif; padding:6px 12px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--ink); cursor:pointer; }
+  #hint { min-height:1.4em; margin:8px 0 0; font-size:14px; }
+  #message { min-height:1.4em; margin:10px 0 0; }
+  .bad-text { color:var(--sell); }
+  .good-text { color:var(--buy); }
+  .note { font-size:13px; color:var(--muted); margin:8px 0 12px; }
+  .note.stale { color:var(--sell); }
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font:13px/1.3 ui-monospace, Consolas, monospace; }
+  th, td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+  th { font:600 12px system-ui, sans-serif; color:var(--muted); }
+  th:first-child, td:first-child { text-align:left; }
+  .side-buy { color:var(--buy); font-weight:700; }
+  .side-sell { color:var(--sell); font-weight:700; }
+  .pl-plus { color:var(--buy); }
+  .pl-minus { color:var(--sell); }
+  .close-btn { font:600 13px system-ui, sans-serif; padding:4px 10px; border:1px solid var(--sell); border-radius:6px; color:var(--sell); }
+  .close-all { font:600 14px system-ui, sans-serif; padding:6px 12px; border:1px solid var(--sell); border-radius:6px; color:var(--sell); }
+  .empty { color:var(--muted); font-size:14px; padding:8px 0 0; }
+  .banner { font:700 14px system-ui, sans-serif; padding:8px 12px; margin:0 0 12px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--muted); }
+  .banner.demo { border-color:var(--buy); color:var(--buy); }
+  .banner.real { border-color:var(--sell); color:var(--sell); }
+  .banner.stop { border-color:var(--line); color:var(--muted); }
+  .check { display:flex; align-items:center; gap:8px; font:15px system-ui, sans-serif; color:var(--ink); margin:10px 0 4px; }
+  .check input { width:18px; height:18px; margin:0; padding:0; }
+  .run { border-top:1px solid var(--line); padding:10px 0 4px; }
+</style>
+</head>
+<body>
+<main>
+  <div id="account" class="banner stop">Waiting for MT4...</div>
+  <h1 id="title">Gold orders</h1>
+
+  <div class="layout">
+    <div>
+      <div class="card">
+        <div class="row"><span>Hub</span><span><span class="dot ok"></span>running</span></div>
+        <div class="row"><span>MT4 EA</span><span id="ea"><span class="dot"></span>checking...</span></div>
+      </div>
+
+      <div class="card">
+        <h2>Account type: you mark it</h2>
+        <p class="muted" style="font-size:13px; margin:0 0 4px">Orders are sent only while the marked account type has its toggle ON and its checkbox ticked. Turning on one type turns the other off. The page does not check MT4's account: you confirm it.</p>
+        <div class="run">
+          <div class="row"><span><b>DEMO account</b></span><button class="switch" id="run-demo" type="button" disabled>DEMO toggle: OFF</button></div>
+          <label class="check"><input id="allow-demo" type="checkbox"> I confirm this is the DEMO account</label>
+        </div>
+        <div class="run">
+          <div class="row"><span><b>REAL account</b></span><button class="switch" id="run-real" type="button" disabled>REAL toggle: OFF</button></div>
+          <label class="check"><input id="allow-real" type="checkbox"> I confirm this is the REAL account</label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Price from MT4</h2>
+        <div id="market" class="muted">Waiting for MT4...</div>
+      </div>
+
+      <div class="card">
+        <label>Volume (lots)<input id="volume" type="number" step="0.01" min="0.01" value="0.01"></label>
+        <label>Stop loss, dollars from the price (0 = no stop)<input id="stop" type="number" step="0.01" min="0" value="10"></label>
+        <label>Take profit, dollars from the price (0 = no take)<input id="take" type="number" step="0.01" min="0" value="10"></label>
+        <p id="hint" class="muted"></p>
+        <div class="buttons">
+          <button class="buy" id="buy" type="button" disabled>BUY</button>
+          <button class="sell" id="sell" type="button" disabled>SELL</button>
+        </div>
+        <p id="message" class="muted"></p>
+      </div>
+
+      <div class="card">
+        <h2>Last order or close</h2>
+        <div id="last" class="muted">No order yet.</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div class="row"><h2>Open orders</h2><button id="close-all" class="close-all" type="button" disabled>Close all</button></div>
+        <p id="close-all-status" class="note"></p>
+        <div class="table-wrap">
+          <table>
+            <thead id="open-head"></thead>
+            <tbody id="open-body"></tbody>
+          </table>
+        </div>
+        <div id="open-empty" class="empty">No open orders.</div>
+      </div>
+
+      <div class="card">
+        <h2>Closed orders</h2>
+        <div class="table-wrap">
+          <table>
+            <thead id="closed-head"></thead>
+            <tbody id="closed-body"></tbody>
+          </table>
+        </div>
+        <div id="closed-empty" class="empty">No closed orders yet.</div>
+      </div>
+
+      <div class="card">
+        <h2>Placed from this page</h2>
+        <div class="table-wrap">
+          <table>
+            <thead id="placed-head"></thead>
+            <tbody id="placed-body"></tbody>
+          </table>
+        </div>
+        <div id="placed-empty" class="empty">No orders sent from this page yet.</div>
+        <p class="note">Read from GoldOrderEA's result file; the sent time is PC time. Open or closed follows MT4's list while GoldOrderEA is on the chart.</p>
+      </div>
+
+      <p id="trades-note" class="note">Times are MT4 server time. Only this EA's orders are listed.</p>
+    </div>
+  </div>
+
+  <p class="muted" style="font-size:13px">Orders go to MT4 while an account type is marked. Closing always works.</p>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let statusLoaded = false; // the hub has answered at least once
+  let values = {};          // what the hub holds: run_demo, allow_demo, run_real, allow_real, order_account, ...
+  let running = 0;          // the account type that runs: 0 nothing, 1 DEMO, 2 REAL
+  let market = null;        // the EA's bid, ask and account, or null
+  let busy = false;         // a request to the hub is in flight
+  let pending = false;      // an order or close is waiting for the EA
+  let waitingFor = null;    // signal id of the order or close this page sent, until the EA answers
+  let closingNow = false;   // a Close all is running on the hub
+  let openCount = 0;        // orders on the open list (0 while MT4's list is missing)
+
+  const money = (v) => (typeof v === 'number' && Number.isFinite(v)) ? v.toFixed(2) : '-';
+  const signed = (v) => (typeof v === 'number' && Number.isFinite(v)) ? (v > 0 ? '+' : '') + v.toFixed(2) : '-';
+  const plClass = (v) => (v > 0 ? 'pl-plus' : (v < 0 ? 'pl-minus' : ''));
+
+  async function api(path, body) {
+    const options = body === undefined ? {} : {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
+    };
+    try {
+      const response = await fetch(path, options);
+      const data = await response.json().catch(() => ({}));
+      return { ok: response.ok, data };
+    } catch (err) {
+      return { ok: false, data: { error: 'The hub is not answering.' } };
+    }
+  }
+
+  // The message for the EA's answer to an order or close this page sent.
+  function outcomeText(c) {
+    const ticket = c.ticket ? ` (ticket ${c.ticket})` : '';
+    if (c.status === 'placed') return `Placed${ticket} at ${money(c.fill_price)}.`;
+    if (c.status === 'closed') return `Closed${ticket} at ${money(c.fill_price)}.`;
+    if (c.status === 'refused') return `Refused${ticket}: ${c.reason}`;
+    if (c.status === 'mismatch') return `Check in MT4${ticket}: ${c.reason}`;
+    return `The broker did not accept it${ticket}: ${c.reason}`;
+  }
+
+  function errorText(d) {
+    return d.error || Object.entries(d.errors || {}).map(([k, v]) => `${k} ${v}`).join('; ') || 'Refused.';
+  }
+
+  function say(text, bad) {
+    $('message').textContent = text;
+    $('message').className = bad ? 'bad-text' : 'muted';
+  }
+
+  function row(label, value) {
+    const div = document.createElement('div');
+    div.className = 'row';
+    const a = document.createElement('span');
+    a.className = 'muted';
+    a.textContent = label;
+    const b = document.createElement('span');
+    b.className = 'mono';
+    b.textContent = value;
+    div.append(a, b);
+    return div;
+  }
+
+  // What BUY and SELL will send, from the bid and ask at this moment.
+  function preview(stop, take) {
+    const buyStop = stop > 0 ? money(market.ask - stop) : 'none';
+    const buyTake = take > 0 ? money(market.ask + take) : 'none';
+    const sellStop = stop > 0 ? money(market.bid + stop) : 'none';
+    const sellTake = take > 0 ? money(market.bid - take) : 'none';
+    return `BUY sends stop ${buyStop} and take ${buyTake} (from the ask ${money(market.ask)}). ` +
+           `SELL sends stop ${sellStop} and take ${sellTake} (from the bid ${money(market.bid)}).`;
+  }
+
+  function formValid() {
+    const volume = Number($('volume').value);
+    const stop = Number($('stop').value);
+    const take = Number($('take').value);
+    return volume >= 0.01 && stop >= 0 && take >= 0 && Number.isFinite(stop) && Number.isFinite(take);
+  }
+
+  function priceReady() {
+    return !!(market && market.fresh);
+  }
+
+  // BUY and SELL need a marked account type, a filled-in form and nothing else in flight. Closing needs only that
+  // nothing else is in flight. The page never checks which account MT4 is on: the person marks it.
+  function updateButtons() {
+    const idle = !busy && !pending && !closingNow;
+    $('buy').disabled = $('sell').disabled = !(idle && running !== 0 && formValid());
+    for (const btn of document.querySelectorAll('.close-btn')) btn.disabled = !idle;
+    $('close-all').disabled = !(idle && openCount > 0);
+  }
+
+  // The two rows: a toggle and a checkbox each. The checkbox is always available: the person confirms the account.
+  function renderRuns() {
+    for (const kind of ['demo', 'real']) {
+      const on = values['run_' + kind] === 1;
+      const ticked = values['allow_' + kind] === 1;
+      $('run-' + kind).textContent = `${kind.toUpperCase()} toggle: ${on ? 'ON' : 'OFF'}`;
+      $('run-' + kind).disabled = !statusLoaded;
+      $('allow-' + kind).checked = ticked;
+      $('allow-' + kind).disabled = !statusLoaded;
+    }
+  }
+
+  // The banner: the account type the person marked, or what is missing before orders can go.
+  function renderBanner() {
+    const banner = $('account');
+    if (!statusLoaded) {
+      banner.className = 'banner stop';
+      banner.textContent = 'Checking the hub...';
+      return;
+    }
+    if (running !== 0) {
+      const name = running === 1 ? 'DEMO' : 'REAL';
+      banner.className = running === 1 ? 'banner demo' : 'banner real';
+      banner.textContent = `${name} is marked: orders go to MT4. Check that MT4 shows the ${name} account.`;
+      return;
+    }
+    banner.className = 'banner stop';
+    const half = ['demo', 'real'].find((kind) => (values['run_' + kind] === 1) !== (values['allow_' + kind] === 1));
+    if (half) {
+      const name = half.toUpperCase();
+      banner.textContent = values['run_' + half] === 1
+        ? `${name} toggle is on, but its checkbox is not ticked. Orders stay off until both are on.`
+        : `${name} checkbox is ticked, but its toggle is off. Orders stay off until both are on.`;
+    } else {
+      banner.textContent = 'Nothing is marked: switch on DEMO or REAL and tick its checkbox to send orders.';
+    }
+  }
+
+  function renderMarket() {
+    $('title').textContent = market && market.symbol ? `Gold orders (${market.symbol})` : 'Gold orders';
+    const box = $('market');
+    box.replaceChildren();
+    if (!priceReady()) {
+      box.textContent = 'No price from MT4 yet.';
+    } else {
+      box.append(
+        row('Bid', money(market.bid)),
+        row('Ask', money(market.ask)),
+        row('Last price update', `${Math.round(market.last_tick_age_s)} s ago`),
+      );
+    }
+    if (running === 0) {
+      $('hint').textContent = 'Nothing is marked, so orders stay off. Closing still works.';
+    } else if (!formValid()) {
+      $('hint').textContent = 'Enter the volume (at least 0.01), and the stop and take in dollars (0 = none).';
+    } else if (priceReady()) {
+      const stop = Number($('stop').value);
+      const take = Number($('take').value);
+      const notes = [];
+      if (stop === 0) notes.push('No stop: you close the trade yourself.');
+      if (take === 0) notes.push('No take profit: you close the trade yourself.');
+      $('hint').textContent = preview(stop, take) + (notes.length ? ' ' + notes.join(' ') : '');
+    } else {
+      $('hint').textContent = 'No price yet: the order is still sent, and GoldOrderEA takes it when it runs.';
+    }
+    updateButtons();
+  }
+
+  async function refreshMarket() {
+    const r = await api('/api/market');
+    market = r.ok ? r.data : null;
+    renderMarket();
+  }
+
+  // Sends BUY or SELL with the volume, stop and take typed on this page.
+  async function order(side) {
+    busy = true;
+    updateButtons();
+    const r = await api('/api/signal', {
+      side,
+      volume: Number($('volume').value),
+      stop_distance: Number($('stop').value),
+      take_distance: Number($('take').value),
+    });
+    busy = false;
+    if (!r.ok) {
+      say(errorText(r.data), true);
+      updateButtons();
+      return;
+    }
+    pending = true;
+    waitingFor = r.data.signal_id;
+    say(`${side.toUpperCase()} sent (signal ${r.data.signal_id}). Waiting for MT4...`);
+    updateButtons();
+    refreshStatus();
+  }
+
+  // Closes one open order of this EA at market. Closing never needs a toggle or a checkbox.
+  async function closeOrder(ticket) {
+    busy = true;
+    updateButtons();
+    const r = await api('/api/close', { ticket });
+    busy = false;
+    if (!r.ok) {
+      say(`Close of ticket ${ticket} not sent: ${errorText(r.data)}`, true);
+      updateButtons();
+      return;
+    }
+    pending = true;
+    waitingFor = r.data.signal_id;
+    say(`Close sent for ticket ${ticket} (signal ${r.data.signal_id}). Waiting for MT4...`);
+    updateButtons();
+    refreshStatus();
+  }
+
+  // Close all: the hub closes every open order on the list one at a time and reports each answer here.
+  async function closeAll() {
+    busy = true;
+    updateButtons();
+    const r = await api('/api/close_all', {});
+    busy = false;
+    if (!r.ok) {
+      say(errorText(r.data), true);
+      updateButtons();
+      return;
+    }
+    closingNow = true;
+    say(`Closing ${r.data.total} order(s), one after another.`);
+    refreshClosing();
+    updateButtons();
+  }
+
+  function closeAllText(c) {
+    if (c.running) return `Closing: ${c.done} of ${c.total} done.`;
+    if (!c.results.length) return '';
+    const closed = c.results.filter((x) => x.status === 'closed').length;
+    const left = c.results.filter((x) => x.status !== 'closed').map((x) => `${x.ticket} (${x.reason})`);
+    return `Closed ${closed} of ${c.total}.` + (left.length ? ` Not closed: ${left.join('; ')}.` : '');
+  }
+
+  // The progress of Close all, read while it runs and after it ends.
+  async function refreshClosing() {
+    const r = await api('/api/close_all');
+    if (!r.ok) return;
+    closingNow = r.data.running;
+    $('close-all-status').textContent = closeAllText(r.data);
+    updateButtons();
+  }
+
+  $('close-all').onclick = closeAll;
+  $('buy').onclick = () => order('buy');
+  $('sell').onclick = () => order('sell');
+  $('volume').oninput = renderMarket;
+  $('stop').oninput = renderMarket;
+  $('take').oninput = renderMarket;
+
+  // A toggle switches its account type on or off. Turning it on turns the other account type off.
+  async function toggleRow(kind) {
+    const want = values['run_' + kind] !== 1;
+    const r = await api('/api/parameters', { values: { ['run_' + kind]: want } });
+    if (!r.ok) { say(errorText(r.data), true); return; }
+    say(`${kind.toUpperCase()} toggle: ${want ? 'ON' : 'OFF'}.`);
+    refreshStatus();
+  }
+
+  // A checkbox allows orders on the account MT4 is logged into. The hub records that account when it is ticked.
+  async function tickRow(kind) {
+    const box = $('allow-' + kind);
+    const want = box.checked;
+    const r = await api('/api/parameters', { values: { ['allow_' + kind]: want } });
+    if (!r.ok) { say(errorText(r.data), true); renderRuns(); return; }
+    say(want ? `${kind.toUpperCase()} checkbox ticked: you confirmed this account type.`
+             : `${kind.toUpperCase()} checkbox cleared.`);
+    refreshStatus();
+  }
+
+  $('run-demo').onclick = () => toggleRow('demo');
+  $('run-real').onclick = () => toggleRow('real');
+  $('allow-demo').onchange = () => tickRow('demo');
+  $('allow-real').onchange = () => tickRow('real');
+
+  async function refreshStatus() {
+    const r = await api('/api/status');
+    if (!r.ok) return;
+    const s = r.data;
+    statusLoaded = true;
+    const connected = s.bridge.connected;
+    $('ea').replaceChildren();
+    const dot = document.createElement('span');
+    dot.className = 'dot ' + (connected ? 'ok' : 'bad');
+    $('ea').append(dot, connected ? 'connected' : 'not seen (attach GoldOrderEA to the chart)');
+    values = s.parameters.values;
+    running = s.trading_on ? (Number(values.environment) || 0) : 0;
+    pending = s.bridge.signal_pending;
+    renderRuns();
+    renderBanner();
+    renderMarket();
+  }
+
+  async function refreshLast() {
+    const r = await api('/api/confirmation');
+    if (!r.ok) return;
+    const c = r.data;
+    if (waitingFor !== null && c.signal_id === waitingFor) {
+      waitingFor = null;
+      say(outcomeText(c), !(c.status === 'placed' || c.status === 'closed'));
+    }
+    const box = $('last');
+    box.replaceChildren();
+    if (c.status === 'none') { box.textContent = 'No order yet.'; return; }
+    box.append(row('Result', c.status), row('Ticket', c.ticket ?? '-'), row('Volume', c.volume ?? '-'));
+    if (c.status === 'closed') {
+      box.append(row('Close price', money(c.fill_price)));
+    } else {
+      box.append(
+        row('Fill price', money(c.fill_price)),
+        row('Stop loss', c.stop_loss ? money(c.stop_loss) : 'none'),
+        row('Take profit', c.take_profit ? money(c.take_profit) : 'none'),
+      );
+    }
+    if (c.reason) {
+      const p = document.createElement('p');
+      p.className = (c.status === 'placed' || c.status === 'closed') ? 'muted' : 'bad-text';
+      p.textContent = c.reason;
+      box.append(p);
+    }
+    if (c.latency) {
+      for (const [k, v] of Object.entries(c.latency)) box.append(row(k.replace(/_/g, ' '), v));
+    }
+  }
+
+  // ---- order tables -------------------------------------------------------
+  // Rows are kept by ticket and only their text changes, so a redraw never swallows a click.
+  const OPEN_COLUMNS = [
+    { title: 'Ticket', text: (t) => String(t.ticket) },
+    { title: 'Side', text: (t) => t.side.toUpperCase(), cls: (t) => 'side-' + t.side },
+    { title: 'Lots', text: (t) => t.lots.toFixed(2) },
+    { title: 'Opened', text: (t) => t.open_time || '-' },
+    { title: 'Price', text: (t) => money(t.open_price) },
+    { title: 'Stop', text: (t) => money(t.stop_loss) },
+    { title: 'Take', text: (t) => money(t.take_profit) },
+    { title: 'Profit', text: (t) => signed(t.profit), cls: (t) => plClass(t.profit) },
+  ];
+  const CLOSED_COLUMNS = [
+    { title: 'Ticket', text: (t) => String(t.ticket) },
+    { title: 'Side', text: (t) => t.side.toUpperCase(), cls: (t) => 'side-' + t.side },
+    { title: 'Lots', text: (t) => t.lots.toFixed(2) },
+    { title: 'Opened', text: (t) => t.open_time || '-' },
+    { title: 'Price', text: (t) => money(t.open_price) },
+    { title: 'Closed', text: (t) => t.close_time || '-' },
+    { title: 'Close price', text: (t) => money(t.close_price) },
+    { title: 'Profit', text: (t) => signed(t.profit), cls: (t) => plClass(t.profit) },
+    { title: 'Stop', text: (t) => money(t.stop_loss) },
+    { title: 'Take', text: (t) => money(t.take_profit) },
+  ];
+  const openRows = new Map();     // ticket -> table row
+  const closedRows = new Map();
+  const placedRows = new Map();
+  const PLACED_COLUMNS = [
+    { title: 'Ticket', text: (t) => String(t.ticket) },
+    { title: 'Side', text: (t) => t.side.toUpperCase(), cls: (t) => 'side-' + t.side },
+    { title: 'Lots', text: (t) => t.lots.toFixed(2) },
+    { title: 'Sent (PC time)', text: (t) => t.placed_time || '-' },
+    { title: 'Price', text: (t) => money(t.open_price) },
+    { title: 'Stop', text: (t) => money(t.stop_loss) },
+    { title: 'Take', text: (t) => money(t.take_profit) },
+    { title: 'Result', text: (t) => (t.close_price ? `${t.result} at ${money(t.close_price)}` : t.result) },
+  ];
+
+  function buildHead(thead, columns, withAction) {
+    const tr = document.createElement('tr');
+    for (const c of columns) {
+      const th = document.createElement('th');
+      th.textContent = c.title;
+      tr.append(th);
+    }
+    if (withAction) tr.append(document.createElement('th'));
+    thead.append(tr);
+  }
+
+  // One click closes the order at once.
+  function closeButton(ticket) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'close-btn';
+    btn.textContent = 'Close';
+    btn.onclick = () => closeOrder(ticket);
+    return btn;
+  }
+
+  function syncTable(tbody, items, columns, rows, withClose) {
+    const live = new Set();
+    for (const item of items) {
+      live.add(item.ticket);
+      let tr = rows.get(item.ticket);
+      if (!tr) {
+        tr = document.createElement('tr');
+        for (let i = 0; i < columns.length; i++) tr.append(document.createElement('td'));
+        if (withClose) {
+          const td = document.createElement('td');
+          td.append(closeButton(item.ticket));
+          tr.append(td);
+        }
+        rows.set(item.ticket, tr);
+      }
+      columns.forEach((c, i) => {
+        const td = tr.children[i];
+        td.textContent = c.text(item);
+        td.className = c.cls ? c.cls(item) : '';
+      });
+      tbody.append(tr);                       // same order as the hub sent
+    }
+    for (const [ticket, tr] of rows) {
+      if (!live.has(ticket)) {
+        tr.remove();
+        rows.delete(ticket);
+      }
+    }
+  }
+
+  async function refreshTrades() {
+    const r = await api('/api/trades');
+    if (!r.ok) return;
+    const d = r.data;
+    const note = $('trades-note');
+    note.textContent = d.fresh
+      ? "Times are MT4 server time. Only this EA's orders are listed."
+      : 'No trade list from MT4 right now. MT4 or GoldOrderEA may not be running, so these lists can be out of date. Times are MT4 server time.';
+    note.className = d.fresh ? 'note' : 'note stale';
+    syncTable($('open-body'), d.open, OPEN_COLUMNS, openRows, true);
+    syncTable($('closed-body'), d.closed, CLOSED_COLUMNS, closedRows, false);
+    syncTable($('placed-body'), d.placed || [], PLACED_COLUMNS, placedRows, false);
+    $('placed-empty').style.display = (d.placed && d.placed.length) ? 'none' : '';
+    const waiting = d.fresh ? '' : 'No trade list from MT4 yet.';
+    $('open-empty').textContent = waiting || 'No open orders.';
+    $('closed-empty').textContent = waiting || 'No closed orders yet.';
+    $('open-empty').style.display = d.open.length ? 'none' : '';
+    $('closed-empty').style.display = d.closed.length ? 'none' : '';
+    openCount = d.fresh ? d.open.length : 0;
+    updateButtons();
+  }
+
+  buildHead($('open-head'), OPEN_COLUMNS, true);
+  buildHead($('closed-head'), CLOSED_COLUMNS, false);
+  buildHead($('placed-head'), PLACED_COLUMNS, false);
+  refreshStatus();
+  refreshMarket();
+  refreshLast();
+  refreshTrades();
+  setInterval(refreshStatus, 2000);
+  setInterval(refreshMarket, 1000);
+  setInterval(refreshLast, 1000);
+  setInterval(refreshTrades, 1000);
+  setInterval(refreshClosing, 500);
+  refreshClosing();
+})();
+</script>
+</body>
+</html>

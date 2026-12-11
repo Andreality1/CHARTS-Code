@@ -1,0 +1,821 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gold orders</title>
+<style>
+  :root { --bg:#f5f5f2; --panel:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#d9d9d3;
+          --buy:#1f7a4d; --sell:#b3362b; --stop:#b26a00; --take:#2b6cb0; --wait:#a16207;
+          --flash:rgba(31,122,77,.22); }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg:#15161a; --panel:#1f2026; --ink:#ecebe6; --muted:#9a9a93;
+                                      --line:#34353c; --buy:#3fbf7f; --sell:#e06b5e; --stop:#f0a04b;
+                                      --take:#6aa6e8; --wait:#e2b04a; --flash:rgba(63,191,127,.25); }
+  }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui, "Segoe UI", Arial, sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:16px; }
+  h1 { font-size:20px; margin:0; }
+  h2 { font-size:15px; margin:0 0 8px; }
+  .top { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; margin:6px 0 12px; }
+  .top h1 { flex:1 1 auto; }
+  .chip { display:inline-flex; align-items:center; gap:6px; font-size:13px; border:1px solid var(--line);
+          border-radius:999px; padding:4px 10px; background:var(--panel); }
+  .zone { font:600 13px system-ui, sans-serif; padding:6px 12px; border:1px solid var(--line); border-radius:8px;
+          background:var(--panel); color:var(--ink); }
+  .banner { background:#fbe9e7; color:#8a1f15; border:1px solid #e9b2aa; border-radius:8px; padding:10px 12px; margin-bottom:12px; }
+  .banner[hidden] { display:none; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .banner { background:#3a1f1c; color:#ffb4a8; border-color:#6b2f28; }
+  }
+  .layout { display:grid; grid-template-columns:minmax(0,1fr); gap:0 16px; align-items:start; }
+  @media (min-width:980px) { .layout { grid-template-columns:350px minmax(0,1fr); } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:12px; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:3px 0; }
+  .card > .row > h2 { margin:0; }
+  .muted { color:var(--muted); }
+  .small { font-size:13px; }
+  .mono { font-family:ui-monospace, Consolas, monospace; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--muted); margin-right:6px; vertical-align:middle; flex:0 0 auto; }
+  .dot.ok { background:var(--buy); }
+  .dot.bad { background:var(--sell); }
+  .check { display:flex; gap:10px; align-items:flex-start; padding:7px 0; border-top:1px solid var(--line); }
+  .check:first-child { border-top:0; padding-top:0; }
+  .check .dot { margin:5px 0 0 0; }
+  .check.ok .dot { background:var(--buy); }
+  .check.wait .dot { background:var(--wait); }
+  .check.problem .dot { background:var(--sell); }
+  .check.info .dot { background:var(--muted); }
+  .check-name { font-weight:600; font-size:14px; }
+  .check-text { font-size:13px; color:var(--muted); }
+  .check.problem .check-text { color:var(--sell); }
+  label { display:grid; gap:4px; color:var(--muted); font-size:13px; margin-bottom:10px; }
+  input { font:16px ui-monospace, Consolas, monospace; padding:8px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink); }
+  .buttons { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; }
+  button { font:700 17px system-ui, sans-serif; padding:12px; border-radius:8px; border:2px solid; background:transparent; cursor:pointer; }
+  button:disabled { opacity:.45; cursor:default; }
+  .buy { border-color:var(--buy); color:var(--buy); }
+  .sell { border-color:var(--sell); color:var(--sell); }
+  .switch { font:14px system-ui, sans-serif; padding:6px 12px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--ink); cursor:pointer; }
+  #hint { min-height:1.4em; margin:8px 0 0; font-size:14px; }
+  #message { min-height:1.4em; margin:10px 0 0; }
+  .bad-text { color:var(--sell); }
+  #chart { width:100%; height:340px; display:block; touch-action:none; }
+  @media (max-width:600px) { #chart { height:260px; } }
+  .readout { min-height:3.4em; margin:8px 0 6px; font:13px/1.5 ui-monospace, Consolas, monospace; white-space:pre-line; }
+  .legend { font-size:12px; color:var(--muted); margin:0; }
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font:12px/1.3 ui-monospace, Consolas, monospace; }
+  th, td { padding:5px 6px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+  th { font:600 12px system-ui, sans-serif; color:var(--muted); }
+  th:first-child, td:first-child { text-align:left; }
+  .side-buy { color:var(--buy); font-weight:700; }
+  .side-sell { color:var(--sell); font-weight:700; }
+  .pl-plus { color:var(--buy); }
+  .pl-minus { color:var(--sell); }
+  .close-btn { font:600 13px system-ui, sans-serif; padding:4px 10px; border:1px solid var(--sell); border-radius:6px; color:var(--sell); }
+  .close-btn.armed { background:var(--sell); color:#fff; }
+  .empty { color:var(--muted); font-size:14px; padding:8px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <h1>Gold orders (XAUUSDm)</h1>
+    <span class="chip" id="chip-hub"><span class="dot"></span>Hub</span>
+    <span class="chip" id="chip-ea"><span class="dot"></span>MT4 EA</span>
+    <span class="chip" id="chip-live"><span class="dot"></span>Live</span>
+    <button class="zone" id="zone" type="button">Times: PC time</button>
+  </header>
+  <div id="banner" class="banner" hidden></div>
+
+  <div class="layout">
+    <div>
+      <section class="card">
+        <h2>Checks</h2>
+        <p class="muted small">Each line is one check: green is fine, amber is waiting, red needs an action, grey is information.</p>
+        <div id="checks"></div>
+      </section>
+
+      <section class="card">
+        <div class="row"><span>Trading</span><span><span id="trading" class="mono">...</span>&nbsp;<button class="switch" id="switch" type="button">Switch</button></span></div>
+        <p class="muted small">Off stops new orders only. Closing an order still works.</p>
+      </section>
+
+      <section class="card">
+        <h2>Price from MT4</h2>
+        <div id="market" class="muted">Waiting for MT4...</div>
+      </section>
+
+      <section class="card">
+        <label>Volume (lots)<input id="volume" type="number" step="0.01" min="0.01" value="0.01"></label>
+        <label>Stop loss, dollars from the price (0 = no stop)<input id="stop" type="number" step="0.01" min="0" value="10"></label>
+        <label>Take profit, dollars from the price (0 = no take)<input id="take" type="number" step="0.01" min="0" value="10"></label>
+        <p id="hint" class="muted"></p>
+        <div class="buttons">
+          <button class="buy" id="buy" type="button" disabled>BUY</button>
+          <button class="sell" id="sell" type="button" disabled>SELL</button>
+        </div>
+        <p id="message" class="muted"></p>
+      </section>
+
+      <section class="card">
+        <h2>Last order or close</h2>
+        <div id="last" class="muted">No order yet.</div>
+      </section>
+    </div>
+
+    <div>
+      <section class="card">
+        <div class="row">
+          <h2 id="chart-title">Chart</h2>
+          <span id="chart-age" class="muted small"></span>
+        </div>
+        <canvas id="chart"></canvas>
+        <div id="readout" class="readout"></div>
+        <p class="legend">Circle = entry, marked B (buy) or S (sell) and labelled with its ticket. Amber dashed = stop loss, blue dashed = take profit, dotted line = the trade's path, &times; = closed. Move the pointer over the chart to read a candle's time and prices.</p>
+      </section>
+
+      <section class="card">
+        <div class="row"><h2>Open orders</h2><span id="open-status" class="muted small"></span></div>
+        <div class="table-wrap"><table><thead id="open-head"></thead><tbody id="open-body"></tbody></table></div>
+        <div id="open-empty" class="empty">No open orders.</div>
+      </section>
+
+      <section class="card">
+        <div class="row"><h2>Closed orders</h2><span id="closed-status" class="muted small"></span></div>
+        <div class="table-wrap"><table><thead id="closed-head"></thead><tbody id="closed-body"></tbody></table></div>
+        <div id="closed-empty" class="empty">No closed orders yet.</div>
+      </section>
+
+      <p class="muted small">Times follow the Times button at the top: PC time (this computer's clock) or MT4 server time (the clock MT4 uses, as in its Trade tab). Only this EA's orders are listed.</p>
+    </div>
+  </div>
+
+  <p class="muted small">Orders go to the MT4 account the EA is attached to. Test on a demo account.</p>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const money = (v) => (typeof v === 'number' && Number.isFinite(v)) ? v.toFixed(2) : '-';
+  const signed = (v) => (typeof v === 'number' && Number.isFinite(v)) ? (v > 0 ? '+' : '') + v.toFixed(2) : '-';
+  const plClass = (v) => (v > 0 ? 'pl-plus' : (v < 0 ? 'pl-minus' : ''));
+
+  let live = null;          // the last answer from /api/live, or null when the hub does not answer
+  let zone = 'pc';          // 'pc' = this computer's clock, 'server' = the MT4 server clock
+  let zoneChangedAt = 0;    // when the time zone was switched: its new times are not flashed
+  let busy = false;         // a request to the hub is in flight
+  let waitingFor = null;    // signal id of the order or close this page sent, until the EA answers
+  const view = { ready: false, bars: [], start: 0, slot: 1, padL: 0, trades: [], indexAtTime: () => -1 };
+  const openRows = new Map();     // ticket -> table row, kept so a redraw never swallows a click
+  const closedRows = new Map();
+
+  // ---- time --------------------------------------------------------------
+  function serverOffset() {
+    return (live && Number.isFinite(live.server_offset_seconds)) ? live.server_offset_seconds : 0;
+  }
+
+  // MT4 times are the server clock in seconds. PC time converts that clock to GMT, then shows it in this computer's zone.
+  function clockParts(seconds) {
+    if (zone === 'server') {
+      const d = new Date(seconds * 1000);
+      return { Y: d.getUTCFullYear(), M: d.getUTCMonth() + 1, D: d.getUTCDate(),
+               h: d.getUTCHours(), m: d.getUTCMinutes(), s: d.getUTCSeconds() };
+    }
+    const d = new Date((seconds - serverOffset()) * 1000);
+    return { Y: d.getFullYear(), M: d.getMonth() + 1, D: d.getDate(),
+             h: d.getHours(), m: d.getMinutes(), s: d.getSeconds() };
+  }
+
+  function stamp(seconds, withDate) {
+    if (!Number.isFinite(seconds)) return '-';
+    const p = clockParts(seconds);
+    const hms = `${pad2(p.h)}:${pad2(p.m)}:${pad2(p.s)}`;
+    return withDate ? `${p.Y}-${pad2(p.M)}-${pad2(p.D)} ${hms}` : hms;
+  }
+
+  // The same time without the year, for the order tables.
+  function stampShort(seconds) {
+    if (!Number.isFinite(seconds)) return '-';
+    const p = clockParts(seconds);
+    return `${pad2(p.M)}-${pad2(p.D)} ${pad2(p.h)}:${pad2(p.m)}:${pad2(p.s)}`;
+  }
+
+  function utcText(minutes) {
+    const sign = minutes >= 0 ? '+' : '-';
+    const a = Math.abs(Math.round(minutes));
+    const h = Math.floor(a / 60), m = a % 60;
+    return `UTC${sign}${h}${m ? ':' + pad2(m) : ''}`;
+  }
+
+  function zoneName() { return zone === 'server' ? 'MT4 server time' : 'PC time'; }
+
+  function zoneLabel() {
+    const minutes = zone === 'server' ? serverOffset() / 60 : -new Date().getTimezoneOffset();
+    return `${zoneName()} (${utcText(minutes)})`;
+  }
+
+  // ---- hub calls and messages -------------------------------------------
+  async function api(path, body) {
+    const options = body === undefined ? { cache: 'no-store' } : {
+      method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    };
+    try {
+      const response = await fetch(path, options);
+      const data = await response.json().catch(() => ({}));
+      return { ok: response.ok, data };
+    } catch (err) {
+      return { ok: false, data: { error: 'The hub is not answering.' } };
+    }
+  }
+
+  function errorText(d) {
+    return d.error || Object.entries(d.errors || {}).map(([k, v]) => `${k} ${v}`).join('; ') || 'Refused.';
+  }
+
+  function say(text, bad) {
+    $('message').textContent = text;
+    $('message').className = bad ? 'bad-text' : 'muted';
+  }
+
+  function row(label, value) {
+    const div = document.createElement('div');
+    div.className = 'row';
+    const a = document.createElement('span');
+    a.className = 'muted';
+    a.textContent = label;
+    const b = document.createElement('span');
+    b.className = 'mono';
+    b.textContent = value;
+    div.append(a, b);
+    return div;
+  }
+
+  // ---- order form and buttons -------------------------------------------
+  function formValid() {
+    const volume = Number($('volume').value);
+    const stop = Number($('stop').value);
+    const take = Number($('take').value);
+    return volume >= 0.01 && stop >= 0 && take >= 0 && Number.isFinite(stop) && Number.isFinite(take);
+  }
+
+  function priceReady() { return !!(live && live.market && live.market.fresh); }
+  function orderWaiting() { return !!(live && live.waiting); }
+
+  // BUY, SELL and every Close button need a fresh MT4 price and nothing else in flight.
+  function updateButtons() {
+    const ready = priceReady() && !busy && !orderWaiting();
+    $('buy').disabled = $('sell').disabled = !(ready && formValid());
+    for (const btn of document.querySelectorAll('.close-btn')) btn.disabled = !ready;
+    $('switch').disabled = busy || !live;
+  }
+
+  function preview(stop, take, m) {
+    const buyStop = stop > 0 ? money(m.ask - stop) : 'none';
+    const buyTake = take > 0 ? money(m.ask + take) : 'none';
+    const sellStop = stop > 0 ? money(m.bid + stop) : 'none';
+    const sellTake = take > 0 ? money(m.bid - take) : 'none';
+    return `BUY sends stop ${buyStop} and take ${buyTake} (from the ask ${money(m.ask)}). ` +
+           `SELL sends stop ${sellStop} and take ${sellTake} (from the bid ${money(m.bid)}).`;
+  }
+
+  function renderForm() {
+    if (!priceReady()) {
+      $('hint').textContent = 'MT4 is not connected. Attach GoldOrderEA to the XAUUSDm chart and keep MT4 open.';
+      return;
+    }
+    if (!formValid()) {
+      $('hint').textContent = 'Enter the volume (at least 0.01), and the stop and take in dollars (0 = none).';
+      return;
+    }
+    const stop = Number($('stop').value);
+    const take = Number($('take').value);
+    const notes = [];
+    if (stop === 0) notes.push('No stop: you close the trade yourself.');
+    if (take === 0) notes.push('No take profit: you close the trade yourself.');
+    $('hint').textContent = preview(stop, take, live.market) + (notes.length ? ' ' + notes.join(' ') : '');
+  }
+
+  async function order(side) {
+    busy = true;
+    updateButtons();
+    const r = await api('/api/signal', {
+      side,
+      volume: Number($('volume').value),
+      stop_distance: Number($('stop').value),
+      take_distance: Number($('take').value),
+    });
+    busy = false;
+    if (!r.ok) {
+      say(errorText(r.data), true);
+      updateButtons();
+      return;
+    }
+    waitingFor = r.data.signal_id;
+    say(`${side.toUpperCase()} sent (signal ${r.data.signal_id}). Waiting for MT4...`);
+    refreshLive();
+  }
+
+  // Closes one open order of this EA at market. The trading switch does not stop a close.
+  async function closeOrder(ticket) {
+    busy = true;
+    updateButtons();
+    const r = await api('/api/close', { ticket });
+    busy = false;
+    if (!r.ok) {
+      say(`Close of ticket ${ticket} not sent: ${errorText(r.data)}`, true);
+      updateButtons();
+      return;
+    }
+    waitingFor = r.data.signal_id;
+    say(`Close sent for ticket ${ticket} (signal ${r.data.signal_id}). Waiting for MT4...`);
+    refreshLive();
+  }
+
+  // First click asks for confirmation, second click sends the close. The first click lasts 4 seconds.
+  function closeButton(ticket) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'close-btn';
+    btn.textContent = 'Close';
+    let timer = null;
+    btn.onclick = () => {
+      if (!btn.classList.contains('armed')) {
+        btn.classList.add('armed');
+        btn.textContent = 'Confirm';
+        timer = setTimeout(() => { btn.classList.remove('armed'); btn.textContent = 'Close'; }, 4000);
+        return;
+      }
+      clearTimeout(timer);
+      btn.classList.remove('armed');
+      btn.textContent = 'Close';
+      closeOrder(ticket);
+    };
+    return btn;
+  }
+
+  // ---- panels -----------------------------------------------------------
+  function renderPrice() {
+    const box = $('market');
+    box.replaceChildren();
+    const m = live && live.market;
+    if (!m || m.bid === undefined) { box.textContent = 'No price from MT4 yet.'; return; }
+    if (!m.fresh) { box.textContent = `No new price for ${m.age_seconds} s: MT4 or GoldOrderEA has stopped.`; return; }
+    box.append(
+      row('Bid', money(m.bid)),
+      row('Ask', money(m.ask)),
+      row('Updated', `${m.age_seconds} s ago`),
+      row(`Now, ${zoneName()}`, stamp(live.now_utc + serverOffset(), false)),
+    );
+  }
+
+  function setChip(id, ok, text) {
+    const chip = $(id);
+    chip.replaceChildren();
+    const dot = document.createElement('span');
+    dot.className = 'dot ' + (ok ? 'ok' : 'bad');
+    chip.append(dot, text);
+  }
+
+  function renderChips() {
+    setChip('chip-hub', !!live, live ? 'Hub running' : 'Hub not answering');
+    const connected = !!(live && live.ea.connected);
+    setChip('chip-ea', connected, connected ? 'MT4 EA connected' : 'MT4 EA not seen');
+    const m = live && live.market;
+    setChip('chip-live', !!(m && m.fresh), m && m.fresh ? `Live: price ${m.age_seconds} s old` : 'Live: no current price');
+  }
+
+  let lastChecks = '';
+  function renderChecks() {
+    const list = (live && live.checks) || [];
+    const key = JSON.stringify(list);
+    if (key === lastChecks) return;
+    lastChecks = key;
+    const box = $('checks');
+    box.replaceChildren();
+    for (const c of list) {
+      const item = document.createElement('div');
+      item.className = 'check ' + c.state;
+      const dot = document.createElement('span');
+      dot.className = 'dot';
+      const text = document.createElement('div');
+      const name = document.createElement('div');
+      name.className = 'check-name';
+      name.textContent = c.name;
+      const detail = document.createElement('div');
+      detail.className = 'check-text';
+      detail.textContent = c.text;
+      text.append(name, detail);
+      item.append(dot, text);
+      box.append(item);
+    }
+  }
+
+  function findTrade(ticket) {
+    if (!live) return null;
+    return live.trades.open.find((t) => t.ticket === ticket) || live.trades.closed.find((t) => t.ticket === ticket) || null;
+  }
+
+  function outcomeText(c) {
+    const ticket = c.ticket ? ` (ticket ${c.ticket})` : '';
+    if (c.status === 'placed') return `Placed${ticket} at ${money(c.fill_price)}.`;
+    if (c.status === 'closed') return `Closed${ticket} at ${money(c.fill_price)}.`;
+    if (c.status === 'refused') return `Refused${ticket}: ${c.reason}`;
+    if (c.status === 'mismatch') return `Check in MT4${ticket}: ${c.reason}`;
+    return `The broker did not accept it${ticket}: ${c.reason}`;
+  }
+
+  function renderLast() {
+    const box = $('last');
+    box.replaceChildren();
+    const c = live.last_result;
+    if (c.status === 'none') { box.textContent = 'No order yet.'; return; }
+    if (waitingFor !== null && c.signal_id === waitingFor) {
+      waitingFor = null;
+      say(outcomeText(c), !(c.status === 'placed' || c.status === 'closed'));
+    }
+    const t = c.ticket ? findTrade(c.ticket) : null;
+    box.append(row('Result', c.status), row('Ticket', c.ticket ?? '-'));
+    if (t) {
+      box.append(row('Side', t.side.toUpperCase()), row('Lots', t.lots.toFixed(2)),
+                 row('Opened', stamp(t.open_at, true)), row('Open price', money(t.open_price)),
+                 row('Stop loss', t.stop_loss ? money(t.stop_loss) : 'none'),
+                 row('Take profit', t.take_profit ? money(t.take_profit) : 'none'));
+      if (t.close_at) box.append(row('Closed', stamp(t.close_at, true)), row('Close price', money(t.close_price)));
+    } else {
+      box.append(row('Volume', c.volume ?? '-'),
+                 row(c.status === 'closed' ? 'Close price' : 'Fill price', money(c.fill_price)));
+      if (c.status !== 'closed') {
+        box.append(row('Stop loss', c.stop_loss ? money(c.stop_loss) : 'none'),
+                   row('Take profit', c.take_profit ? money(c.take_profit) : 'none'));
+      }
+    }
+    if (c.time_utc) box.append(row(`Answered, ${zoneName()}`, stamp(c.time_utc + serverOffset(), true)));
+    if (c.reason) {
+      const p = document.createElement('p');
+      p.className = (c.status === 'placed' || c.status === 'closed') ? 'muted' : 'bad-text';
+      p.textContent = c.reason;
+      box.append(p);
+    }
+    if (c.latency && c.latency.written_to_confirmed_us !== undefined) {
+      box.append(row('Hub to EA answer', `${(c.latency.written_to_confirmed_us / 1000).toFixed(1)} ms`));
+    }
+  }
+
+  // ---- order tables -----------------------------------------------------
+  const OPEN_COLUMNS = [
+    { title: 'Ticket', text: (t) => String(t.ticket) },
+    { title: 'Side', text: (t) => t.side.toUpperCase(), cls: (t) => 'side-' + t.side },
+    { title: 'Lots', text: (t) => t.lots.toFixed(2) },
+    { title: 'Opened', text: (t) => stampShort(t.open_at) },
+    { title: 'Price', text: (t) => money(t.open_price) },
+    { title: 'Stop', text: (t) => money(t.stop_loss) },
+    { title: 'Take', text: (t) => money(t.take_profit) },
+    { title: 'Profit', text: (t) => signed(t.profit), cls: (t) => plClass(t.profit) },
+  ];
+  const CLOSED_COLUMNS = [
+    { title: 'Ticket', text: (t) => String(t.ticket) },
+    { title: 'Side', text: (t) => t.side.toUpperCase(), cls: (t) => 'side-' + t.side },
+    { title: 'Lots', text: (t) => t.lots.toFixed(2) },
+    { title: 'Opened', text: (t) => stampShort(t.open_at) },
+    { title: 'Price', text: (t) => money(t.open_price) },
+    { title: 'Closed', text: (t) => stampShort(t.close_at) },
+    { title: 'Close price', text: (t) => money(t.close_price) },
+    { title: 'Profit', text: (t) => signed(t.profit), cls: (t) => plClass(t.profit) },
+    { title: 'Stop', text: (t) => money(t.stop_loss) },
+    { title: 'Take', text: (t) => money(t.take_profit) },
+  ];
+
+  function buildHead(thead, columns, withAction) {
+    const tr = document.createElement('tr');
+    for (const c of columns) {
+      const th = document.createElement('th');
+      th.textContent = c.title;
+      tr.append(th);
+    }
+    if (withAction) tr.append(document.createElement('th'));
+    thead.append(tr);
+  }
+
+  // A cell that changes flashes once, so a change in profit, stop or take is seen at a glance.
+  function setCell(td, text, cls) {
+    if (td.dataset.v !== undefined && td.dataset.v !== text && Date.now() - zoneChangedAt > 1500 && td.animate) {
+      td.animate([{ backgroundColor: css('--flash') }, { backgroundColor: 'rgba(0,0,0,0)' }], { duration: 900 });
+    }
+    td.dataset.v = text;
+    if (td.textContent !== text) td.textContent = text;
+    const want = cls || '';
+    if (td.className !== want) td.className = want;
+  }
+
+  function syncTable(tbody, items, columns, rows, withClose) {
+    const present = new Set(items.map((t) => t.ticket));
+    for (const [ticket, tr] of rows) {
+      if (!present.has(ticket)) { tr.remove(); rows.delete(ticket); }
+    }
+    items.forEach((item, index) => {
+      let tr = rows.get(item.ticket);
+      if (!tr) {
+        tr = document.createElement('tr');
+        for (let i = 0; i < columns.length; i++) tr.append(document.createElement('td'));
+        if (withClose) {
+          const td = document.createElement('td');
+          td.append(closeButton(item.ticket));
+          tr.append(td);
+        }
+        rows.set(item.ticket, tr);
+      }
+      columns.forEach((c, i) => setCell(tr.children[i], c.text(item), c.cls ? c.cls(item) : ''));
+      if (tbody.children[index] !== tr) tbody.insertBefore(tr, tbody.children[index] || null);
+    });
+  }
+
+  function renderTables() {
+    const tr = live.trades;
+    syncTable($('open-body'), tr.open, OPEN_COLUMNS, openRows, true);
+    syncTable($('closed-body'), tr.closed, CLOSED_COLUMNS, closedRows, false);
+    const noFile = tr.age_seconds === null;
+    $('open-empty').style.display = tr.open.length ? 'none' : '';
+    $('closed-empty').style.display = tr.closed.length ? 'none' : '';
+    $('open-empty').textContent = noFile ? 'No trade list from MT4 yet.' : 'No open orders.';
+    $('closed-empty').textContent = noFile ? 'No trade list from MT4 yet.' : 'No closed orders yet.';
+    if (tr.fresh) {
+      $('open-status').textContent = `${tr.open.length} open, updated ${tr.age_seconds} s ago, times: ${zoneName()}`;
+    } else {
+      $('open-status').textContent = noFile ? 'no trade list from MT4' : `trade list is ${tr.age_seconds} s old`;
+    }
+    $('closed-status').textContent = `${tr.closed.length} shown (latest 200 of this EA), times: ${zoneName()}`;
+  }
+
+  // ---- chart --------------------------------------------------------------
+  function indexAtTime(bars, seconds) {        // the last candle that opened at or before this time; -1 if none
+    let lo = 0, hi = bars.length - 1, found = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (bars[mid].time <= seconds) { found = mid; lo = mid + 1; } else { hi = mid - 1; }
+    }
+    return found;
+  }
+
+  function describe(i) {
+    const b = view.bars[i];
+    let text = `${stamp(b.time, true)}   open ${money(b.open)}   high ${money(b.high)}   low ${money(b.low)}   close ${money(b.close)}`;
+    for (const t of view.trades) {
+      if (view.indexAtTime(t.open_at) === i) {
+        text += `\n#${t.ticket} ${t.side.toUpperCase()} ${t.lots.toFixed(2)} opened at ${money(t.open_price)}`;
+      }
+      if (t.close_at && view.indexAtTime(t.close_at) === i) {
+        text += `\n#${t.ticket} closed at ${money(t.close_price)}`;
+      }
+    }
+    return text;
+  }
+
+  function renderChart() {
+    const canvas = $('chart');
+    const bars = (live && live.bars && live.bars.items) || [];
+    $('chart-title').textContent = live ? `Chart ${live.period || ''}, ${live.symbol || 'XAUUSDm'}: ${zoneLabel()}` : 'Chart';
+    $('chart-age').textContent = !live ? '' : (live.bars.fresh ? `candles updated ${live.bars.age_seconds} s ago` : 'candles are not updating');
+    const W = canvas.clientWidth, H = canvas.clientHeight;
+    if (!W || !H) return;
+    const dpr = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.font = '11px ui-monospace, Consolas, monospace';
+    const c = {
+      bg: css('--panel'), grid: css('--line'), ink: css('--ink'), muted: css('--muted'),
+      up: css('--buy'), down: css('--sell'), buy: css('--buy'), sell: css('--sell'),
+      stop: css('--stop'), take: css('--take')
+    };
+    const padL = 60, padR = 104, padT = 10, padB = 24;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    view.ready = plotW > 40 && plotH > 40;
+    view.bars = bars;
+    view.trades = [];
+    if (!view.ready) return;
+    if (bars.length === 0) {
+      ctx.fillStyle = c.muted;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('No candles yet: they appear once GoldOrderEA has written bars.csv.', W / 2, H / 2);
+      return;
+    }
+
+    // The newest candles that fit; each candle takes one slot, so an order sits on the candle of its open time.
+    const want = Math.max(20, Math.floor(plotW / 7));
+    const start = Math.max(0, bars.length - want);
+    const vis = bars.slice(start);
+    const slot = plotW / vis.length;
+    const xAt = (i) => padL + (i - start + 0.5) * slot;
+    const xRight = padL + plotW;
+    const firstTime = bars[start].time;
+    const lastTime = bars[bars.length - 1].time;
+    const trades = [...live.trades.open, ...live.trades.closed]
+      .filter((t) => (t.close_at || lastTime) >= firstTime && t.open_at <= lastTime);
+    const xOfTime = (s) => {
+      const i = indexAtTime(bars, s);
+      return i < start ? padL : xAt(i);
+    };
+
+    // Price scale: the candles plus every level of the trades shown and the live bid and ask.
+    let lo = Infinity, hi = -Infinity;
+    for (const b of vis) { lo = Math.min(lo, b.low); hi = Math.max(hi, b.high); }
+    const levels = [];
+    for (const t of trades) {
+      levels.push(t.open_price);
+      if (t.stop_loss) levels.push(t.stop_loss);
+      if (t.take_profit) levels.push(t.take_profit);
+      if (t.close_price) levels.push(t.close_price);
+    }
+    if (live.market && live.market.fresh) levels.push(live.market.bid, live.market.ask);
+    for (const v of levels) {
+      if (Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    }
+    const range = (hi - lo) || 1;
+    const yLo = lo - range * 0.06, yHi = hi + range * 0.06;
+    const yOf = (p) => padT + (yHi - p) / (yHi - yLo) * plotH;
+
+    // Grid, price labels and time labels (in the chosen zone).
+    ctx.strokeStyle = c.grid;
+    ctx.lineWidth = 1;
+    ctx.fillStyle = c.muted;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    for (let k = 0; k <= 4; k++) {
+      const p = yLo + (yHi - yLo) * k / 4, y = yOf(p);
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(xRight, y); ctx.stroke();
+      ctx.fillText(p.toFixed(2), padL - 6, y);
+    }
+    const step = Math.max(1, Math.ceil(vis.length / 7));
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    for (let i = start; i < bars.length; i += step) {
+      const x = xAt(i);
+      ctx.globalAlpha = 0.5;
+      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH); ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.fillText(stamp(bars[i].time, false).slice(0, 5), x, padT + plotH + 6);
+    }
+
+    // Candles: wick from low to high, body from open to close; green when the candle closed up.
+    const bodyW = Math.max(1, slot * 0.62);
+    for (let i = start; i < bars.length; i++) {
+      const b = bars[i], x = xAt(i), up = b.close >= b.open;
+      ctx.strokeStyle = up ? c.up : c.down;
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, yOf(b.high)); ctx.lineTo(x, yOf(b.low)); ctx.stroke();
+      const top = yOf(Math.max(b.open, b.close)), bottom = yOf(Math.min(b.open, b.close));
+      ctx.fillRect(x - bodyW / 2, top, bodyW, Math.max(1, bottom - top));
+    }
+
+    // The live bid, as a dotted line across the plot.
+    if (live.market && live.market.fresh) {
+      const y = yOf(live.market.bid);
+      ctx.setLineDash([2, 3]);
+      ctx.strokeStyle = c.ink;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(xRight, y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = c.ink;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`bid ${live.market.bid.toFixed(2)}`, xRight + 6, y);
+    }
+
+    // Orders: the entry circle at its open time and price; stop and take as dashed lines to the close (or the edge while open).
+    for (const t of trades) {
+      const side = t.side === 'buy' ? c.buy : c.sell;
+      const closed = !!t.close_at;
+      const xe = xOfTime(t.open_at), ye = yOf(t.open_price);
+      const xc = closed ? xOfTime(t.close_at) : xRight;
+      const level = (price, color, label) => {
+        const y = yOf(price);
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(xe, y); ctx.lineTo(xc, y); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.lineWidth = 1;
+        ctx.fillStyle = color;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, xc + 6, y);
+      };
+      if (t.stop_loss) level(t.stop_loss, c.stop, `SL ${money(t.stop_loss)}`);
+      if (t.take_profit) level(t.take_profit, c.take, `TP ${money(t.take_profit)}`);
+      if (closed && t.close_price) {
+        const yc = yOf(t.close_price);
+        ctx.setLineDash([1, 3]);
+        ctx.strokeStyle = side;
+        ctx.beginPath(); ctx.moveTo(xe, ye); ctx.lineTo(xc, yc); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = c.ink;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(xc - 5, yc - 5); ctx.lineTo(xc + 5, yc + 5);
+        ctx.moveTo(xc + 5, yc - 5); ctx.lineTo(xc - 5, yc + 5);
+        ctx.stroke();
+        ctx.lineWidth = 1;
+      }
+      ctx.fillStyle = side;
+      ctx.beginPath(); ctx.arc(xe, ye, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = c.bg;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.lineWidth = 1;
+      ctx.fillStyle = c.bg;
+      ctx.font = 'bold 9px ui-monospace, Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(t.side === 'buy' ? 'B' : 'S', xe, ye + 0.5);
+      ctx.font = '11px ui-monospace, Consolas, monospace';
+      ctx.fillStyle = c.ink;
+      ctx.textBaseline = t.side === 'buy' ? 'bottom' : 'top';
+      ctx.fillText(`#${t.ticket}`, xe, t.side === 'buy' ? ye - 8 : ye + 8);
+    }
+
+    view.start = start;
+    view.slot = slot;
+    view.padL = padL;
+    view.trades = trades;
+    view.indexAtTime = (s) => indexAtTime(bars, s);
+  }
+
+  function onChartPointer(ev) {
+    if (!view.ready || view.bars.length === 0) return;
+    const x = ev.clientX - $('chart').getBoundingClientRect().left;
+    const i = view.start + Math.floor((x - view.padL) / view.slot);
+    $('readout').textContent = (i >= view.start && i < view.bars.length) ? describe(i) : '';
+  }
+
+  // ---- the page's refresh -----------------------------------------------
+  function render() {
+    renderChips();
+    $('trading').textContent = live ? (live.trading_on ? 'on' : 'off') : '...';
+    if (!live) {
+      $('banner').hidden = false;
+      $('banner').textContent = 'The hub is not answering. Start Start-Bridge-Hub.bat, then reload this page.';
+      $('checks').replaceChildren();
+      $('market').textContent = 'No answer from the hub.';
+      updateButtons();
+      return;
+    }
+    $('banner').hidden = true;
+    renderChecks();
+    renderPrice();
+    renderForm();
+    renderLast();
+    renderTables();
+    renderChart();
+    updateButtons();
+  }
+
+  async function refreshLive() {
+    const r = await api('/api/live');
+    live = r.ok ? r.data : null;
+    render();
+  }
+
+  $('buy').onclick = () => order('buy');
+  $('sell').onclick = () => order('sell');
+  for (const id of ['volume', 'stop', 'take']) {
+    $(id).addEventListener('input', () => { renderForm(); updateButtons(); });
+  }
+  $('switch').onclick = async () => {
+    if (!live) return;
+    busy = true;
+    updateButtons();
+    const r = await api('/api/parameters', { values: { trading_enabled: !live.trading_on } });
+    busy = false;
+    if (!r.ok) { say(errorText(r.data), true); updateButtons(); return; }
+    say(live.trading_on ? 'Trading is off. No new orders will be sent. Closing still works.' : 'Trading is on.');
+    refreshLive();
+  };
+  $('zone').onclick = () => {
+    zone = zone === 'pc' ? 'server' : 'pc';
+    zoneChangedAt = Date.now();
+    $('zone').textContent = `Times: ${zoneLabel()}`;
+    render();
+  };
+  $('chart').addEventListener('pointermove', onChartPointer);
+  $('chart').addEventListener('pointerdown', onChartPointer);
+  $('chart').addEventListener('pointerleave', () => { $('readout').textContent = ''; });
+  window.addEventListener('resize', () => { if (live) renderChart(); });
+
+  $('zone').textContent = `Times: ${zoneLabel()}`;
+  buildHead($('open-head'), OPEN_COLUMNS, true);
+  buildHead($('closed-head'), CLOSED_COLUMNS, false);
+  render();
+  refreshLive();
+  setInterval(refreshLive, 500);
+})();
+</script>
+</body>
+</html>

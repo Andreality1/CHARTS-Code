@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MT5 chart</title>
+<style>
+  /* Colours: the reference palette's dark steps (see README). The chart surface is #1a1a19. */
+  :root {
+    color-scheme: dark;
+    --page: #0d0d0d;
+    --surface: #1a1a19;
+    --primary: #f0efec;
+    --secondary: #c3c2b7;
+    --muted: #898781;
+    --grid: #2c2c2a;
+    --up: #26a69a;
+    --down: #ef5350;
+    --bid: #3987e5;
+    --ask: #d95926;
+    --hairline: rgba(255, 255, 255, 0.10);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--page);
+    color: var(--primary);
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex;
+    flex-direction: column;
+  }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 12px 16px 6px; }
+  .symbol { font-size: 18px; font-weight: 600; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px; border: 1px solid var(--hairline); border-radius: 999px; font-weight: 600;
+  }
+  .pill .note { color: var(--secondary); font-weight: 400; }
+  .quote { display: flex; flex-wrap: wrap; gap: 18px; margin-left: auto; align-items: baseline; }
+  .quote .label { color: var(--muted); font-size: 12px; margin-right: 6px; }
+  .quote .value { font: 600 18px Consolas, "Cascadia Mono", monospace; font-variant-numeric: tabular-nums; }
+  .lines { padding: 0 16px 8px; color: var(--secondary); font: 12px Consolas, "Cascadia Mono", monospace; }
+  .lines div + div { margin-top: 2px; }
+  main { flex: 1; min-height: 0; display: flex; gap: 12px; padding: 0 12px 12px; }
+  .card { background: var(--surface); border: 1px solid var(--hairline); border-radius: 6px; }
+  #chart-wrap { flex: 1; min-width: 0; position: relative; }
+  #chart { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 6px; }
+  #tip {
+    position: absolute; pointer-events: none; min-width: 190px;
+    background: #242422; border: 1px solid var(--hairline); border-radius: 6px;
+    padding: 8px 10px; font: 12px Consolas, "Cascadia Mono", monospace;
+  }
+  #tip[hidden] { display: none; }
+  #tip .row { display: flex; justify-content: space-between; gap: 16px; }
+  #tip .row span:first-child { color: var(--muted); }
+  #tip .row span:last-child { color: var(--primary); font-weight: 600; }
+  aside {
+    width: 372px; flex: none; min-height: 0; overflow: auto;
+    display: flex; flex-direction: column; gap: 12px; padding: 10px 12px;
+  }
+  details > summary { cursor: pointer; color: var(--secondary); font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+  .scroll { max-height: 300px; overflow: auto; }
+  table { width: 100%; border-collapse: collapse; font: 12px Consolas, "Cascadia Mono", monospace; font-variant-numeric: tabular-nums; }
+  th, td { padding: 3px 6px; text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { position: sticky; top: 0; background: var(--surface); color: var(--muted); font-weight: 600; }
+  td { color: var(--secondary); }
+  tr.newest td { color: var(--primary); font-weight: 700; }
+  td.empty { color: var(--muted); text-align: left; }
+  footer {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px;
+    padding: 0 16px 10px; color: var(--muted); font-size: 12px;
+  }
+  footer .spacer { flex: 1; }
+  footer a { color: var(--secondary); }
+  .key { display: inline-block; vertical-align: middle; margin-right: 6px; }
+  .key.line { width: 18px; border-top: 2px solid; }
+  .key.dashed { border-top-style: dashed; }
+  .key.bid { border-top-color: var(--bid); }
+  .key.ask { border-top-color: var(--ask); }
+  .key.box { width: 10px; height: 10px; }
+  .key.up { background: var(--up); }
+  .key.down { background: var(--down); }
+  .key.forming { border: 1px solid var(--primary); }
+  @media (max-width: 900px) { main { flex-direction: column; } aside { width: auto; } }
+</style>
+</head>
+<body>
+<header>
+  <span class="symbol" id="symbol">MT5 chart</span>
+  <span class="pill" id="pill"><span id="pill-icon">&#9675;</span><span id="pill-word">waiting</span><span class="note" id="pill-note"></span></span>
+  <div class="quote">
+    <span><span class="label">bid</span><span class="value" id="bid">-</span></span>
+    <span><span class="label">ask</span><span class="value" id="ask">-</span></span>
+    <span><span class="label">spread</span><span class="value" id="spread">-</span></span>
+  </div>
+</header>
+<div class="lines">
+  <div id="forming-line">forming bar: -</div>
+  <div id="closed-line">last closed bar: -</div>
+  <div id="feed-line"></div>
+</div>
+<main>
+  <section class="card" id="chart-wrap">
+    <canvas id="chart" role="img" aria-label="Candlestick chart of the live feed, with the bid and ask lines. The same values are in the tables on the right."></canvas>
+    <div id="tip" class="card" hidden></div>
+  </section>
+  <aside class="card">
+    <details open>
+      <summary>Stored ticks, newest first</summary>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>#</th><th>time</th><th>bid</th><th>ask</th><th>vol</th></tr></thead>
+          <tbody id="ticks-body"></tbody>
+        </table>
+      </div>
+    </details>
+    <details open>
+      <summary>Closed bars the feed holds, newest first</summary>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>time</th><th>open</th><th>high</th><th>low</th><th>close</th><th>vol</th></tr></thead>
+          <tbody id="bars-body"></tbody>
+        </table>
+      </div>
+    </details>
+  </aside>
+</main>
+<footer>
+  <span><i class="key line bid"></i>bid</span>
+  <span><i class="key line ask dashed"></i>ask</span>
+  <span><i class="key box up"></i>up candle</span>
+  <span><i class="key box down"></i>down candle</span>
+  <span><i class="key box forming"></i>forming bar</span>
+  <span class="spacer"></span>
+  <span>The chart draws the newest 120 closed bars; the tables show everything the feed holds. Hover a candle for its values. <a href="/tests.html">Chart tests</a></span>
+</footer>
+<script src="/chart_math.js"></script>
+<script src="/chart.js"></script>
+</body>
+</html>

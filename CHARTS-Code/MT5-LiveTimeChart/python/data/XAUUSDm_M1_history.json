@@ -1,0 +1,21 @@
+{
+  "symbol": "XAUUSDm",
+  "timeframe": "M1",
+  "days_requested": 30,
+  "digits": 3,
+  "columns": [
+    "time",
+    "open",
+    "high",
+    "low",
+    "close",
+    "tick_volume",
+    "real_volume",
+    "spread"
+  ],
+  "count": 28756,
+  "first_bar_time": 1793574060,
+  "last_bar_time": 1796160480,
+  "written_utc": 1796160537,
+  "note": "broker server time in seconds; closed bars only; the forming bar is not included"
+}
