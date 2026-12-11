@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EMA 9/21 crossover (buys only): project page</title>
+<style>
+:root { --ink:#1d2128; --muted:#5b6370; --line:#d9dde3; --paper:#ffffff; --chip:#f2f4f7; --pass:#17703a; --fail:#b42318; --accent:#2b5fa8; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --ink:#e8eaed; --muted:#a4acb8; --line:#3a4149; --paper:#161a20; --chip:#222831; --pass:#56d38a; --fail:#ff8a80; --accent:#8ab4f8; }
+}
+* { box-sizing: border-box; }
+body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.5 system-ui, "Segoe UI", Arial, sans-serif; }
+main { max-width:920px; margin:0 auto; padding:24px 16px 56px; }
+h1 { font-size:1.7rem; margin:0 0 .2em; }
+h2 { font-size:1.15rem; margin:1.8em 0 .5em; padding-bottom:.25em; border-bottom:1px solid var(--line); }
+.lead { color:var(--muted); margin:.2em 0 1em; }
+.status { display:inline-block; padding:2px 10px; border-radius:999px; font-weight:600; border:1px solid currentColor; }
+.pass { color:var(--pass); }
+.fail { color:var(--fail); }
+.info { color:var(--accent); }
+.note { background:var(--chip); border-left:4px solid var(--accent); padding:10px 14px; border-radius:6px; }
+.wrap { overflow-x:auto; }
+table { border-collapse:collapse; width:100%; font-size:.95rem; }
+th, td { text-align:left; vertical-align:top; padding:6px 8px; border-bottom:1px solid var(--line); }
+th { color:var(--muted); font-weight:600; }
+pre { background:var(--chip); padding:12px 14px; border-radius:6px; overflow-x:auto; font:13px/1.45 Consolas, "Courier New", monospace; }
+code { font-family:Consolas, "Courier New", monospace; font-size:.92em; }
+.small { color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>EMA 9/21 crossover (buys only)</h1>
+<p class="lead">This folder's own page: its rules, parameters, checks and files. The test chart is in this folder.</p>
+<p><span class="status info">History test: not written yet</span></p>
+
+<h2>Test chart</h2>
+<p>Double-click <code>EMA-9-21-Crossover.bat</code> with MT5 open and signed in to the Exness demo account. Click the link in its window. The chart is <code>chart.html</code> in this folder: the XAU test chart adapted to this strategy (its labels, the exit reasons and the two lines), running this folder's <code>strategy.py</code> on the hourly bars from MT5. The link at its bottom opens this page.</p>
+<p class="note">The chart's out-of-sample line uses the 1 January 2024 split carried over from the XAU test (<code>OPS_SPLIT_MS</code> in <code>app.py</code>). This strategy sets no out-of-sample rule of its own.</p>
+
+<h2>What the rules do</h2>
+<ul>
+<li>Buys only, on hourly bars of XAUUSD.</li>
+<li><b>Signal:</b> on a closed hourly bar, the 9-bar EMA crosses above the 21-bar EMA.</li>
+<li><b>Entry:</b> the next bar's open, plus the spread (buys at the ask).</li>
+<li><b>Stop:</b> entry &minus; 2 &times; ATR(14) of the signal bar, checked on each bar's low. It does not move.</li>
+<li><b>Exit:</b> at the next bar's open, when the 9-bar EMA crosses back below the 21-bar EMA ("EMA cross down"), unless the stop is hit first.</li>
+<li><b>Warm-up:</b> no trades in the first 50 hourly bars.</li>
+<li>No short trades, no take-profit, one trade at a time.</li>
+</ul>
+<p class="small">Simulated on bars. Broker checks (margin, stop levels, the cooldown after a failed order) are not modelled.</p>
+
+<h2>Parameters</h2>
+<div class="wrap">
+<table>
+<tr><th>Setting</th><th>Value</th><th>On the test chart</th><th>Meaning</th></tr>
+<tr><td>fast</td><td>9</td><td>3 to 60, step 1</td><td>Fast EMA, in hourly bars</td></tr>
+<tr><td>slow</td><td>21</td><td>10 to 200, step 1</td><td>Slow EMA, in hourly bars</td></tr>
+<tr><td>stop_atr</td><td>2.0</td><td>0.5 to 5.0, step 0.25</td><td>Stop = ATR(14) &times; this</td></tr>
+<tr><td>atr_len</td><td>14</td><td>no</td><td>ATR period</td></tr>
+<tr><td>warmup</td><td>50</td><td>no</td><td>Bars at the start with no trades</td></tr>
+</table>
+</div>
+
+<h2>Checks</h2>
+<div class="note"><b>Read this first.</b> These checks were run on 27 Nov 2026 in Strategies-Outside, not from this folder. The numbers change when new hourly bars close. This folder has no <code>validate.py</code> or <code>validation-results.txt</code> yet, and the check script sits outside the project, so these numbers cannot be re-run from this folder yet.</div>
+<ul>
+<li>Same rules as the Live Lab: 658 of 658 closed trades identical.</li>
+<li>Same as the earlier backtest file: 655 trades, none missing, none extra.</li>
+<li>The chart counts a window by the trades that closed inside it.</li>
+</ul>
+<pre>Run on 2026-11-27 at 16:10 (local time)
+
+1. Live Lab rules vs new strategy: 658 vs 658 closed trades, identical: True
+   open trade, Live Lab: [1795647600000, 3590.03, 3530.2834559606217]
+   open trade, new:      {&#39;side&#39;: 1, &#39;entry_ms&#39;: 1795647600000, &#39;entry&#39;: 3590.03, &#39;stop&#39;: 3530.2834559606217, &#39;be&#39;: False}
+   pending, Live Lab: None | new: None
+2. Earlier backtest file: 655 trades, last entry 2026-11-09 01:00 UTC
+   CSV trades not found in the new run: 0; new trades in the same period not in the CSV: 0
+3. Windows as the page counts them (trades that closed in the window), newest bar 2026-11-27 18:00 UTC
+   Last 1 year     131 trades, win 26.7%, PF 1.22, net +560.8
+   Last 2 years    265 trades, win 29.1%, PF 1.43, net +1661.9
+   Last 3 years    387 trades, win 30.2%, PF 1.45, net +2046.8
+   Last 4 years    519 trades, win 28.9%, PF 1.41, net +2119.2
+   All history     658 trades, win 28.4%, PF 1.38, net +2160.3
+4. Closed trades by entry year
+   2021:   16 trades, win 18.8%, PF 0.43, net -36.5
+   2022:  132 trades, win 30.3%, PF 1.26, net +140.7
+   2023:  135 trades, win 24.4%, PF 1.16, net +96.9
+   2024:  128 trades, win 29.7%, PF 1.41, net +293.7
+   2025:  126 trades, win 33.3%, PF 1.92, net +1242.6
+   2026:  121 trades, win 25.6%, PF 1.17, net +422.9
+</pre>
+
+<h2>Files in this folder</h2>
+<div class="wrap">
+<table>
+<tr><th>File</th><th>What it is</th></tr>
+<tr><td>strategy.py</td><td>The rules in Python. The test chart runs this file. A copy of Strategies-Outside/strategy.py.</td></tr>
+<tr><td>EMA-9-21-Crossover.bat</td><td>Starts the test chart, on the first free port from 8789 on.</td></tr>
+<tr><td>app.py</td><td>The test server: a copy of the XAU test server, so this folder can change without touching the XAU folder. Reads MT5 only; no orders are sent.</td></tr>
+<tr><td>chart.html</td><td>The test chart: the XAU test chart adapted to this strategy (labels, exit reasons, two lines).</td></tr>
+<tr><td>index.html</td><td>This page.</td></tr>
+</table>
+</div>
+
+<p class="small">strategy.py holds the rules. The rest is the XAU test environment, adapted for this strategy's labels, exit reasons and two lines.</p>
+</main>
+</body>
+</html>

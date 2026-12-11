@@ -1,0 +1,149 @@
+/* Generated from NativeOrderLayout.py by gen_native_layout.py. Do not edit by hand. */
+#ifndef GOLD_LAYOUT4_H
+#define GOLD_LAYOUT4_H
+
+#define L4_MAGIC 0x34424F47u
+#define L4_LAYOUT 4
+#define L4_ABI 4
+#define L4_TOTAL_SIZE 131072
+#define L4_PARAM_SLOTS 16
+#define L4_HEAD 64
+#define L4_MAX_OPEN 64
+#define L4_MAX_CLOSED 256
+#define L4_MAX_BARS 512
+#define L4_ORDER_SLOTS 16
+#define L4_RESULT_SLOTS 64
+
+#define L4_SEC_HEADER 0
+#define L4_SEC_PARAMS 256
+#define L4_SEC_MARKET 512
+#define L4_SEC_ORDERS 768
+#define L4_SEC_CLOSED 9216
+#define L4_SEC_BARS 42240
+#define L4_SEC_ORDER_RING 62976
+#define L4_SEC_RESULT_RING 64256
+
+#define L4_HDR_SIZE 72
+#define L4_HDR_MAGIC 0
+#define L4_HDR_LAYOUT 4
+#define L4_HDR_TOTAL_SIZE 8
+#define L4_HDR_ABI 12
+#define L4_HDR_EA_HEARTBEAT 16
+#define L4_HDR_EA_VERSION 20
+#define L4_HDR_EA_STARTED 24
+#define L4_HDR_HUB_HEARTBEAT 32
+#define L4_HDR_HUB_TIME 40
+#define L4_HDR_STATE_EPOCH 48
+
+#define L4_PAR_SIZE 144
+#define L4_PAR_SEQ 0
+#define L4_PAR_VERSION 4
+#define L4_PAR_COUNT 8
+#define L4_PAR_VALUES 16
+
+#define L4_MKT_SIZE 144
+#define L4_MKT_SEQ 0
+#define L4_MKT_SYMBOL 8
+#define L4_MKT_SYMBOL_BYTES 16
+#define L4_MKT_BID 24
+#define L4_MKT_ASK 32
+#define L4_MKT_TICK_MSC 40
+#define L4_MKT_SERVER_TIME 48
+#define L4_MKT_GMT_TIME 56
+#define L4_MKT_SERVER_OFFSET_S 64
+#define L4_MKT_PERIOD_MIN 68
+#define L4_MKT_ACCOUNT 72
+#define L4_MKT_DEMO 80
+#define L4_MKT_EA_TRADING 81
+#define L4_MKT_CURRENCY 88
+#define L4_MKT_CURRENCY_BYTES 8
+#define L4_MKT_UPDATED_US 96
+#define L4_MKT_BAR_TIME 104
+#define L4_MKT_BAR_OPEN 112
+#define L4_MKT_BAR_HIGH 120
+#define L4_MKT_BAR_LOW 128
+#define L4_MKT_BAR_CLOSE 136
+
+#define L4_ARH_SIZE 64
+#define L4_ARH_SEQ 0
+#define L4_ARH_COUNT 4
+#define L4_ARH_CAPACITY 8
+#define L4_ARH_RECORD_SIZE 12
+#define L4_ARH_UPDATED_US 16
+
+#define L4_BRH_SIZE 64
+#define L4_BRH_SEQ 0
+#define L4_BRH_COUNT 4
+#define L4_BRH_CAPACITY 8
+#define L4_BRH_PERIOD_MIN 12
+#define L4_BRH_LAST_BAR_TIME 16
+#define L4_BRH_UPDATED_US 24
+
+#define L4_RGH_SIZE 64
+#define L4_RGH_HEAD 0
+#define L4_RGH_TAIL 4
+#define L4_RGH_CAPACITY 8
+#define L4_RGH_SLOT_SIZE 12
+#define L4_RGH_OVERFLOW 16
+
+#define L4_OPN_SIZE 128
+#define L4_OPN_TICKET 0
+#define L4_OPN_SIDE 8
+#define L4_OPN_VOLUME 16
+#define L4_OPN_OPEN_TIME 24
+#define L4_OPN_OPEN_PRICE 32
+#define L4_OPN_SL 40
+#define L4_OPN_TP 48
+#define L4_OPN_PROFIT 56
+#define L4_OPN_COMMENT 64
+#define L4_OPN_COMMENT_BYTES 64
+
+#define L4_CLS_SIZE 128
+#define L4_CLS_TICKET 0
+#define L4_CLS_SIDE 8
+#define L4_CLS_VOLUME 16
+#define L4_CLS_OPEN_TIME 24
+#define L4_CLS_OPEN_PRICE 32
+#define L4_CLS_SL 40
+#define L4_CLS_TP 48
+#define L4_CLS_CLOSE_TIME 56
+#define L4_CLS_CLOSE_PRICE 64
+#define L4_CLS_PROFIT 72
+#define L4_CLS_COMMENT 80
+#define L4_CLS_COMMENT_BYTES 48
+
+#define L4_BAR_SIZE 40
+#define L4_BAR_TIME 0
+#define L4_BAR_OPEN 8
+#define L4_BAR_HIGH 16
+#define L4_BAR_LOW 24
+#define L4_BAR_CLOSE 32
+
+#define L4_ORD_SIZE 64
+#define L4_ORD_ID 0
+#define L4_ORD_KIND 4
+#define L4_ORD_SIDE 8
+#define L4_ORD_VOLUME 16
+#define L4_ORD_STOP_DISTANCE 24
+#define L4_ORD_TAKE_DISTANCE 32
+#define L4_ORD_TICKET 40
+#define L4_ORD_CREATED 48
+#define L4_ORD_WRITTEN_US 56
+
+#define L4_RES_SIZE 128
+#define L4_RES_ID 0
+#define L4_RES_STATUS 4
+#define L4_RES_CODE 8
+#define L4_RES_KIND 12
+#define L4_RES_TICKET 16
+#define L4_RES_VOLUME 24
+#define L4_RES_PRICE 32
+#define L4_RES_SL 40
+#define L4_RES_TP 48
+#define L4_RES_WRITTEN_US 56
+#define L4_RES_READ_US 64
+#define L4_RES_SENT_US 72
+#define L4_RES_CONFIRMED_US 80
+#define L4_RES_WHEN 88
+
+#endif

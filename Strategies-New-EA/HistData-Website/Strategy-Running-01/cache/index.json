@@ -1,0 +1,289 @@
+{
+  "version": 1,
+  "symbol": "XAUUSD",
+  "built_utc": "2026-11-29 06:33:32",
+  "method": [
+    "HistData times are fixed EST (UTC-5); each time is moved to UTC by adding 5 hours.",
+    "One-minute bars are sorted by time. A repeated minute is skipped; minutes before 15 Nov 2021 00:00 UTC are skipped.",
+    "A bar takes the open of its first minute, the highest high, the lowest low and the close of its last minute.",
+    "Prices are bid prices. The data has no spread: the test adds 200 steps of 0.001 ($0.20) to each bar."
+  ],
+  "zips": [
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_2021.zip",
+      "size": 4252073,
+      "crc32": "95eb40f8"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_2022.zip",
+      "size": 4364035,
+      "crc32": "f32c0cd4"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_2023.zip",
+      "size": 3629564,
+      "crc32": "27412508"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_2024.zip",
+      "size": 4358732,
+      "crc32": "29d05530"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_2025.zip",
+      "size": 4561311,
+      "crc32": "f4435aa4"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202601.zip",
+      "size": 398755,
+      "crc32": "9d49ff5a"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202602.zip",
+      "size": 390184,
+      "crc32": "26295394"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202603.zip",
+      "size": 438413,
+      "crc32": "6609b096"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202604.zip",
+      "size": 399055,
+      "crc32": "22780912"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202605.zip",
+      "size": 391663,
+      "crc32": "5c390b71"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202606.zip",
+      "size": 413135,
+      "crc32": "a7bfe313"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202607.zip",
+      "size": 413061,
+      "crc32": "10bd061a"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202608.zip",
+      "size": 393838,
+      "crc32": "d970cc4b"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202609.zip",
+      "size": 411486,
+      "crc32": "94728203"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202610.zip",
+      "size": 408308,
+      "crc32": "f1ac71d5"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202611.zip",
+      "size": 206646,
+      "crc32": "fda2ad55"
+    }
+  ],
+  "zip_report": [
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_2021.zip",
+      "bytes": 4252073,
+      "minutes_read": 353446,
+      "out_of_order": 1,
+      "repeated_skipped": 60,
+      "before_start_skipped": 306988,
+      "minutes_used": 46398,
+      "first_minute_utc": "2021-01-03 23:00",
+      "last_minute_utc": "2021-12-31 21:58"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_2022.zip",
+      "bytes": 4364035,
+      "minutes_read": 354628,
+      "out_of_order": 1,
+      "repeated_skipped": 60,
+      "before_start_skipped": 0,
+      "minutes_used": 354568,
+      "first_minute_utc": "2022-01-02 23:00",
+      "last_minute_utc": "2022-12-30 21:57"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_2023.zip",
+      "bytes": 3629564,
+      "minutes_read": 308812,
+      "out_of_order": 1,
+      "repeated_skipped": 60,
+      "before_start_skipped": 0,
+      "minutes_used": 308752,
+      "first_minute_utc": "2023-01-02 23:00",
+      "last_minute_utc": "2023-12-29 21:57"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_2024.zip",
+      "bytes": 4358732,
+      "minutes_read": 355652,
+      "out_of_order": 1,
+      "repeated_skipped": 60,
+      "before_start_skipped": 0,
+      "minutes_used": 355592,
+      "first_minute_utc": "2024-01-01 23:00",
+      "last_minute_utc": "2024-12-31 21:57"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_2025.zip",
+      "bytes": 4561311,
+      "minutes_read": 354011,
+      "out_of_order": 1,
+      "repeated_skipped": 60,
+      "before_start_skipped": 0,
+      "minutes_used": 353951,
+      "first_minute_utc": "2025-01-01 23:00",
+      "last_minute_utc": "2025-12-31 21:57"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202601.zip",
+      "bytes": 398755,
+      "minutes_read": 28827,
+      "out_of_order": 0,
+      "repeated_skipped": 0,
+      "before_start_skipped": 0,
+      "minutes_used": 28827,
+      "first_minute_utc": "2026-01-01 23:00",
+      "last_minute_utc": "2026-01-30 21:58"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202602.zip",
+      "bytes": 390184,
+      "minutes_read": 27429,
+      "out_of_order": 0,
+      "repeated_skipped": 0,
+      "before_start_skipped": 0,
+      "minutes_used": 27429,
+      "first_minute_utc": "2026-02-01 23:06",
+      "last_minute_utc": "2026-02-27 21:58"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202603.zip",
+      "bytes": 438413,
+      "minutes_read": 30595,
+      "out_of_order": 0,
+      "repeated_skipped": 0,
+      "before_start_skipped": 0,
+      "minutes_used": 30595,
+      "first_minute_utc": "2026-03-01 23:00",
+      "last_minute_utc": "2026-04-01 04:58"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202604.zip",
+      "bytes": 399055,
+      "minutes_read": 28976,
+      "out_of_order": 0,
+      "repeated_skipped": 0,
+      "before_start_skipped": 0,
+      "minutes_used": 28976,
+      "first_minute_utc": "2026-04-01 05:00",
+      "last_minute_utc": "2026-05-01 04:58"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202605.zip",
+      "bytes": 391663,
+      "minutes_read": 28822,
+      "out_of_order": 0,
+      "repeated_skipped": 0,
+      "before_start_skipped": 0,
+      "minutes_used": 28822,
+      "first_minute_utc": "2026-05-01 05:00",
+      "last_minute_utc": "2026-06-01 04:58"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202606.zip",
+      "bytes": 413135,
+      "minutes_read": 30144,
+      "out_of_order": 13,
+      "repeated_skipped": 26,
+      "before_start_skipped": 0,
+      "minutes_used": 30118,
+      "first_minute_utc": "2026-06-01 05:00",
+      "last_minute_utc": "2026-07-01 04:58"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202607.zip",
+      "bytes": 413061,
+      "minutes_read": 31414,
+      "out_of_order": 138,
+      "repeated_skipped": 276,
+      "before_start_skipped": 0,
+      "minutes_used": 31138,
+      "first_minute_utc": "2026-07-01 05:00",
+      "last_minute_utc": "2026-07-31 21:58"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202608.zip",
+      "bytes": 393838,
+      "minutes_read": 29437,
+      "out_of_order": 49,
+      "repeated_skipped": 98,
+      "before_start_skipped": 0,
+      "minutes_used": 29339,
+      "first_minute_utc": "2026-08-02 23:00",
+      "last_minute_utc": "2026-09-01 04:58"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202609.zip",
+      "bytes": 411486,
+      "minutes_read": 30582,
+      "out_of_order": 187,
+      "repeated_skipped": 374,
+      "before_start_skipped": 0,
+      "minutes_used": 30208,
+      "first_minute_utc": "2026-09-01 05:00",
+      "last_minute_utc": "2026-10-01 04:58"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202610.zip",
+      "bytes": 408308,
+      "minutes_read": 30428,
+      "out_of_order": 215,
+      "repeated_skipped": 430,
+      "before_start_skipped": 0,
+      "minutes_used": 29998,
+      "first_minute_utc": "2026-10-01 05:00",
+      "last_minute_utc": "2026-10-30 20:58"
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202611.zip",
+      "bytes": 206646,
+      "minutes_read": 14631,
+      "out_of_order": 416,
+      "repeated_skipped": 832,
+      "before_start_skipped": 0,
+      "minutes_used": 13799,
+      "first_minute_utc": "2026-11-01 23:00",
+      "last_minute_utc": "2026-11-13 21:58"
+    }
+  ],
+  "bars": {
+    "M5": 345808,
+    "M15": 115278,
+    "H1": 28838,
+    "D1": 1540
+  },
+  "first_utc": {
+    "M5": "2021-11-15 00:00",
+    "M15": "2021-11-15 00:00",
+    "H1": "2021-11-15 00:00",
+    "D1": "2021-11-15 00:00"
+  },
+  "last_utc": {
+    "M5": "2026-11-13 21:55",
+    "M15": "2026-11-13 21:45",
+    "H1": "2026-11-13 21:00",
+    "D1": "2026-11-13 00:00"
+  }
+}

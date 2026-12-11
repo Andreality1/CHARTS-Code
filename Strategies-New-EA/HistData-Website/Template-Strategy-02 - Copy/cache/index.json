@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "zips": [
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_2021.zip",
+      "size": 4252073,
+      "modified_ns": 1795858358832549000
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_2022.zip",
+      "size": 4364035,
+      "modified_ns": 1795858365272777100
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_2023.zip",
+      "size": 3629564,
+      "modified_ns": 1795858371453323800
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_2024.zip",
+      "size": 4358732,
+      "modified_ns": 1795858378095853900
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_2025.zip",
+      "size": 4561311,
+      "modified_ns": 1795858384682809400
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202601.zip",
+      "size": 398755,
+      "modified_ns": 1795858389024167900
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202602.zip",
+      "size": 390184,
+      "modified_ns": 1795858393362737500
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202603.zip",
+      "size": 438413,
+      "modified_ns": 1795858397708884300
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202604.zip",
+      "size": 399055,
+      "modified_ns": 1795858402037059400
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202605.zip",
+      "size": 391663,
+      "modified_ns": 1795858406348566800
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202606.zip",
+      "size": 413135,
+      "modified_ns": 1795858410684487400
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202607.zip",
+      "size": 413061,
+      "modified_ns": 1795858415027268100
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202608.zip",
+      "size": 393838,
+      "modified_ns": 1795858419347738400
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202609.zip",
+      "size": 411486,
+      "modified_ns": 1795858423682621200
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202610.zip",
+      "size": 408308,
+      "modified_ns": 1795858428001704700
+    },
+    {
+      "name": "DAT_ASCII_XAUUSD_M1_202611.zip",
+      "size": 206646,
+      "modified_ns": 1795858432199848500
+    }
+  ],
+  "bars": {
+    "M5": 345808,
+    "M15": 115278,
+    "H1": 28838,
+    "D1": 1540
+  }
+}

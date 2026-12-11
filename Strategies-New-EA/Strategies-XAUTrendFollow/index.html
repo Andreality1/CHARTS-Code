@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XAU Trend Follow (port): project page</title>
+<style>
+:root { --ink:#1d2128; --muted:#5b6370; --line:#d9dde3; --paper:#ffffff; --chip:#f2f4f7; --pass:#17703a; --fail:#b42318; --accent:#2b5fa8; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --ink:#e8eaed; --muted:#a4acb8; --line:#3a4149; --paper:#161a20; --chip:#222831; --pass:#56d38a; --fail:#ff8a80; --accent:#8ab4f8; }
+}
+* { box-sizing: border-box; }
+body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.5 system-ui, "Segoe UI", Arial, sans-serif; }
+main { max-width:920px; margin:0 auto; padding:24px 16px 56px; }
+h1 { font-size:1.7rem; margin:0 0 .2em; }
+h2 { font-size:1.15rem; margin:1.8em 0 .5em; padding-bottom:.25em; border-bottom:1px solid var(--line); }
+.lead { color:var(--muted); margin:.2em 0 1em; }
+.status { display:inline-block; padding:2px 10px; border-radius:999px; font-weight:600; border:1px solid currentColor; }
+.pass { color:var(--pass); }
+.fail { color:var(--fail); }
+.info { color:var(--accent); }
+.note { background:var(--chip); border-left:4px solid var(--accent); padding:10px 14px; border-radius:6px; }
+.wrap { overflow-x:auto; }
+table { border-collapse:collapse; width:100%; font-size:.95rem; }
+th, td { text-align:left; vertical-align:top; padding:6px 8px; border-bottom:1px solid var(--line); }
+th { color:var(--muted); font-weight:600; }
+pre { background:var(--chip); padding:12px 14px; border-radius:6px; overflow-x:auto; font:13px/1.45 Consolas, "Courier New", monospace; }
+code { font-family:Consolas, "Courier New", monospace; font-size:.92em; }
+.small { color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>XAU Trend Follow (port)</h1>
+<p class="lead">This folder's own page: its rules, parameters, history test and files. The test chart is in this folder: our own chart, extended to run these rules.</p>
+<p><span class="status pass">History test: PASS</span></p>
+
+<h2>Test chart</h2>
+<p>Double-click <code>Strategies-XAUTrendFollow.bat</code> with MT5 open and signed in to the Exness demo account. Click the link in its window. The chart is <code>chart.html</code> in this folder: our chart, extended to run these rules on the hourly bars from MT5.</p>
+
+<h2>What the rules do</h2>
+<p>Long only, on hourly bars. Rebuilt in Python from the rules its author describes (maker-tung, GitHub xauusd-trend-follow). The MQL5 source is not copied.</p>
+<ul>
+<li><b>Trend gate:</b> the closed bar's close is above EMA(200).</li>
+<li><b>ADX filter (on):</b> ADX(14) of the closed bar is at least 20.</li>
+<li><b>Trigger:</b> one of three on the closed bar: the MACD line crosses above its signal line; Stochastic %K crosses above %D while %K is below 60; or EMA(9) crosses above EMA(21).</li>
+<li><b>Entry:</b> the next bar's open, at the ask (open + spread).</li>
+<li><b>Stop and target:</b> stop = entry &minus; 1.25 &times; ATR(14); target = entry + 6 &times; ATR(14).</li>
+<li><b>Time exit:</b> closed at the open after 60 bars if neither level was hit.</li>
+<li><b>Same bar, both levels:</b> the stop is taken first.</li>
+<li><b>Spread:</b> the spread MT5 recorded on each bar. The author used a fixed 0.30.</li>
+</ul>
+
+<h2>Parameters</h2>
+<div class="wrap">
+<table>
+<tr><th>Setting</th><th>Value</th><th>On the test chart</th><th>Meaning</th></tr>
+<tr><td>ema_trend</td><td>200</td><td>20 to 400, step 1</td><td>Trend EMA period</td></tr>
+<tr><td>ema_fast, ema_slow</td><td>9, 21</td><td>no</td><td>EMA cross trigger</td></tr>
+<tr><td>use_adx</td><td>yes</td><td>no</td><td>ADX filter on</td></tr>
+<tr><td>adx_len</td><td>14</td><td>no</td><td>ADX period</td></tr>
+<tr><td>adx_min</td><td>20</td><td>0 to 40, step 1</td><td>ADX minimum for a trade</td></tr>
+<tr><td>macd_fast, macd_slow, macd_signal</td><td>12, 26, 9</td><td>no</td><td>MACD trigger. <b>Assumed:</b> the author gave no numbers, so these are the MT5 defaults.</td></tr>
+<tr><td>stoch_k, stoch_slow, stoch_d</td><td>5, 3, 3</td><td>no</td><td>Stochastic trigger. <b>Assumed:</b> the MT5 defaults.</td></tr>
+<tr><td>stoch_max</td><td>60</td><td>20 to 90, step 1</td><td>The Stochastic trigger counts only while %K is below this</td></tr>
+<tr><td>atr_len</td><td>14</td><td>no</td><td>ATR period</td></tr>
+<tr><td>sl_atr</td><td>1.25</td><td>0.5 to 4.0, step 0.05</td><td>Stop = ATR &times; this</td></tr>
+<tr><td>tp_atr</td><td>6.0</td><td>1.0 to 12.0, step 0.1</td><td>Target = ATR &times; this</td></tr>
+<tr><td>max_bars</td><td>60</td><td>10 to 200, step 1</td><td>Time exit after this many hourly bars</td></tr>
+</table>
+</div>
+
+<h2>How the history test works</h2>
+<ul>
+<li><b>Data:</b> XAUUSDm hourly bars from 15 Nov 2021 (UTC) to the last closed bar. The daily bars loaded by the script are not used by these rules.</li>
+<li><b>In-sample:</b> trades that opened before 1 Jan 2024. <b>Out-of-sample:</b> trades that opened on or after 1 Jan 2024.</li>
+<li><b>Open trades:</b> valued at the last closed bar's price. None were open at the last bar.</li>
+<li><b>Pass rules:</b> (1) out-of-sample profit factor above 1.0; (2) at least 100 out-of-sample trades; (3) at least two thirds of the nearby settings profitable out-of-sample.</li>
+<li><b>Nearby settings:</b> stop 1.0, 1.25, 1.5 &times; ATR and target 5, 6, 7 &times; ATR (9 settings).</li>
+</ul>
+
+<h2>Result</h2>
+<div class="note"><b>Read this first.</b> All trades are closed, so the open-trade question does not apply here. The three pass rules pass, and 9 of 9 nearby settings are profitable. The MACD and Stochastic settings are assumptions, not the author's numbers. Check them before relying on this result.</div>
+<p>Copied from <code>validation-results.txt</code>:</p>
+<pre>Validation: XAU Trend Follow (port) on XAUUSDm, hourly bars
+Hourly bars from 2021-11-15 00:00 to 2026-11-27 08:00 (UTC)
+Spread: the MT5 spread recorded on each bar
+Results are in price points (dollars per ounce).
+
+Period                   Trades   Win %        PF        Net Avg/trade
+All, closed only            604    25.2      1.20    +1152.5     +1.91
+All, open at last price     604    25.2      1.20    +1152.5     +1.91
+In-sample                   243    23.0      1.17     +203.1     +0.84
+Out-of-sample, closed       361    26.6      1.21     +949.4     +2.63
+Out-of-sample, with open    361    26.6      1.21     +949.4     +2.63
+
+Closed trades by exit: stop 450, target 106, time exit 48
+Largest drop from a peak, open trade included bar by bar: -739.7 points
+
+Nearby settings: out-of-sample profit factor, open trade at last price
+  target \ stop    stop 1.0x stop 1.25x  stop 1.5x
+  target 5.0           1.20       1.22       1.15
+  target 6.0           1.19       1.21       1.21
+  target 7.0           1.13       1.15       1.09
+
+Pass rules
+  PASS  Out-of-sample profit factor above 1.0
+  PASS  At least 100 out-of-sample trades (361 so far, 361 closed)
+  PASS  At least two thirds of the nearby settings profitable out-of-sample (9 of 9)
+Overall: PASS
+</pre>
+
+<h2>Files in this folder</h2>
+<div class="wrap">
+<table>
+<tr><th>File</th><th>What it is</th></tr>
+<tr><td>strategy.py</td><td>The rules in Python. The test chart runs this file.</td></tr>
+<tr><td>app.py</td><td>The local server: a copy of the BaseFile-Strategies server, so this folder can change without touching the shared template. Reads MT5 only.</td></tr>
+<tr><td>chart.html</td><td>The test chart: our chart, extended to run these rules on the hourly bars from MT5.</td></tr>
+<tr><td>validate.py</td><td>The history test. Reads MT5 only and writes validation-results.txt.</td></tr>
+<tr><td>validation-results.txt</td><td>The last history test output.</td></tr>
+<tr><td>Strategies-XAUTrendFollow.bat</td><td>Starts the test chart.</td></tr>
+<tr><td>index.html</td><td>This page. There is no README in this folder yet; this page holds the description.</td></tr>
+</table>
+</div>
+
+<p class="small">Results saved on 27 Nov 2026 at 04:02. When the history test runs again, update this page.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,44 @@
+Validation: GOLD ORB (port) on XAUUSD (HistData), hourly bars
+Hourly bars from 2021-11-15 00:00 to 2026-11-13 20:00 (UTC)
+On this symbol 1 point = 0.001 dollars. Main test: stop $4.00, target $12.00, trailing from $7.00 at $1.00 behind.
+Spread: 200 points ($0.20) on every bar, a typical Exness spread. HistData has bid prices only, so the spread is an assumption. Results: dollars per ounce, and R (1 R = stop distance).
+
+Period                     Trades   Win %        PF      Net $    Net R    Avg R
+All, closed only             1049    29.9      0.91    -255.07    -63.8   -0.061
+All, open at last price      1049    29.9      0.91    -255.07    -63.8   -0.061
+In-sample                     432    33.1      0.97     -30.72     -7.7   -0.018
+Out-of-sample, closed         617    27.7      0.87    -224.35    -56.1   -0.091
+Out-of-sample, with open      617    27.7      0.87    -224.35    -56.1   -0.091
+
+Closed trades by exit: stop 731, target 119, trailing stop 199
+Buys (closed): 560 trades, win 31.2%, PF 0.98, net -8.8 R
+Sells (closed): 489 trades, win 28.4%, PF 0.84, net -55.0 R
+Trading days with a closed trade: 887, trades per such day: 1.18
+Bars that touched both the stop and the target (stop taken first): 110
+Largest drop from a peak (open trades included): -92.7 R = -92.7% of the balance at 1% risk per trade. The author's halt is 10%: would have been hit.
+
+Same numbers typed as points on this symbol (stop $0.40, target $1.20, trailing $0.70 / $0.10):
+Literal, all with open       1049     5.7      0.18    -323.60   -809.0   -0.771
+Literal, out-of-sample        617     4.9      0.15    -198.80   -497.0   -0.806
+
+Trailing stop switched off:
+No trailing, all with open   1049    23.5      0.93    -212.81    -53.2   -0.051
+No trailing, out-of-sample    617    22.4      0.87    -252.35    -63.1   -0.102
+
+Optimistic bound: on bars that touch both levels, the best price comes first (trailing moves first too):
+Optimistic, all with open    1049    29.6      1.09    +226.07    +56.5   +0.054
+Optimistic, out-of-sample     617    30.6      1.44    +578.19   +144.5   +0.234
+
+Nearby settings: out-of-sample profit factor, open trades at last price
+  target \ stop    stop $3.0  stop $4.0  stop $5.0
+  target $9.0          0.76       0.76       0.76
+  target $12.0         0.86       0.87       0.85
+  target $15.0         0.93       0.93       0.88
+
+Pass rules
+  FAIL  Out-of-sample profit factor above 1.0
+  PASS  At least 100 out-of-sample trades (617 so far, 617 closed)
+  FAIL  At least two thirds of the nearby settings profitable out-of-sample (0 of 9)
+Overall: FAIL
+
+Verdict: The result depends on the order of moves inside each hour: it needs tick data to decide. Not proven either way.

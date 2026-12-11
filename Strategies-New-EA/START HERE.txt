@@ -1,0 +1,20 @@
+Strategies-New-EA: START HERE
+=============================
+
+To see the test chart on your PC:
+
+1. Open MT5 and sign in to the Exness demo account.
+2. Open the folder Strategies-GoldTrendBreakout.
+3. Double-click Strategies-GoldTrendBreakout.bat.
+4. A black window opens and shows a link to the chart. Click the link (in Windows Terminal, hold Ctrl and click it). Keep the black window open while you look at the chart. Close it to stop.
+
+The chart needs internet access once, to load its chart library.
+
+What is in this folder
+- BaseFile-Strategies: the template (the chart page and the program that runs it). Leave it as it is unless we agree a change.
+- Strategies-GoldTrendBreakout: the first strategy, with its rules, its validation and its launcher.
+- Strategies-TrendPullback: the second strategy, with its rules, its history test and a live forward test (paper trading, no orders). Its launcher is Strategies-TrendPullback.bat.
+- Strategies-XAUTrendFollow: the XAU Trend Follow EA, rebuilt from its published rules, with its validation and its launcher (Strategies-XAUTrendFollow.bat).
+- Strategies-GoldORB: the GOLD ORB strategy, rebuilt from its published rules, with its validation and its launcher (Strategies-GoldORB.bat).
+- New strategy5: empty, for the next strategy.
+- Strategies-Outside: the EMA 9/21 crossover (buys only), with a test chart for 1 to 4 years of history (Strategies-Outside.bat). Strategies-Outside-LiveTicks.bat still opens the earlier live tick view (last 7 days).

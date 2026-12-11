@@ -1,0 +1,86 @@
+utc,source,action,detail,result,message
+2026-12-02T09:23:19Z,ea,connection,{},not seen,
+2026-12-02T09:23:19Z,hub,start,"{""mapping"": ""Local\\GoldOrderBridgeV4"", ""port"": 8792}",ok,
+2026-12-02T09:23:20Z,ea,connection,{},connected,
+2026-12-02T09:24:03Z,chart,chart,"{""port"": 8785}",started,
+2026-12-02T09:24:20Z,page,order,"{""side"": ""buy"", ""stop_distance"": 10, ""take_distance"": 10, ""volume"": 0.01}",queued,order 339901
+2026-12-02T09:24:20Z,ea,outcome,"{""kind"": 1, ""side"": ""buy"", ""signal_id"": 339901, ""ticket"": 787598066}",placed,
+2026-12-02T09:26:04Z,page,close,"{""ticket"": 787598066}",queued,close 787598066
+2026-12-02T09:26:04Z,ea,outcome,"{""kind"": 2, ""side"": ""buy"", ""signal_id"": 339902, ""ticket"": 787598066}",closed,
+2026-12-02T09:26:05Z,page,close,"{""ticket"": 787598066}",queued,close 787598066
+2026-12-02T09:26:05Z,ea,outcome,"{""kind"": 2, ""side"": ""buy"", ""signal_id"": 339903, ""ticket"": 787598066}",refused,"that order is not open: it was already closed, or it is not one of this EA's orders"
+2026-12-02T20:27:02Z,ea,connection,{},not seen,
+2026-12-02T20:27:02Z,hub,start,"{""mapping"": ""Local\\GoldOrderBridgeV4"", ""port"": 8792}",ok,
+2026-12-02T20:27:03Z,ea,connection,{},connected,
+2026-12-02T20:27:53Z,chart,chart,"{""port"": 8785}",started,
+2026-12-02T20:29:07Z,page,order,"{""side"": ""buy"", ""stop_distance"": 10, ""take_distance"": 10, ""volume"": 0.01}",queued,order 4322201
+2026-12-02T20:29:07Z,ea,outcome,"{""kind"": 1, ""side"": ""buy"", ""signal_id"": 4322201, ""ticket"": 788815963}",placed,
+2026-12-02T20:29:26Z,page,close,"{""ticket"": 788815963}",queued,close 788815963
+2026-12-02T20:29:26Z,ea,outcome,"{""kind"": 2, ""side"": ""buy"", ""signal_id"": 4322202, ""ticket"": 788815963}",closed,
+2026-12-02T20:40:26Z,page,order,"{""side"": ""buy"", ""stop_distance"": 10, ""take_distance"": 10, ""volume"": 0.01}",queued,order 4322203
+2026-12-02T20:40:26Z,ea,outcome,"{""kind"": 1, ""side"": ""buy"", ""signal_id"": 4322203, ""ticket"": 788828729}",placed,
+2026-12-02T20:40:31Z,page,close,"{""ticket"": 788828729}",queued,close 788828729
+2026-12-02T20:40:31Z,ea,outcome,"{""kind"": 2, ""side"": ""buy"", ""signal_id"": 4322204, ""ticket"": 788828729}",closed,
+2026-12-02T20:42:19Z,page,order,"{""side"": ""sell"", ""stop_distance"": 10, ""take_distance"": 10, ""volume"": 0.01}",queued,order 4322205
+2026-12-02T20:42:19Z,ea,outcome,"{""kind"": 1, ""side"": ""sell"", ""signal_id"": 4322205, ""ticket"": 788830913}",placed,
+2026-12-02T20:43:58Z,page,close,"{""ticket"": 788830913}",queued,close 788830913
+2026-12-02T20:43:58Z,ea,outcome,"{""kind"": 2, ""side"": ""buy"", ""signal_id"": 4322206, ""ticket"": 788830913}",closed,
+2026-12-03T03:36:09Z,hub,start,"{""mapping"": ""Local\\GoldOrderBridgeV4"", ""port"": 8792}",ok,
+2026-12-03T03:36:09Z,ea,connection,{},not seen,
+2026-12-03T03:36:10Z,ea,connection,{},connected,
+2026-12-03T03:36:16Z,page,order,"{""side"": ""sell"", ""stop_distance"": 10, ""take_distance"": 10, ""volume"": 0.01}",queued,order 6896901
+2026-12-03T03:36:16Z,ea,outcome,"{""kind"": 1, ""side"": ""sell"", ""signal_id"": 6896901, ""ticket"": 789480378}",placed,
+2026-12-03T03:36:21Z,page,close,"{""ticket"": 789480378}",queued,close 789480378
+2026-12-03T03:36:21Z,ea,outcome,"{""kind"": 2, ""side"": ""buy"", ""signal_id"": 6896902, ""ticket"": 789480378}",closed,
+2026-12-03T03:36:31Z,page,order,"{""side"": ""sell"", ""stop_distance"": 10, ""take_distance"": 10, ""volume"": 0.01}",queued,order 6896903
+2026-12-03T03:36:31Z,ea,outcome,"{""kind"": 1, ""side"": ""sell"", ""signal_id"": 6896903, ""ticket"": 789480562}",placed,
+2026-12-03T03:36:36Z,page,close,"{""ticket"": 789480562}",queued,close 789480562
+2026-12-03T03:36:36Z,ea,outcome,"{""kind"": 2, ""side"": ""buy"", ""signal_id"": 6896904, ""ticket"": 789480562}",closed,
+2026-12-03T03:50:04Z,page,order,"{""side"": ""sell"", ""stop_distance"": 10, ""take_distance"": 10, ""volume"": 0.01}",queued,order 6896905
+2026-12-03T03:50:04Z,ea,outcome,"{""kind"": 1, ""side"": ""sell"", ""signal_id"": 6896905, ""ticket"": 789495523}",placed,
+2026-12-03T03:50:50Z,page,close_all,"{""tickets"": [789495523]}",started,1 orders
+2026-12-03T03:50:50Z,ea,outcome,"{""kind"": 2, ""side"": ""buy"", ""signal_id"": 6896906, ""ticket"": 789495523}",closed,
+2026-12-03T05:04:42Z,hub,start,"{""mapping"": ""Local\\GoldOrderBridgeV4"", ""port"": 8792}",ok,
+2026-12-03T05:04:42Z,ea,connection,{},not seen,
+2026-12-03T05:04:42Z,ea,connection,{},connected,
+2026-12-03T05:04:48Z,chart,chart,"{""port"": 8785}",started,
+2026-12-03T05:05:21Z,page,order,"{""side"": ""buy"", ""stop_distance"": 10, ""take_distance"": 10, ""volume"": 0.01}",queued,order 7428201
+2026-12-03T05:05:21Z,ea,outcome,"{""kind"": 1, ""side"": ""buy"", ""signal_id"": 7428201, ""ticket"": 789600804}",placed,
+2026-12-03T05:20:07Z,chart,chart,"{""port"": 8785}",started,
+2026-12-03T05:20:37Z,page,close,"{""ticket"": 789600804}",queued,close 789600804
+2026-12-03T05:20:37Z,ea,outcome,"{""kind"": 2, ""side"": ""buy"", ""signal_id"": 7428202, ""ticket"": 789600804}",closed,
+2026-12-03T05:47:44Z,chart,chart,"{""port"": 8785}",started,
+2026-12-03T05:47:59Z,page,order,"{""side"": ""sell"", ""stop_distance"": 10, ""take_distance"": 10, ""volume"": 0.01}",queued,order 7428203
+2026-12-03T05:47:59Z,page,order,"{""side"": ""sell"", ""stop_distance"": 10, ""take_distance"": 10, ""volume"": 0.01}",queued,order 7428204
+2026-12-03T05:47:59Z,ea,outcome,"{""kind"": 1, ""side"": ""sell"", ""signal_id"": 7428203, ""ticket"": 789666955}",placed,
+2026-12-03T05:47:59Z,page,order,"{""side"": ""sell"", ""stop_distance"": 10, ""take_distance"": 10, ""volume"": 0.01}",queued,order 7428205
+2026-12-03T05:47:59Z,ea,outcome,"{""kind"": 1, ""side"": ""sell"", ""signal_id"": 7428204, ""ticket"": 789666957}",placed,
+2026-12-03T05:47:59Z,ea,outcome,"{""kind"": 1, ""side"": ""sell"", ""signal_id"": 7428205, ""ticket"": null}",refused,max open trades reached
+2026-12-03T05:48:00Z,page,order,"{""side"": ""sell"", ""stop_distance"": 10, ""take_distance"": 10, ""volume"": 0.01}",queued,order 7428206
+2026-12-03T05:48:00Z,ea,outcome,"{""kind"": 1, ""side"": ""sell"", ""signal_id"": 7428206, ""ticket"": null}",refused,max open trades reached
+2026-12-03T05:48:00Z,page,order,"{""side"": ""sell"", ""stop_distance"": 10, ""take_distance"": 10, ""volume"": 0.01}",queued,order 7428207
+2026-12-03T05:48:00Z,ea,outcome,"{""kind"": 1, ""side"": ""sell"", ""signal_id"": 7428207, ""ticket"": null}",refused,max open trades reached
+2026-12-03T05:48:00Z,page,order,"{""side"": ""sell"", ""stop_distance"": 10, ""take_distance"": 10, ""volume"": 0.01}",queued,order 7428208
+2026-12-03T05:48:00Z,ea,outcome,"{""kind"": 1, ""side"": ""sell"", ""signal_id"": 7428208, ""ticket"": null}",refused,max open trades reached
+2026-12-03T05:48:05Z,page,close_all,"{""tickets"": [789666957, 789666955]}",started,2 orders
+2026-12-03T05:48:05Z,ea,outcome,"{""kind"": 2, ""side"": ""buy"", ""signal_id"": 7428209, ""ticket"": 789666957}",closed,
+2026-12-03T05:48:05Z,ea,outcome,"{""kind"": 2, ""side"": ""buy"", ""signal_id"": 7428210, ""ticket"": 789666955}",closed,
+2026-12-03T05:48:24Z,page,order,"{""side"": ""sell"", ""stop_distance"": 10, ""take_distance"": 10, ""volume"": 0.01}",queued,order 7428211
+2026-12-03T05:48:24Z,page,order,"{""side"": ""sell"", ""stop_distance"": 10, ""take_distance"": 10, ""volume"": 0.01}",queued,order 7428212
+2026-12-03T05:48:24Z,ea,outcome,"{""kind"": 1, ""side"": ""sell"", ""signal_id"": 7428211, ""ticket"": 789667576}",placed,
+2026-12-03T05:48:24Z,ea,outcome,"{""kind"": 1, ""side"": ""sell"", ""signal_id"": 7428212, ""ticket"": 789667577}",placed,
+2026-12-03T05:48:40Z,page,close_all,"{""tickets"": [789667577, 789667576]}",started,2 orders
+2026-12-03T05:48:40Z,ea,outcome,"{""kind"": 2, ""side"": ""buy"", ""signal_id"": 7428213, ""ticket"": 789667577}",closed,
+2026-12-03T05:48:40Z,ea,outcome,"{""kind"": 2, ""side"": ""buy"", ""signal_id"": 7428214, ""ticket"": 789667576}",closed,
+2026-12-03T06:38:02Z,hub,start,"{""mapping"": ""Local\\GoldOrderBridgeV4"", ""port"": 8792}",ok,
+2026-12-03T06:38:02Z,ea,connection,{},not seen,
+2026-12-03T06:38:03Z,ea,connection,{},connected,
+2026-12-03T06:41:41Z,page,parameters,"{""run_real"": true}",accepted,parameters v3
+2026-12-03T06:41:42Z,page,parameters,"{""run_demo"": true}",accepted,parameters v4
+2026-12-03T06:41:43Z,page,parameters,"{""allow_demo"": true}",accepted,parameters v5
+2026-12-03T17:10:11Z,hub,start,"{""mapping"": ""Local\\GoldOrderBridgeV4"", ""port"": 8792}",ok,
+2026-12-03T17:10:11Z,ea,connection,{},not seen,
+2026-12-03T17:10:12Z,ea,connection,{},connected,
+2026-12-03T17:34:22Z,hub,start,"{""mapping"": ""Local\\GoldOrderBridgeV4"", ""port"": 8792}",ok,
+2026-12-03T17:34:22Z,ea,connection,{},not seen,
+2026-12-03T17:34:22Z,ea,connection,{},connected,

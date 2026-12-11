@@ -1,0 +1,10 @@
+utc,source,action,detail,result,message
+2026-12-03T17:09:56Z,hub,start,"{""mapping"": ""Local\\GoldOrderBridgeV4B"", ""port"": 8793}",ok,
+2026-12-03T17:09:56Z,ea,connection,{},not seen,
+2026-12-03T17:18:22Z,hub,start,"{""mapping"": ""Local\\GoldOrderBridgeV4B"", ""port"": 8793}",ok,
+2026-12-03T17:18:22Z,ea,connection,{},not seen,
+2026-12-03T17:21:34Z,hub,start,"{""mapping"": ""Local\\GoldOrderBridgeV4B"", ""port"": 8793}",ok,
+2026-12-03T17:21:34Z,ea,connection,{},not seen,
+2026-12-11T04:50:05Z,hub,start,"{""mapping"": ""Local\\GoldOrderBridgeV4B"", ""port"": 8793}",ok,
+2026-12-11T04:50:05Z,ea,connection,{},not seen,
+2026-12-11T04:50:06Z,ea,connection,{},connected,

@@ -1,0 +1,46 @@
+Validation: XAU Trend Follow on XAUUSD, hourly bars from the zip files in this folder
+
+Data used (all of it inside this folder)
+  Zip files: 16 in data\HistData-XAUUSD-M1, 25.4 MB
+  One-minute rows read: 2037834. Skipped: 2336 repeated, 306988 before 15 Nov 2021. Out of order in the files, then sorted: 1023
+  Cache: cache (saved cache; built 2026-11-29 06:33:32 UTC)
+  Hourly bars used: 28837. The newest hour, 2026-11-13 21:00 UTC, is left out because it can still be forming
+  Period: 2021-11-15 00:00 to 2026-11-13 20:00 (UTC)
+  Bars whose high or low does not contain the open and close: 0
+  Hourly bars per year: 2021 774, 2022 5914, 2023 5153, 2024 5933, 2025 5905, 2026 5158
+  Prices: bid, dollars per ounce. Spread: $0.20 (200 steps of $0.001) on every bar, a fixed assumption (the data has no spread)
+
+Results are in price points (dollars per ounce).
+
+Period                   Trades   Win %        PF        Net Avg/trade
+All, closed only            582    25.8      1.19    +1081.7     +1.86
+All, open at last price     582    25.8      1.19    +1081.7     +1.86
+In-sample                   226    23.9      1.20     +230.9     +1.02
+Out-of-sample, closed       356    27.0      1.19     +850.8     +2.39
+Out-of-sample, with open    356    27.0      1.19     +850.8     +2.39
+
+Closed trades by exit: stop 428, target 102, time exit 52
+Largest drop from a peak, open trade included bar by bar: -703.1 points
+
+Nearby settings: out-of-sample profit factor, open trade at last price
+  target \ stop    stop 1.0x stop 1.25x  stop 1.5x
+  target 5.0           1.17       1.21       1.18
+  target 6.0           1.15       1.19       1.20
+  target 7.0           1.09       1.15       1.10
+
+Pass rules
+  PASS  Out-of-sample profit factor above 1.0
+  PASS  At least 100 out-of-sample trades (356 so far, 356 closed)
+  PASS  At least two thirds of the nearby settings profitable out-of-sample (9 of 9)
+Overall: PASS
+
+Definitions
+  Trade: entered at the open of the bar after the signal, plus the spread. Closed by its stop, its target or its time exit.
+  Points: side x (exit price - entry price), in dollars per ounce. Side is +1 for a long trade.
+  Win: a closed trade with more than 0 points. Win %: wins divided by trades.
+  PF (profit factor): gross profit divided by gross loss. Net: the points of all trades added up. Avg/trade: Net divided by trades.
+  Open at last price: a trade still open at the newest bar, valued at that bar's close.
+  Largest drop: the largest fall of equity from a peak, checked bar by bar. Equity is the closed trades' points plus the open trade's points at each bar's close.
+  In-sample: trades entered before 1 Jan 2024. Out-of-sample: trades entered on or after 1 Jan 2024.
+  Nearby settings: stop 1.0, 1.25 and 1.5 x ATR, each with target 5, 6 and 7 x ATR (9 settings); out-of-sample PF.
+  Pass rules: out-of-sample PF above 1.0; at least 100 out-of-sample trades; at least two thirds of the nearby settings (6 of 9) with PF above 1.0.

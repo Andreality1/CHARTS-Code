@@ -1,0 +1,36 @@
+Validation: Trend Pullback on XAUUSDm, hourly bars
+Hourly bars from 2021-11-15 00:00 to 2026-11-27 07:00 (UTC)
+Results are in price points (dollars per ounce).
+
+Period                     Trades   Win %        PF        Net Avg/trade
+All, closed only              252    18.7      1.13     +483.9     +1.92
+All, open at last price       253    19.0      1.20     +707.0     +2.79
+In-sample                     106    21.7      1.60     +397.6     +3.75
+Out-of-sample, closed         146    16.4      1.03      +86.3     +0.59
+Out-of-sample, with open      147    17.0      1.11     +309.4     +2.10
+
+Open trade: short from 2026-11-17 06:00 at 3881.319, stop 3912.859, valued at 3658.237
+Largest drop from a peak, open trade included bar by bar: -1584.7 points
+
+Nearby settings: out-of-sample profit factor, open trade at last price
+Fast average 40 hours
+  slow average    stop 1.5x  stop 2.0x  stop 2.5x
+  150                  1.48       1.42       1.34
+  200                  1.40       1.43       1.32
+  250                  1.32       1.23       1.12
+Fast average 50 hours
+  slow average    stop 1.5x  stop 2.0x  stop 2.5x
+  150                  1.26       1.34       1.29
+  200                  1.11       1.11       1.11
+  250                  1.09       1.04       1.04
+Fast average 60 hours
+  slow average    stop 1.5x  stop 2.0x  stop 2.5x
+  150                  0.97       0.95       0.97
+  200                  0.88       0.83       0.88
+  250                  0.91       0.85       0.91
+
+Pass rules
+  PASS  Out-of-sample profit factor above 1.0
+  PASS  At least 100 out-of-sample trades (147 so far, 146 closed)
+  PASS  At least two thirds of the nearby settings profitable out-of-sample (18 of 27)
+Overall: PASS

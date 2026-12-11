@@ -1,0 +1,2371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strategies-Test-November-20_14_47_36</title>
+<style>
+:root {
+  --bg: #0f1216; --panel: #171b21; --raised: #1f252d; --line: #2c333d;
+  --text: #e8ebef; --muted: #9aa4b1; --bid: #e3b341; --ask: #6cb6ff;
+  --gain: #3ecf8e; --loss: #ff6b6b;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+.wrap { max-width: 1700px; margin: 0 auto; padding: 16px; }
+header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.topbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0 8px; }
+.viewbar { display: flex; gap: 10px; flex-wrap: wrap; flex-basis: 100%; }
+h1 { font-size: 19px; margin: 0 auto 0 0; font-weight: 650; }
+select, button { padding: 6px 10px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; font: 14px "Segoe UI", system-ui, sans-serif; cursor: pointer; }
+button.on { border-color: var(--bid); color: var(--bid); }
+.group { display: flex; gap: 4px; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; background: var(--raised); font-size: 13px; font-weight: 600; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.pill.live .dot { background: var(--gain); }
+.pill.bad .dot { background: var(--loss); }
+.live-panel { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.live-box { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.live-switch { position: relative; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.live-switch input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
+.live-track { position: relative; width: 38px; height: 22px; border-radius: 999px; background: var(--line); transition: background .15s; }
+.live-track::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--text); transition: transform .15s; }
+.live-switch input:checked + .live-track { background: var(--loss); }
+.live-switch input:checked + .live-track::after { transform: translateX(16px); }
+.live-switch input:focus-visible + .live-track { outline: 2px solid var(--bid); outline-offset: 2px; }
+.live-state { font-size: 13px; font-weight: 600; color: var(--muted); }
+.live-state.on { color: var(--loss); }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; }
+@media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
+.tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.tools label { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.tools .count { color: var(--muted); font-size: 13px; font-family: var(--mono); }
+.panel-title { font-size: 15px; font-weight: 650; margin: 0 0 6px; }
+.chart { position: relative; height: min(72vh, 780px); min-height: 320px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+#grid, #labels { position: absolute; inset: 0; width: 100%; height: 100%; }
+#labels { pointer-events: none; }
+#gl { position: absolute; left: 0; top: 0; width: calc(100% - 76px); height: calc(100% - 26px); touch-action: none; cursor: grab; }
+#gl.dragging { cursor: grabbing; }
+#gl.drawing { cursor: crosshair; }
+.waiting { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 16px; pointer-events: none; }
+.waiting[hidden] { display: none; }
+.frame-bar { position: absolute; left: 0; right: 76px; top: 0; height: 30px; display: flex; align-items: center; justify-content: center; background: rgba(23, 27, 33, 0.88); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12.5px; cursor: crosshair; z-index: 2; user-select: none; touch-action: none; }
+.frame-bar.dragging { cursor: grabbing; color: var(--text); }
+.status { color: var(--muted); font-size: 12.5px; margin-top: 6px; font-family: var(--mono); }
+#message { color: var(--loss); font-size: 13.5px; min-height: 1em; }
+aside { display: flex; flex-direction: column; gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.card h2 { font-size: 15px; margin: 0 0 8px; }
+.values { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: 13.5px; }
+.values span { color: var(--muted); }
+.values strong { font: 600 15px var(--mono); text-align: right; }
+.up { color: var(--gain); } .down { color: var(--loss); } .flat { color: var(--muted); }
+details summary { cursor: pointer; font-weight: 650; font-size: 15px; }
+.style { padding: 8px 0; border-top: 1px solid var(--line); }
+.style:first-of-type { border-top: 0; }
+.style-top { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.style-top input[type=color] { width: 30px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; cursor: pointer; }
+.style-top label { margin-left: auto; font-weight: 400; color: var(--muted); font-size: 12.5px; display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.slider { display: grid; grid-template-columns: 74px 1fr 42px; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.slider input { width: 100%; accent-color: var(--bid); }
+.slider output { font-family: var(--mono); text-align: right; color: var(--text); }
+.note { color: var(--muted); font-size: 12.5px; margin: 6px 0 0; }
+.order-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 4px 0 10px; }
+.order-grid label { display: grid; gap: 3px; color: var(--muted); font-size: 12px; }
+.order-grid input { width: 100%; padding: 5px 6px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; font: 14px var(--mono); }
+.order-grid.rows { grid-template-columns: minmax(0, 1fr); }  /* one box per row */
+.total-show { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
+.total-show strong { font: 600 16px var(--mono); }
+.readout.stop, .total-show.stop strong { color: var(--loss); }
+.readout.take, .total-show.take strong { color: var(--gain); }
+.readout { display: block; margin-top: 2px; font: 12px var(--mono); color: var(--muted); }
+.readout strong { display: block; font: 600 14px var(--mono); color: var(--text); }
+.order-buttons { display: flex; gap: 8px; }
+.one-click { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; color: var(--muted); user-select: none; }
+.switch-hit { display: flex; cursor: pointer; position: relative; }  /* only the switch itself turns it on or off, not its name */
+.one-click input { position: absolute; opacity: 0; width: 0; height: 0; }
+.one-click .switch { width: 34px; height: 18px; border-radius: 9px; background: var(--line); position: relative; transition: background 0.15s; flex: none; }
+.one-click .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: transform 0.15s, background 0.15s; }
+.one-click input:checked + .switch { background: rgba(227, 179, 65, 0.35); }
+.one-click input:checked + .switch::after { transform: translateX(16px); background: var(--bid); }
+.one-click input:focus-visible + .switch { outline: 2px solid var(--ask); outline-offset: 2px; }
+.one-click:has(input:checked) { color: var(--bid); font-weight: 650; }
+.order-buttons button { flex: 1; padding: 8px 10px; font-weight: 700; }
+button.buy { border-color: var(--gain); color: var(--gain); }
+button.sell { border-color: var(--loss); color: var(--loss); }
+button:disabled { opacity: 0.5; cursor: default; }
+.ticket { margin-top: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); }
+.ticket .values { margin-bottom: 10px; }
+.info-wrap { position: relative; margin: 4px 0 8px; }
+.info-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 8px; }
+.info-row .info-wrap { margin: 0; }
+.info-link { padding: 0; background: none; border: 0; color: var(--ask); font-size: 13px; text-decoration: underline; cursor: pointer; }
+.info-link:hover, .info-link[aria-expanded=true] { color: var(--text); }
+.info-pop { position: absolute; left: 0; top: calc(100% + 6px); z-index: 10; width: min(640px, calc(100vw - 32px)); padding: 12px 34px 12px 14px; background: var(--raised); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+.info-pop[hidden] { display: none; }
+.info-pop .note:first-of-type { margin-top: 0; }
+.info-close { position: absolute; top: 6px; right: 6px; padding: 0 7px; font-size: 16px; line-height: 22px; }
+#orderCard { position: relative; }
+.trade-info { position: absolute; top: 10px; right: 12px; }
+.info-dot { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1px solid var(--ask); background: none; color: var(--ask); font: italic 700 13px Georgia, serif; line-height: 20px; text-align: center; }
+.info-dot:hover, .info-dot[aria-expanded=true] { background: var(--ask); color: var(--bg); }
+.trade-pop { left: auto; right: 0; top: 30px; width: min(300px, calc(100vw - 32px)); }
+.panels { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; align-items: start; margin-top: 12px; }
+.auto { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.one-click.auto-switch { font-size: 15px; font-weight: 650; color: var(--text); margin-bottom: 6px; }
+.auto.on .auto-switch { color: var(--bid); }
+.auto-row { display: grid; grid-template-columns: 70px 1fr 64px; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.auto-row input { width: 100%; accent-color: var(--bid); }
+.auto-row output { font: 600 14px var(--mono); text-align: right; color: var(--text); }
+.auto-mode { display: grid; gap: 3px; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+.auto-rule { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; text-align: left; font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.auto-rule[aria-pressed=true] { border-color: var(--bid); box-shadow: inset 0 0 0 1px var(--bid); }
+.auto-rule strong { font-size: 12.5px; letter-spacing: 0.02em; }
+.auto-rule span { color: var(--muted); font-size: 11.5px; text-align: right; }
+.orders-card { margin-bottom: 12px; }
+.total-main { font: 700 26px var(--mono); margin: 2px 0 8px; }
+.total-main span { font-size: 14px; color: var(--muted); font-weight: 600; }
+.total-row { display: flex; align-items: stretch; gap: 8px; }
+.total-row .total-card { flex: 1; height: 72px; display: flex; align-items: center; }
+.total-row .total-main { margin: 0; }
+.close-now { width: 36px; height: 36px; flex: none; align-self: center; padding: 0; display: flex; align-items: center; justify-content: center; background: var(--bid); border: 1px solid #f5cf6e; border-radius: 4px; cursor: pointer; }
+.close-now:hover:not(:disabled) { background: #f5cf6e; }
+.close-now svg { width: 22px; height: 22px; display: block; }
+.orders-scroll { height: calc(var(--orders-head) + 8 * var(--orders-row)); overflow: auto; --orders-head: 26px; --orders-row: 45px; }
+.orders { width: 100%; min-width: 760px; border-collapse: collapse; font: 13px var(--mono); }
+.orders th { position: sticky; top: 0; background: var(--panel); color: var(--muted); font: 600 12px "Segoe UI", system-ui, sans-serif; text-align: left; padding: 0 8px 6px; white-space: nowrap; }
+.orders thead tr { height: var(--orders-head); }
+.orders tbody tr { height: var(--orders-row); }
+.orders td { padding: 0 8px; border-top: 1px solid var(--line); white-space: nowrap; }
+.orders th:first-child, .orders td:first-child { width: 30px; padding: 0 4px 0 8px; }
+.close-order { width: 18px; height: 18px; padding: 0; display: block; background: var(--bid); border: 1px solid #f5cf6e; border-radius: 3px; cursor: pointer; }
+.close-order:hover { background: #f5cf6e; }
+.close-order svg { width: 14px; height: 14px; display: block; margin: auto; }
+.close-order:disabled { opacity: 0.4; cursor: default; }
+.orders th:nth-child(2), .orders td:nth-child(2) { text-align: right; padding-right: 14px; }
+.orders td small { color: var(--muted); font-size: 11.5px; margin-left: 6px; }
+.orders td strong { font-weight: 700; }
+.orders tr.closed td { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Strategies-Test-November-20_14_47_36</h1>
+    <div class="live-panel">
+      <label class="live-box" title="Tick to confirm that orders here use real money"><input type="checkbox" id="liveBox"> I confirm real money</label>
+      <label class="live-switch" title="Switch on to send real-account orders (the box must be ticked too)"><input type="checkbox" id="liveSwitch"><span class="live-track"></span><span>Live trading</span></label>
+      <span class="live-state" id="liveState">Live off: real accounts are refused</span>
+    </div>
+  </header>
+  <div class="card orders-card" id="ordersCard">
+    <h2>Orders placed here</h2>
+    <div class="orders-scroll">
+      <table class="orders">
+        <thead><tr><th title="Close an open order at the market price"></th><th>Win / lose (<span id="ordersCurrency">USD</span>)</th><th>Order</th><th>Status</th><th>Time placed</th><th>Price placed</th><th>Time closed</th><th>Price now / closed at</th><th>Stop loss</th><th>Take profit</th></tr></thead>
+        <tbody id="ordersBody"></tbody>
+      </table>
+    </div>
+    <p class="note" id="ordersMessage">Reading the orders from MT5...</p>
+  </div>
+
+  <div class="layout">
+    <section>
+      <div class="panel-title">DISTANCES BETWEEN LENGTH</div>
+      <div class="status" id="status"></div>
+      <div class="info-row">
+        <div class="info-wrap">
+        <button type="button" class="info-link" id="infoLink" aria-expanded="false" aria-controls="infoPop">(information)</button>
+        <div class="info-pop" id="infoPop" role="dialog" aria-label="Information" hidden>
+          <button type="button" class="info-close" id="infoClose" aria-label="Close">&times;</button>
+      <p class="note">The chart shows every tick MT5 recorded from Monday 9 November 2026 00:00 UTC to the end of Friday 13 November. Dragging or zooming the chart stops following; press Follow live to jump back. The week is kept in memory only, nothing is saved. An order goes to MT5 only when you press Send to MT5 on its ticket, or, while Automatic orders is on, when the line being drawn reaches the threshold. Automatic orders run only while this page is open.</p>
+      <p class="note">Line tool: press and drag from one point to another, and the line shows its price change, %, rows, time and rate. With Move: click a line to select it, drag its end dots to change it, Delete key removes it, Esc goes back to Move. Lines stay pinned to their time and price; they go when you clear them or close the page.</p>
+        </div>
+        </div>
+        <span class="pill" id="pill"><span class="dot"></span><span id="pillText">Connecting...</span></span>
+        <select id="symbol" aria-label="Symbol">
+          <option value="XAUUSDm">XAUUSDm</option>
+          <option value="XAUUSD247m">XAUUSD247m</option>
+        </select>
+      </div>
+      <div class="chart" id="chart">
+        <canvas id="grid"></canvas>
+        <canvas id="gl"></canvas>
+        <canvas id="labels"></canvas>
+        <div class="waiting" id="waiting">Waiting for ticks from MT5...</div>
+        <div class="frame-bar" id="frameBar">Click or drag here to place and move the time frame</div>
+      </div>
+      <div class="topbar">
+        <div class="viewbar">
+          <span class="count">Automatic zoom</span>
+          <div class="group" role="group" aria-label="Time shown">
+            <button data-span="60">1m</button>
+            <button data-span="300">5m</button>
+            <button data-span="900">15m</button>
+            <button data-span="1800">30m</button>
+            <button data-span="3600">1h</button>
+            <button data-span="86400">1d</button>
+            <button data-span="604800" class="on">Week</button>
+          </div>
+          <button id="live" class="on">Follow live</button>
+        </div>
+        <div class="viewbar">
+          <span class="count">Line interval</span>
+          <div class="group" role="group" aria-label="Line interval unit">
+            <button data-view="tick" class="on">Ticks</button>
+            <button data-view="second">Seconds</button>
+            <button data-view="minute">Minutes</button>
+            <button data-view="hour">Hours</button>
+            <button data-view="day">Days</button>
+          </div>
+          <div class="group" role="group" aria-label="Line interval size" id="intervalValues"></div>
+        </div>
+      </div>
+      <div class="tools">
+        <div class="group" role="group" aria-label="Tool">
+          <button data-tool="move" class="on">&#9995; Move</button>
+          <button data-tool="line">&#128207; Line</button>
+        </div>
+        <label><input type="checkbox" id="magnet" checked> Magnet (stick to the price)</label>
+        <label><input type="checkbox" id="showBoxes" checked> Show measurement boxes</label>
+        <label id="labelsToggle"><input type="checkbox" id="showLabels" checked> Show line labels</label>
+        <label id="timesToggle"><input type="checkbox" id="showTimes" checked> Show time labels</label>
+        <label title="Purple: shortest and longest UP line in the time frame. Orange: the same for DOWN. Longest are 30 px wide, shortest 15 px."><input type="checkbox" id="showExtremes" checked> Show min/max lines</label>
+        <label title="Red: from the entry to the stop loss. Green: from the entry to the take profit."><input type="checkbox" id="showZones" checked> Show SL/TP boxes</label>
+        <button id="deleteLine">Delete selected line</button>
+        <button id="clearLines">Clear all lines</button>
+        <span class="count" id="lineCount">0 lines</span>
+      </div>
+      <div class="tools" id="frameTools">
+        <span class="count">Time frame</span>
+        <div class="group" role="group" aria-label="Time frame unit">
+          <button data-unit="seconds">Seconds</button>
+          <button data-unit="minutes" class="on">Minutes</button>
+          <button data-unit="hours">Hours</button>
+          <button data-unit="days">Days</button>
+        </div>
+        <div class="group" role="group" aria-label="Time frame length" id="frameValues"></div>
+        <button id="frameFollow" class="on" title="Keep the time frame's right edge on the newest tick">Follow latest tick</button>
+      </div>
+      <div id="message"></div>
+      <div class="panels">
+        <div class="card" id="moneyCard">
+          <h2>Money made or lost</h2>
+          <div class="values" id="totalValues"></div>
+        </div>
+        <div class="card" id="lengthCard" hidden>
+          <h2>Lines in the time frame</h2>
+          <div class="values" id="lengthStats"></div>
+        </div>
+        <div class="card" id="timeCard" hidden>
+          <h2>Averages and totals in the time frame</h2>
+          <div class="values" id="timeStats"></div>
+        </div>
+        <div class="card" id="lastCard" hidden>
+          <h2>Last moves in the time frame</h2>
+          <div class="values" id="lastStats"></div>
+        </div>
+        <div class="card">
+          <h2>Latest</h2>
+          <div class="values" id="latest"></div>
+        </div>
+        <div class="card">
+          <h2>Time frame</h2>
+          <div class="values" id="rangeValues"></div>
+        </div>
+        <div class="card">
+          <details>
+            <summary>Shape styles</summary>
+            <div id="styles"></div>
+            <p class="note" id="saved">Changes are saved on this PC in live-lab/styles.json.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <aside>
+      <div class="total-row">
+        <button type="button" class="close-now" id="closeNow" disabled aria-label="Close all open orders"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="#e01b1b" stroke-width="2.6"/><line x1="4.7" y1="4.7" x2="15.3" y2="15.3" stroke="#e01b1b" stroke-width="2.6"/></svg></button>
+        <div class="card total-card" id="totalCard" title="Every order placed from this page in the last 7 days. Closed orders are final; open orders count at the price now.">
+        <div class="total-main"><strong id="totalAll">-</strong> <span id="totalCurrency">USD</span></div>
+      </div>
+      </div>
+      <div class="card" id="orderCard">
+        <div class="trade-info">
+          <button type="button" class="info-dot" id="tradeInfoLink" aria-expanded="false" aria-controls="tradeInfoPop" title="How BUY, SELL, stop loss and take profit work">i</button>
+          <div class="info-pop trade-pop" id="tradeInfoPop" role="dialog" aria-label="How trading works" hidden>
+            <button type="button" class="info-close" id="tradeInfoClose" aria-label="Close">&times;</button>
+            <p class="note">Set the stop loss as the most you can lose, spread included. Leave it empty or 0 for no stop: you close the order yourself. A stop below the minimum is raised to the spread plus the coverall, the broker's minimum distance. Set the take profit as how far the chart price must move, and the spread comes off that win. The lines under the boxes show the spread from MT5 at your volume. The volume sets the dollars per price move: at 0.01 lots, each $1 of price move is $1.</p>
+            <p class="note">Press BUY or SELL to make a ticket. MT5 checks it first; nothing is sent until you press Send to MT5.</p>
+          </div>
+        </div>
+        <h2>Trade on MT5</h2>
+        <div class="one-click" title="On: BUY and SELL place the order at once, with no ticket and no Send to MT5. MT5 still checks it first."><label class="switch-hit"><input type="checkbox" id="oneClick" aria-label="One-click trading"><span class="switch"></span></label><span>One-click trading</span></div>
+        <div class="note" id="accountLine">Checking the MT5 account...</div>
+        <div class="order-grid rows">
+          <label>Volume (lots)<input type="number" id="orderVolume" min="0" step="0.01" value="0.01"></label>
+          <label>SET STOP LOSS ($)<input type="number" id="orderStop" min="0" step="0.01" placeholder="none"><span class="readout stop" id="stopSplit">OPEN TO CLOSE DECISION</span></label>
+          <div class="total-show stop"><span>STOP LOSS TOTAL ($)</span><strong id="stopTotalShown">none</strong></div>
+          <label>SET TAKE PROFIT ($)<input type="number" id="orderTake" min="0" step="0.01" placeholder="none"><span class="readout take" id="takeSplit">0.00$ TOTAL SET - 0.00$ SPREAD</span></label>
+          <div class="total-show take"><span>TAKE PROFIT TOTAL ($)</span><strong id="takeTotalShown">none</strong></div>
+        </div>
+        <div class="order-buttons">
+          <button id="buyButton" class="buy">BUY</button>
+          <button id="sellButton" class="sell">SELL</button>
+        </div>
+        <div class="ticket" id="ticket" hidden>
+          <div class="values" id="ticketValues"></div>
+          <div class="order-buttons">
+            <button id="sendOrder">Send to MT5</button>
+            <button id="cancelOrder">Cancel</button>
+          </div>
+        </div>
+        <p class="note" id="orderMessage"></p>
+        <div class="auto" id="autoBox">
+          <div class="auto-row">
+            <span>Threshold</span>
+            <input type="range" id="autoThreshold" min="1" max="20" step="0.1" value="5" aria-label="Threshold in dollars">
+            <output id="autoValue">5.0 $</output>
+          </div>
+          <div class="order-grid">
+            <label>Slider from ($)<input type="number" id="autoMin" min="0.1" step="0.1" value="1"></label>
+            <label>Slider to ($)<input type="number" id="autoMax" min="0.1" step="0.1" value="20"></label>
+            <label>Slider step ($)<input type="number" id="autoStep" min="0.01" step="0.01" value="0.1"></label>
+          </div>
+          <div class="auto-mode">Pick the one automatic order to place:
+            <button type="button" class="auto-rule" data-rule="sell" aria-pressed="false"><strong class="down">TOP REACH, NOW SELL</strong><span>only when an UP line reaches the threshold</span></button>
+            <button type="button" class="auto-rule" data-rule="buy" aria-pressed="false"><strong class="up">BOTTOM REACH, NOW BUY</strong><span>only when a DOWN line reaches the threshold</span></button>
+          </div>
+          <div class="one-click auto-switch"><label class="switch-hit"><input type="checkbox" id="autoOn" aria-label="Automatic orders"><span class="switch"></span></label><span>Automatic orders</span></div>
+          <div class="values" id="autoValues"></div>
+          <p class="note" id="autoMessage">Off. When on, an order is placed with no ticket as soon as the line being drawn is as long as the threshold. It uses the volume, stop loss and take profit above.</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const signed = (value, decimals = 3) => (value > 0 ? '+' : '') + value.toFixed(decimals);
+const tone = value => value > 0 ? 'up' : value < 0 ? 'down' : 'flat';
+const clock = time => new Date(time).toLocaleTimeString([], { hour12: false });
+const stamp = time => new Date(time).toLocaleString([], { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+const MAX_SPAN = 8 * 24 * 3600;  // the widest the chart zooms out, in seconds
+// The line interval. Each unit has its own list of sizes. A row is one tick (size 1 on the Ticks unit), or
+// the last bid of each interval of that size (one row per 5 minutes, for example). The lines come from the rows.
+const LINE_UNITS = {
+  tick: { short: 'tick', size: 0, values: [1, 2, 3, 5, 10, 15, 30, 45] },
+  second: { short: 's', size: 1000, values: [1, 2, 3, 5, 10, 15, 30, 45] },
+  minute: { short: 'min', size: 60000, values: [1, 2, 3, 5, 10, 15, 30, 45] },
+  hour: { short: 'h', size: 3600000, values: [1, 2, 3, 5, 10, 15, 30, 45] },
+  day: { short: 'd', size: 86400000, values: [1, 2, 3, 5] },
+};
+const lineChoice = { tick: 0, second: 0, minute: 0, hour: 0, day: 0 };  // the chosen size per unit
+
+// ---------------------------------------------------------------------------
+// Shape styles. kind: line (thickness), box (outline and fill), point (dot size).
+// ---------------------------------------------------------------------------
+const STYLE_DEFAULTS = {
+  'price-line':   { label: 'Price line',           kind: 'line',  color: '#e3b341', opacity: 0.9, width: 1.5, fill: 0, visible: true },
+  'last-price':   { label: 'Last price dot',       kind: 'point', color: '#e3b341', opacity: 1,   width: 7,   fill: 0, visible: true },
+  'ruler-line':   { label: 'Your lines',           kind: 'line',  color: '#b388ff', opacity: 1,   width: 2,   fill: 0, visible: true },
+  'ruler-end':    { label: 'Your lines: end dots', kind: 'point', color: '#b388ff', opacity: 1,   width: 7,   fill: 0, visible: true },
+  'walk-up':      { label: 'Dollar walk: up',      kind: 'line',  color: '#3ecf8e', opacity: 1,   width: 2,   fill: 0, visible: true },
+  'walk-down':    { label: 'Dollar walk: down',    kind: 'line',  color: '#ff6b6b', opacity: 1,   width: 2,   fill: 0, visible: true },
+};
+const styles = {};
+for (const [name, style] of Object.entries(STYLE_DEFAULTS)) styles[name] = { ...style };
+
+// ---------------------------------------------------------------------------
+// WebGL drawing.
+// ---------------------------------------------------------------------------
+const glCanvas = $('gl');
+const gl = glCanvas.getContext('webgl', { antialias: true, premultipliedAlpha: true, alpha: true });
+
+function program(vertexSource, fragmentSource) {
+  const make = (type, source) => {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+    return shader;
+  };
+  const result = gl.createProgram();
+  gl.attachShader(result, make(gl.VERTEX_SHADER, vertexSource));
+  gl.attachShader(result, make(gl.FRAGMENT_SHADER, fragmentSource));
+  gl.linkProgram(result);
+  if (!gl.getProgramParameter(result, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(result));
+  const where = {};
+  for (let i = 0; i < gl.getProgramParameter(result, gl.ACTIVE_UNIFORMS); i += 1) { const name = gl.getActiveUniform(result, i).name; where[name] = gl.getUniformLocation(result, name); }
+  for (let i = 0; i < gl.getProgramParameter(result, gl.ACTIVE_ATTRIBUTES); i += 1) { const name = gl.getActiveAttrib(result, i).name; where[name] = gl.getAttribLocation(result, name); }
+  return { id: result, where };
+}
+
+const VIEW_CODE = `
+  uniform vec4 view;   // left time, right time, low price, high price (shifted values)
+  uniform vec2 pixels; // drawing size in pixels
+  vec2 toPixels(vec2 point) {
+    return vec2((point.x - view.x) / (view.y - view.x) * pixels.x, (point.y - view.z) / (view.w - view.z) * pixels.y);
+  }
+  vec4 toScreen(vec2 pixel) { return vec4(pixel / pixels * 2.0 - 1.0, 0.0, 1.0); }
+`;
+// Thick lines: every segment is two triangles, pushed out sideways by half the thickness.
+const lineProgram = gl && program(`
+  attribute vec2 a; attribute vec2 b; attribute float side;
+  uniform float width;
+  ${VIEW_CODE}
+  void main() {
+    vec2 from = toPixels(a), to = toPixels(b);
+    vec2 along = to - from;
+    float size = length(along);
+    vec2 across = size > 0.0001 ? vec2(-along.y, along.x) / size : vec2(0.0);
+    gl_Position = toScreen(from + across * side * width * 0.5);
+  }`, `
+  precision mediump float;
+  uniform vec4 color;
+  void main() { gl_FragColor = vec4(color.rgb * color.a, color.a); }`);
+// Dots: round points of a fixed size in pixels.
+const pointProgram = gl && program(`
+  attribute vec2 a;
+  uniform float width;
+  ${VIEW_CODE}
+  void main() { gl_Position = toScreen(toPixels(a)); gl_PointSize = width; }`, `
+  precision mediump float;
+  uniform vec4 color;
+  void main() {
+    vec2 offset = gl_PointCoord - 0.5;
+    if (dot(offset, offset) > 0.25) discard;
+    gl_FragColor = vec4(color.rgb * color.a, color.a);
+  }`);
+
+// Speech bubbles: each one is a signed distance field (SDF) of a rounded box plus a small triangle
+// tail, so its outline stays sharp at any zoom. Every vertex carries the bubble's own shape, in
+// device pixels, so one buffer holds all the bubbles of one direction.
+const bubbleProgram = gl && program(`
+  attribute vec2 anchor;  // the line end the tail points at, in shifted seconds and price
+  attribute vec2 local;   // this vertex, in device pixels from the anchor (y up)
+  attribute vec4 body;    // the box: centre x, centre y, half width, half height
+  attribute vec2 tri;     // the tail: half width at its base, and the y of its base
+  ${VIEW_CODE}
+  varying vec2 vLocal; varying vec4 vBody; varying vec2 vTri;
+  void main() {
+    gl_Position = toScreen(toPixels(anchor) + local);
+    vLocal = local; vBody = body; vTri = tri;
+  }`, `
+  precision mediump float;
+  uniform vec4 color;      // outline colour
+  uniform vec4 fillColor;  // inside colour
+  uniform float radius;    // corner radius in device pixels
+  uniform float stroke;    // outline thickness in device pixels
+  varying vec2 vLocal; varying vec4 vBody; varying vec2 vTri;
+  float sdRoundBox(vec2 p, vec2 b, float r) {
+    vec2 q = abs(p) - b + r;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+  }
+  float sdTriangle(vec2 p, vec2 p0, vec2 p1, vec2 p2) {
+    vec2 e0 = p1 - p0, e1 = p2 - p1, e2 = p0 - p2;
+    vec2 v0 = p - p0, v1 = p - p1, v2 = p - p2;
+    vec2 q0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);
+    vec2 q1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);
+    vec2 q2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);
+    float s = sign(e0.x * e2.y - e0.y * e2.x);
+    vec2 d = min(min(vec2(dot(q0, q0), s * (v0.x * e0.y - v0.y * e0.x)),
+                     vec2(dot(q1, q1), s * (v1.x * e1.y - v1.y * e1.x))),
+                     vec2(dot(q2, q2), s * (v2.x * e2.y - v2.y * e2.x)));
+    return -sqrt(d.x) * sign(d.y);
+  }
+  void main() {
+    float body = sdRoundBox(vLocal - vBody.xy, vBody.zw, radius);
+    // A tail half width of 0 means a plain box with no tail (the time boxes).
+    float tail = vTri.x > 0.0 ? sdTriangle(vLocal, vec2(-vTri.x, vTri.y), vec2(vTri.x, vTri.y), vec2(0.0)) : 1e5;
+    float d = min(body, tail);
+    float inside = fillColor.a * (1.0 - smoothstep(-0.5, 0.5, d));
+    float edge = color.a * (1.0 - smoothstep(stroke * 0.5 - 0.5, stroke * 0.5 + 0.5, abs(d)));
+    float a = edge + inside * (1.0 - edge);
+    vec3 rgb = color.rgb * edge + fillColor.rgb * inside * (1.0 - edge);
+    gl_FragColor = vec4(rgb, a);
+  }`);
+
+const BUBBLE = { height: 20, tail: 7, tailHalf: 5, minWidth: 46, pad: 7, radius: 6, stroke: 1.5, gap: 3 };  // CSS px
+
+// A duration as m:ss, or h:mm:ss from one hour up.
+function clockSpan(seconds) {
+  const s = Math.max(0, Math.round(seconds)), pad = n => String(n).padStart(2, '0');
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}` : `${Math.floor(s / 60)}:${pad(s % 60)}`;
+}
+
+// Draws a bubble above each UP line (its tail points down at the line's top end) and below each
+// DOWN line (its tail points up at the line's bottom end). The number inside is the line's length.
+const MAX_LABELS = 500;  // the most bubbles painted at any time
+const MAX_LINES = 500;   // the most length lines drawn at any time, picked the same way as the bubbles
+
+// The lines on screen. If there are more than MAX_LABELS, the MAX_LABELS lines nearest the time
+// frame's centre are painted: a window of consecutive lines, shifted toward the inside at the
+// edges so it always holds MAX_LABELS lines (at the left edge it extends right, at the right it
+// extends left).
+function linesToLabel(shapes, focus, limit = MAX_LABELS) {
+  const visible = shapes.filter(shape => {
+    const t1 = shiftX(shape.a[0]), t2 = shiftX(shape.b[0]);
+    return Math.max(t1, t2) >= view.left && Math.min(t1, t2) <= view.right;
+  });
+  if (visible.length <= limit) return visible;
+  const middle = shape => (shiftX(shape.a[0]) + shiftX(shape.b[0])) / 2;
+  let nearest = 0;
+  for (let i = 1; i < visible.length; i += 1) {
+    if (Math.abs(middle(visible[i]) - focus) < Math.abs(middle(visible[nearest]) - focus)) nearest = i;
+  }
+  const first = Math.min(Math.max(Math.round(nearest - limit / 2), 0), visible.length - limit);
+  return visible.slice(first, first + limit);
+}
+
+function drawLengthBubbles(shapes, x, y, ratio, shifted, focus) {
+  if (!bubbleProgram || !$('showLabels').checked) return;  // the toggle turns the bubbles off
+  const groups = { 'walk-up': [], 'walk-down': [] };
+  const texts = [];
+  labelPen.font = 'bold 12px ui-monospace, Consolas, monospace';
+  labelPen.textAlign = 'center';
+  labelPen.textBaseline = 'middle';
+  for (const shape of linesToLabel(shapes.filter(shape => groups[shape.style]), focus)) {
+    const H = BUBBLE.height, th = BUBBLE.tail;
+    const s = shape.style === 'walk-up' ? 1 : -1;  // +1: the boxes sit above the line, -1: below
+    const u = ratio;
+    const anchorX = shiftX(shape.b[0]), anchorY = shiftY(shape.b[1]);
+    const ax = x(shiftX(shape.b[0])), ay = y(shape.b[1]);
+    // One box, its centre `offset` CSS px out from the line end, with or without the tail.
+    const addBox = (text, offset, withTail) => {
+      const W = Math.max(BUBBLE.minWidth, labelPen.measureText(text).width + BUBBLE.pad * 2);
+      const inner = s * (withTail ? 0 : offset - H / 2) * u, outer = s * (offset + H / 2) * u;
+      const lo = Math.min(inner, outer) - 2 * u, hi = Math.max(inner, outer) + 2 * u;
+      const left = -(W / 2) * u - 2 * u, right = (W / 2) * u + 2 * u;
+      const corners = [[left, lo], [right, lo], [right, hi], [left, lo], [right, hi], [left, hi]];
+      const body = [0, s * offset * u, (W / 2) * u, (H / 2) * u];
+      const tri = withTail ? [BUBBLE.tailHalf * u, s * (th - 1) * u] : [0, 0];
+      for (const [lx, ly] of corners) groups[shape.style].push(anchorX, anchorY, lx, ly, ...body, ...tri);
+      texts.push({ style: shape.style, text, cx: ax, cy: ay - s * offset });
+    };
+    // The length bubble (with the tail), then the time box (no tail) just beyond it.
+    addBox(Math.abs(shape.b[1] - shape.a[1]).toFixed(3), th + H / 2, true);
+    if ($('showTimes').checked) addBox(clockSpan(shiftX(shape.b[0]) - shiftX(shape.a[0])), th + H + BUBBLE.gap + H / 2, false);
+  }
+  gl.useProgram(bubbleProgram.id);
+  const w = bubbleProgram.where;
+  gl.uniform4fv(w.view, shifted);
+  gl.uniform2f(w.pixels, glCanvas.width, glCanvas.height);
+  gl.uniform1f(w.radius, BUBBLE.radius * ratio);
+  gl.uniform1f(w.stroke, BUBBLE.stroke * ratio);
+  gl.uniform4fv(w.fillColor, [23 / 255, 27 / 255, 33 / 255, 0.94]);
+  const stride = 40;  // 10 floats per vertex
+  for (const name of ['walk-up', 'walk-down']) {
+    const list = groups[name];
+    if (!list.length || !styles[name].visible) continue;
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(list), gl.STATIC_DRAW);
+    gl.uniform4fv(w.color, colorOf(styles[name], styles[name].opacity));
+    gl.enableVertexAttribArray(w.anchor); gl.vertexAttribPointer(w.anchor, 2, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(w.local); gl.vertexAttribPointer(w.local, 2, gl.FLOAT, false, stride, 8);
+    gl.enableVertexAttribArray(w.body); gl.vertexAttribPointer(w.body, 4, gl.FLOAT, false, stride, 16);
+    gl.enableVertexAttribArray(w.tri); gl.vertexAttribPointer(w.tri, 2, gl.FLOAT, false, stride, 32);
+    gl.drawArrays(gl.TRIANGLES, 0, list.length / 10);
+    gl.deleteBuffer(buffer);
+  }
+  for (const attribute of ['anchor', 'local', 'body', 'tri']) gl.disableVertexAttribArray(w[attribute]);
+  // The numbers, on the labels layer above the GL canvas, centred in each bubble.
+  for (const item of texts) {
+    if (!styles[item.style].visible) continue;
+    labelPen.fillStyle = styles[item.style].color;
+    labelPen.fillText(item.text, item.cx, item.cy);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Live data: ticks from the app, and rows for the chosen view.
+// ---------------------------------------------------------------------------
+let ticks = [];          // { time, bid }, the previous week, oldest first
+let currentView = 'tick';
+let data = null;         // { rows: [{ time, bid }], origin: { time, bid } }
+let dataChanged = false;
+let priceGeometry = {};
+let motionGeometry = {};
+let walkGeometry = {};
+let lengthCache = null;    // the length lines for the loaded data
+let view = null;         // { left, right } in seconds from data.origin
+let spanSeconds = 604800;  // a week, so the whole loaded week shows at first
+let following = true;
+
+function rowsFor(list) {
+  const unit = LINE_UNITS[currentView];
+  const n = unit.values[lineChoice[currentView]];
+  if (currentView === 'tick') {
+    if (n === 1) return list;
+    const rows = [];  // one row per n ticks: the last tick of each group
+    for (let i = 0; i < list.length; i += n) {
+      const last = list[Math.min(i + n - 1, list.length - 1)];
+      rows.push({ time: last.time, bid: last.bid });
+    }
+    return rows;
+  }
+  const size = unit.size * n;
+  const rows = [];
+  for (const tick of list) {
+    const start = Math.floor(tick.time / size) * size;
+    const last = rows[rows.length - 1];
+    if (last && last.time === start) last.bid = tick.bid;  // a row shows the last bid of its interval
+    else rows.push({ time: start, bid: tick.bid });
+  }
+  return rows;
+}
+
+// Times and prices are shifted to start near 0 so the graphics card keeps them exact.
+const shiftX = time => (time - data.origin.time) / 1000;
+const shiftY = price => price - data.origin.bid;
+
+function refreshRows() {
+  dataChanged = false;
+  if (!ticks.length) { data = null; return; }
+  const rows = rowsFor(ticks);
+  const origin = { time: rows[0].time, bid: rows[0].bid };
+  if (data && view) {  // keep the same time on screen when the oldest row changes
+    const moved = (origin.time - data.origin.time) / 1000;
+    view = { left: view.left - moved, right: view.right - moved };
+  }
+  data = { rows, origin };
+}
+
+// The first row at or after this many seconds from the first tick (rows are in time order).
+function indexAtSeconds(seconds) {
+  const rows = data.rows;
+  let low = 0, high = rows.length;
+  while (low < high) { const middle = (low + high) >> 1; if (shiftX(rows[middle].time) < seconds) low = middle + 1; else high = middle; }
+  return low;
+}
+
+// The points to draw for the view: every row when there are few, otherwise the highest and
+// lowest row in each pixel column, so a whole week draws as quickly as a few minutes.
+function visiblePoints(plotWidth) {
+  const rows = data.rows;
+  const first = Math.max(indexAtSeconds(view.left) - 1, 0);
+  const end = Math.min(indexAtSeconds(view.right) + 1, rows.length);
+  const points = [];
+  if (end - first <= plotWidth * 4) {
+    for (let i = first; i < end; i += 1) points.push([rows[i].time, rows[i].bid]);
+    return points;
+  }
+  const columns = Math.max(1, Math.floor(plotWidth));
+  const span = view.right - view.left;
+  let column = -1, low = -1, high = -1;
+  const add = index => {
+    if (!points.length || points[points.length - 1][0] !== rows[index].time) points.push([rows[index].time, rows[index].bid]);
+  };
+  const flush = () => {
+    if (low < 0) return;
+    if (low <= high) { add(low); add(high); } else { add(high); add(low); }
+  };
+  for (let i = first; i < end; i += 1) {
+    const place = Math.min(columns - 1, Math.max(0, Math.floor((shiftX(rows[i].time) - view.left) / span * columns)));
+    if (place !== column) { flush(); column = place; low = high = i; continue; }
+    if (rows[i].bid < rows[low].bid) low = i;
+    if (rows[i].bid > rows[high].bid) high = i;
+  }
+  flush();
+  return points;
+}
+
+// The length lines. A measure of 1 dollar, taken from every tick, is the test: once the price is a
+// dollar away from the highest (or lowest) tick since the last turn, that tick is a turn point, and
+// it is the first tick that reached that high or low. Each line runs from one turn point to the
+// next, starting at the first tick of the chart. Lines are green when they go up, red when down.
+function lengthWalk() {
+  if (lengthCache && lengthCache.data === data) return lengthCache.shapes;
+  const rows = data.rows;
+  // The first row with the highest (dir 1) or lowest (dir -1) bid from `from` to `to`.
+  const best = (dir, from, to) => {
+    let at = from;
+    for (let k = from + 1; k <= to; k += 1) {
+      if (dir > 0 ? rows[k].bid > rows[at].bid : rows[k].bid < rows[at].bid) at = k;
+    }
+    return at;
+  };
+  const turns = rows.length ? [0] : [];  // the chart's first tick, then each turn point
+  let dir = 0;     // the direction being measured: 1 up, -1 down, 0 not known yet
+  let hi = 0, lo = 0;  // the highest and lowest row since the start or the last turn
+  for (let k = 1; k < rows.length; k += 1) {
+    const p = rows[k].bid;
+    if (dir === 0) {
+      if (p >= rows[lo].bid + 1) { turns.push(lo); dir = 1; hi = best(1, lo, k); }
+      else if (p <= rows[hi].bid - 1) { turns.push(hi); dir = -1; lo = best(-1, hi, k); }
+      else {
+        if (p > rows[hi].bid) hi = k;
+        if (p < rows[lo].bid) lo = k;
+      }
+    } else if (dir > 0) {
+      if (p > rows[hi].bid) hi = k;
+      else if (p <= rows[hi].bid - 1) { turns.push(hi); dir = -1; lo = best(-1, hi, k); }
+    } else {
+      if (p < rows[lo].bid) lo = k;
+      else if (p >= rows[lo].bid + 1) { turns.push(lo); dir = 1; hi = best(1, lo, k); }
+    }
+  }
+  const shapes = [];
+  for (let i = 1; i < turns.length; i += 1) {
+    const a = rows[turns[i - 1]], b = rows[turns[i]];
+    shapes.push({
+      kind: 'line',
+      style: b.bid > a.bid ? 'walk-up' : 'walk-down',
+      a: [a.time, a.bid],
+      b: [b.time, b.bid],
+    });
+  }
+  // The line still running: from the last turn to the highest (or lowest) row so far. It is not a turn
+  // yet, so it is marked live and moves with each new tick. The tables count it too. Before the
+  // first $1 move, it runs from the first row to the newest row.
+  const from = dir > 0 ? turns[turns.length - 1] : dir < 0 ? turns[turns.length - 1] : 0;
+  const to = dir > 0 ? hi : dir < 0 ? lo : rows.length - 1;
+  if (rows.length > 1 && from !== to) {
+    const a = rows[from], b = rows[to];
+    shapes.push({
+      kind: 'line',
+      style: b.bid > a.bid ? 'walk-up' : 'walk-down',
+      a: [a.time, a.bid],
+      b: [b.time, b.bid],
+      live: true,
+    });
+  }
+  lengthCache = { data, shapes };
+  return shapes;
+}
+
+function freeGeometry(geometry) {
+  for (const parts of Object.values(geometry)) for (const part of Object.values(parts)) gl.deleteBuffer(part.buffer);
+}
+
+function buildGeometry(shapes) {
+  const lists = {};
+  const listFor = name => lists[name] || (lists[name] = { lines: [], fills: [], points: [] });
+  const segment = (list, a, b) => {
+    const [ax, ay, bx, by] = [shiftX(a[0]), shiftY(a[1]), shiftX(b[0]), shiftY(b[1])];
+    list.push(ax, ay, bx, by, 1, ax, ay, bx, by, -1, bx, by, ax, ay, -1,
+              ax, ay, bx, by, -1, bx, by, ax, ay, 1, bx, by, ax, ay, -1);
+  };
+  for (const shape of shapes) {
+    if (!styles[shape.style]) continue;
+    const list = listFor(shape.style);
+    if (shape.kind === 'path') {
+      for (let i = 1; i < shape.points.length; i += 1) segment(list.lines, shape.points[i - 1], shape.points[i]);
+    } else if (shape.kind === 'line') {
+      segment(list.lines, shape.a, shape.b);
+    } else if (shape.kind === 'point') {
+      list.points.push(shiftX(shape.a[0]), shiftY(shape.a[1]));
+    }
+  }
+  const geometry = {};
+  for (const [name, list] of Object.entries(lists)) {
+    geometry[name] = {};
+    for (const [part, values] of Object.entries(list)) {
+      if (!values.length) continue;
+      const buffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(values), gl.STATIC_DRAW);
+      geometry[name][part] = { buffer, count: values.length / (part === 'points' ? 2 : 5) };
+    }
+  }
+  return geometry;
+}
+
+// Shapes rebuilt each drawing: the last price dot and your lines.
+function motionShapes() {
+  const last = data.rows[data.rows.length - 1];
+  const shapes = [{ kind: 'point', style: 'last-price', a: [last.time, last.bid] }];
+  for (const line of lines) {
+    shapes.push({ kind: 'line', style: 'ruler-line', a: line.a, b: line.b });
+    shapes.push({ kind: 'point', style: 'ruler-end', a: line.a });
+    shapes.push({ kind: 'point', style: 'ruler-end', a: line.b });
+  }
+  return shapes;
+}
+
+function colorOf(style, alpha) {
+  const value = parseInt(style.color.slice(1), 16);
+  return [(value >> 16 & 255) / 255, (value >> 8 & 255) / 255, (value & 255) / 255, alpha];
+}
+
+// ---------------------------------------------------------------------------
+// Grid and scales (normal 2D drawing behind the WebGL layer), then the shapes.
+// ---------------------------------------------------------------------------
+const gridCanvas = $('grid');
+const pen = gridCanvas.getContext('2d');
+const labelCanvas = $('labels');
+const labelPen = labelCanvas.getContext('2d');
+const RIGHT = 76, BOTTOM = 26;
+
+function niceStep(range, count) {
+  const rough = range / count;
+  const power = Math.pow(10, Math.floor(Math.log10(rough)));
+  const scaled = rough / power;
+  return (scaled < 1.5 ? 1 : scaled < 3 ? 2 : scaled < 7 ? 5 : 10) * power;
+}
+
+function priceRange(points, extra = []) {
+  let low = Infinity, high = -Infinity;
+  for (const [, bid] of points) { if (bid < low) low = bid; if (bid > high) high = bid; }
+  for (const price of extra) { if (price < low) low = price; if (price > high) high = price; }
+  if (low === Infinity) { low = data.origin.bid - 1; high = data.origin.bid + 1; }
+  const padding = Math.max((high - low) * 0.08, 0.01);
+  return { low: low - padding, high: high + padding };
+}
+
+function drawGeometry(geometry, part, ratio) {
+  const shader = part === 'points' ? pointProgram : lineProgram;
+  const w = shader.where;
+  for (const [name, parts] of Object.entries(geometry)) {
+    const style = styles[name], piece = parts[part];
+    if (!piece || !style.visible) continue;
+    const alpha = part === 'fills' ? style.opacity * style.fill : style.opacity;
+    if (alpha <= 0) continue;
+    gl.uniform4fv(w.color, colorOf(style, alpha));
+    gl.uniform1f(w.width, style.width * ratio);
+    gl.bindBuffer(gl.ARRAY_BUFFER, piece.buffer);
+    if (part === 'points') {
+      gl.enableVertexAttribArray(w.a);
+      gl.vertexAttribPointer(w.a, 2, gl.FLOAT, false, 8, 0);
+      gl.drawArrays(gl.POINTS, 0, piece.count);
+    } else {
+      gl.enableVertexAttribArray(w.a); gl.vertexAttribPointer(w.a, 2, gl.FLOAT, false, 20, 0);
+      gl.enableVertexAttribArray(w.b); gl.vertexAttribPointer(w.b, 2, gl.FLOAT, false, 20, 8);
+      gl.enableVertexAttribArray(w.side); gl.vertexAttribPointer(w.side, 1, gl.FLOAT, false, 20, 16);
+      gl.drawArrays(gl.TRIANGLES, 0, piece.count);
+      gl.disableVertexAttribArray(w.b); gl.disableVertexAttribArray(w.side);
+    }
+  }
+}
+
+function followLive() {
+  if (!following || !data) return;
+  const newest = shiftX(data.rows[data.rows.length - 1].time);
+  const margin = spanSeconds * 0.04;
+  view = { left: newest + margin - spanSeconds, right: newest + margin };
+}
+
+// ---------------------------------------------------------------------------
+// Time frame: a window of a set length that slides through the loaded data, with
+// the highest and lowest bid inside it.
+// ---------------------------------------------------------------------------
+// Each unit has its own list of lengths: the time frame's window length.
+const RANGE_UNITS = {
+  seconds: { label: 'Seconds', size: 1, values: [1, 2, 3, 5, 10, 15, 30, 45] },
+  minutes: { label: 'Minutes', size: 60, values: [1, 2, 3, 5, 10, 15, 30, 45] },
+  hours: { label: 'Hours', size: 3600, values: [1, 2, 3, 5, 10, 15, 30, 45] },
+  days: { label: 'Days', size: 86400, values: [1, 2, 3, 5] },
+};
+const rangeChoice = { seconds: 0, minutes: 3, hours: 0, days: 0 };  // the chosen value per unit
+let rangeUnit = 'minutes';
+let frameStart = null;   // seconds from the first loaded row where the rectangle starts (null = the newest end)
+let frameHit = null;     // the rectangle's pixel edges and start, from the last drawing
+let rangeCache = null;   // the last scan, so an unchanged rectangle is not scanned again
+
+function frameName() {
+  const unit = RANGE_UNITS[rangeUnit];
+  const value = unit.values[rangeChoice[rangeUnit]];
+  return `${value} ${value === 1 ? unit.label.slice(0, -1).toLowerCase() : unit.label.toLowerCase()}`;
+}
+
+function frameLength() {  // the window length in seconds
+  const unit = RANGE_UNITS[rangeUnit];
+  return unit.values[rangeChoice[rangeUnit]] * unit.size;
+}
+
+// Scans the rows inside the window and keeps the highest and the lowest.
+// The time frame window: where the newest window starts, where one starting at `start` ends, and the start
+// that centres a window on `centre`. Every window is a fixed number of seconds.
+function latestFrameStart() {
+  return Math.max(0, shiftX(data.rows[data.rows.length - 1].time) - frameLength());
+}
+function windowEnd(start) {
+  return Math.min(shiftX(data.rows[data.rows.length - 1].time), start + frameLength());
+}
+function startAround(centre) {
+  return Math.min(Math.max(centre - frameLength() / 2, 0), latestFrameStart());
+}
+
+function timeFrameRange() {
+  if (!data) return null;
+  const rows = data.rows;
+  const latest = latestFrameStart();
+  const start = frameStart === null ? latest : Math.min(Math.max(frameStart, 0), latest);
+  const end = windowEnd(start);
+  const key = `${rangeUnit}${rangeChoice[rangeUnit]}`;
+  if (rangeCache && rangeCache.data === data && rangeCache.start === start && rangeCache.end === end && rangeCache.key === key) return rangeCache;
+  let high = null, low = null, count = 0;
+  for (let i = indexAtSeconds(start); i < rows.length && shiftX(rows[i].time) <= end; i += 1) {
+    count += 1;
+    if (!high || rows[i].bid > high.bid) high = rows[i];
+    if (!low || rows[i].bid < low.bid) low = rows[i];
+  }
+  rangeCache = { data, start, end, key, length: end - start, high, low, count };
+  return rangeCache;
+}
+
+// Draws the window as a shaded band, with the highest and lowest bid as lines.
+function drawTimeFrame(range, x, y, plotWidth, plotHeight) {
+  if (!range) { frameHit = null; return; }
+  const left = x(range.start), right = x(range.end);
+  // The grab area is at least 12 px wide, so a short frame can still be caught when zoomed out.
+  const middle = (left + right) / 2;
+  frameHit = { left: Math.min(left, middle - 6), right: Math.max(right, middle + 6), start: range.start };
+  pen.fillStyle = 'rgba(108, 182, 255, 0.10)';
+  pen.fillRect(Math.max(0, left), 0, Math.min(plotWidth, right) - Math.max(0, left), plotHeight);
+  pen.strokeStyle = 'rgba(108, 182, 255, 0.55)';
+  pen.lineWidth = 1;
+  pen.setLineDash([]);
+  pen.strokeRect(left + 0.5, 0.5, right - left - 1, plotHeight - 1);
+  pen.font = '600 12px ui-monospace, Consolas, monospace';
+  pen.lineWidth = 1;
+  pen.setLineDash([5, 4]);
+  for (const [row, color, baseline, label] of [[range.high, '#3ecf8e', 'bottom', 'High'], [range.low, '#ff6b6b', 'top', 'Low']]) {
+    if (!row) continue;
+    const py = Math.round(y(row.bid)) + 0.5;
+    if (py < 0 || py > plotHeight) continue;
+    pen.strokeStyle = color; pen.fillStyle = color;
+    pen.beginPath(); pen.moveTo(left, py); pen.lineTo(right, py); pen.stroke();
+    pen.textAlign = 'right'; pen.textBaseline = baseline;
+    pen.fillText(`${label} ${row.bid.toFixed(3)}`, right - 6, py + (baseline === 'bottom' ? -3 : 3));
+  }
+  pen.setLineDash([]);
+  pen.textBaseline = 'middle';
+}
+
+// The highest and lowest bid in the window, with their times, under the chart.
+function showTimeFrame(range) {
+  const box = $('rangeValues');
+  box.replaceChildren();
+  const add = (label, text, cls) => {
+    const name = document.createElement('span'); name.textContent = label;
+    const value = document.createElement('strong'); value.textContent = text; if (cls) value.className = cls;
+    box.append(name, value);
+  };
+  const at = seconds => {
+    const time = data.origin.time + seconds * 1000;
+    return range.length >= 86400 ? stamp(time) : clock(time);
+  };
+  add('Window', frameName());
+  if (!range || !range.high) { add('Highest', '-'); add('Lowest', '-'); return; }
+  add('From', at(range.start));
+  add('To', at(range.end));
+  add('Highest', range.high.bid.toFixed(3), 'up');
+  add('Highest at', at(shiftX(range.high.time)));
+  add('Lowest', range.low.bid.toFixed(3), 'down');
+  add('Lowest at', at(shiftX(range.low.time)));
+  add('Range', (range.high.bid - range.low.bid).toFixed(3));
+  add('Rows in window', String(range.count));
+}
+
+// Each order's stop loss (red) and take profit (green) as boxes on the chart, from when the order was placed
+// until it closed, or until the newest tick while it is still open. A BUY has its stop below the entry and its
+// take above; a SELL has them the other way round, so the boxes follow the side by themselves.
+let orderZones = [];  // the orders as the server lists them, refreshed every second
+
+function zoneBoxes() {
+  if (!$('showZones').checked || !data || !view || !orderZones.length) return [];
+  const newest = shiftX(data.rows[data.rows.length - 1].time);
+  const boxes = [];
+  for (const order of orderZones) {
+    const from = shiftX(order.time);
+    const to = Math.max(from, order.time_close ? shiftX(order.time_close) : newest);
+    if (to < view.left || from > view.right) continue;  // not in the window on screen
+    for (const [level, color] of [[order.sl, '255, 107, 107'], [order.tp, '62, 207, 142']]) {
+      if (level) boxes.push({ from, to, entry: order.price_open, level, color });
+    }
+  }
+  return boxes;
+}
+
+function drawOrderZones(boxes, x, y, plotWidth, plotHeight) {
+  if (!boxes.length) return;
+  pen.save();
+  pen.beginPath(); pen.rect(0, 0, plotWidth, plotHeight); pen.clip();
+  for (const box of boxes) {
+    const left = x(box.from), right = Math.max(x(box.to), left + 2);  // at least 2 px, so a short order shows
+    const top = y(Math.max(box.entry, box.level)), bottom = y(Math.min(box.entry, box.level));
+    pen.fillStyle = `rgba(${box.color}, 0.22)`;
+    pen.fillRect(left, top, right - left, bottom - top);
+    pen.strokeStyle = `rgba(${box.color}, 0.85)`; pen.lineWidth = 1;
+    pen.strokeRect(left + 0.5, top + 0.5, right - left - 1, bottom - top - 1);
+  }
+  pen.restore();
+}
+
+// Each order's entry price as a line. An open order's line is fluorescent blue and crosses the whole chart at its
+// price, for as long as the chart shows the order's time. A closed order keeps a faded white line over the time it
+// was open, from when it was placed to when it closed. The lines are drawn whatever the SL/TP toggle says.
+const OPEN_ORDER_LINE = '#1cd3ff';  // fluorescent blue
+function orderEntries() {
+  if (!data || !view || !orderZones.length) return [];
+  const newest = shiftX(data.rows[data.rows.length - 1].time);
+  const entries = [];
+  for (const order of orderZones) {
+    const from = shiftX(order.time);
+    const to = Math.max(from, order.time_close ? shiftX(order.time_close) : newest);
+    // an open order counts from the time it was placed onwards; a closed one only while it was open
+    if (order.open ? from > view.right : (to < view.left || from > view.right)) continue;
+    entries.push({ from, to, price: order.price_open, digits: order.digits, side: order.side, volume: order.volume, open: order.open });
+  }
+  return entries;
+}
+
+function drawOrderEntries(entries, x, y, plotWidth, plotHeight) {
+  if (!entries.length) return;
+  labelPen.save();
+  labelPen.beginPath(); labelPen.rect(0, 0, plotWidth, plotHeight); labelPen.clip();
+  labelPen.font = '600 11px ui-monospace, Consolas, monospace';
+  labelPen.textAlign = 'left';
+  labelPen.textBaseline = 'alphabetic';
+  for (const entry of entries) {
+    const py = Math.round(y(entry.price)) + 0.5;
+    const text = `${entry.side.toUpperCase()} ${entry.volume} at ${entry.price.toFixed(entry.digits)}`;
+    if (entry.open) {
+      if (py < 0 || py > plotHeight) continue;  // the price is not on screen
+      labelPen.globalAlpha = 1;
+      labelPen.strokeStyle = OPEN_ORDER_LINE;
+      labelPen.fillStyle = OPEN_ORDER_LINE;
+      labelPen.lineWidth = 2;
+      labelPen.shadowColor = OPEN_ORDER_LINE;
+      labelPen.shadowBlur = 8;
+      labelPen.beginPath(); labelPen.moveTo(0, py); labelPen.lineTo(plotWidth, py); labelPen.stroke();
+      labelPen.shadowBlur = 0;
+      labelPen.fillText(text, 6, py - 5);
+      continue;
+    }
+    const left = x(entry.from), right = Math.max(x(entry.to), left + 2);
+    labelPen.globalAlpha = 0.55;
+    labelPen.strokeStyle = '#e8ebef';
+    labelPen.fillStyle = '#e8ebef';
+    labelPen.lineWidth = 1.5;
+    labelPen.beginPath(); labelPen.moveTo(left, py); labelPen.lineTo(right, py); labelPen.stroke();
+    labelPen.fillText(text, left + 4, py - 4);
+  }
+  labelPen.restore();
+}
+
+// The four marks: the shortest and the longest UP line and DOWN line in the time frame (the same
+// lines the table's min and max come from), each as a vertical band across the whole chart at the
+// line's end, where its bubble is. UP is purple, DOWN is orange; the max bands are twice as wide.
+const EXTREME_MARKS = {
+  min: { width: 15, alpha: 0.35 },
+  max: { width: 30, alpha: 0.30 },
+  up: '176, 124, 255',    // purple
+  down: '255, 159, 67',   // orange
+};
+
+function frameExtremes(range) {
+  const found = { up: { min: null, max: null }, down: { min: null, max: null } };
+  if (!range) return found;
+  for (const shape of lengthWalk()) {
+    const from = shiftX(shape.a[0]), to = shiftX(shape.b[0]);
+    if (from < range.start || to > range.end) continue;
+    const side = found[shape.style === 'walk-up' ? 'up' : 'down'];
+    const size = Math.abs(shape.b[1] - shape.a[1]);
+    if (!side.min || size < side.min.size) side.min = { size, at: to };
+    if (!side.max || size > side.max.size) side.max = { size, at: to };
+  }
+  return found;
+}
+
+function drawExtremeMarks(range, x, plotWidth, plotHeight) {
+  if (!$('showExtremes').checked) return;
+  const found = frameExtremes(range);
+  pen.save();
+  pen.beginPath(); pen.rect(0, 0, plotWidth, plotHeight); pen.clip();
+  for (const kind of ['max', 'min']) {  // the wide max bands first, so a min band on the same line shows on top
+    for (const dir of ['up', 'down']) {
+      const mark = found[dir][kind];
+      if (!mark) continue;
+      const { width, alpha } = EXTREME_MARKS[kind];
+      pen.fillStyle = `rgba(${EXTREME_MARKS[dir]}, ${alpha})`;
+      pen.fillRect(x(mark.at) - width / 2, 0, width, plotHeight);
+    }
+  }
+  pen.restore();
+}
+
+// How many lines lie fully inside the time frame, and the smallest and biggest of each direction,
+// in dollars. A line counts only when its start and its end are both inside.
+function showLengthStats(range) {
+  if (!range) return;
+  $('lengthCard').hidden = false;
+  $('timeCard').hidden = false;
+  $('lastCard').hidden = false;
+  const empty = () => ({ count: 0, small: null, big: null, total: 0, seconds: 0 });
+  const found = { up: empty(), down: empty() };
+  let switches = 0, switchSeconds = 0;
+  const last = { up: null, down: null };  // the latest up and the latest down line in the frame
+  for (const shape of lengthWalk()) {
+    const from = shiftX(shape.a[0]), to = shiftX(shape.b[0]);
+    if (from < range.start || to > range.end) continue;
+    const key = shape.style === 'walk-up' ? 'up' : 'down';
+    const side = found[key];
+    const size = Math.abs(shape.b[1] - shape.a[1]);
+    const seconds = to - from;
+    last[key] = { size, seconds };
+    side.count += 1;
+    side.total += size;
+    side.seconds += seconds;
+    if (side.small === null || size < side.small) side.small = size;
+    if (side.big === null || size > side.big) side.big = size;
+    switches += 1;
+    switchSeconds += seconds;
+  }
+  const fill = (id, rows) => {
+    const box = $(id);
+    box.replaceChildren();
+    for (const [label, text, cls] of rows) {
+      const name = document.createElement('span'); name.textContent = label;
+      const value = document.createElement('strong'); value.textContent = text; if (cls) value.className = cls;
+      box.append(name, value);
+    }
+  };
+  const dollars = size => size === null ? '-' : size.toFixed(3);
+  const average = (total, count) => count ? total / count : null;
+  const span = seconds => {  // a duration as m:ss, or h:mm:ss from an hour up
+    if (seconds === null) return '-';
+    const s = Math.round(seconds), pad = n => String(n).padStart(2, '0');
+    return s >= 3600 ? `${Math.floor(s / 3600)}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}` : `${Math.floor(s / 60)}:${pad(s % 60)}`;
+  };
+  fill('lengthStats', [
+    ['# of lines', String(found.up.count + found.down.count)],
+    ['# of lines UP', String(found.up.count), 'up'],
+    ['min UP (in length)', dollars(found.up.small), 'up'],
+    ['max UP (in length)', dollars(found.up.big), 'up'],
+    ['# of lines DOWN', String(found.down.count), 'down'],
+    ['min DOWN (in length)', dollars(found.down.small), 'down'],
+    ['max DOWN (in length)', dollars(found.down.big), 'down'],
+  ]);
+  fill('timeStats', [
+    ['average length UP', dollars(average(found.up.total, found.up.count)), 'up'],
+    ['average length DOWN', dollars(average(found.down.total, found.down.count)), 'down'],
+    ['total length UP', dollars(found.up.count ? found.up.total : null), 'up'],
+    ['total length DOWN', dollars(found.down.count ? found.down.total : null), 'down'],
+    ['average time per line', span(average(switchSeconds, switches))],
+    ['total time UP (m:ss)', span(found.up.count ? found.up.seconds : null), 'up'],
+    ['total time DOWN (m:ss)', span(found.down.count ? found.down.seconds : null), 'down'],
+  ]);
+  fill('lastStats', [
+    ['last UP length', last.up ? dollars(last.up.size) : '-', 'up'],
+    ['time last UP', last.up ? span(last.up.seconds) : '-', 'up'],
+    ['last DOWN length', last.down ? dollars(last.down.size) : '-', 'down'],
+    ['time last DOWN', last.down ? span(last.down.seconds) : '-', 'down'],
+  ]);
+}
+
+const UNIT_SHORT = { seconds: 's', minutes: 'min', hours: 'h', days: 'd' };
+
+// The line interval: the unit, then the size of one row in that unit (like the time frame's length).
+function viewKey() { return `${currentView}${LINE_UNITS[currentView].values[lineChoice[currentView]]}`; }
+function syncIntervalControls() {
+  document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('on', button.dataset.view === currentView));
+  const unit = LINE_UNITS[currentView];
+  const group = $('intervalValues');
+  group.replaceChildren();
+  unit.values.forEach((value, index) => {
+    const button = document.createElement('button');
+    button.textContent = currentView === 'tick' ? `${value} tick${value === 1 ? '' : 's'}` : `${value} ${unit.short}`;
+    button.classList.toggle('on', index === lineChoice[currentView]);
+    button.addEventListener('click', () => { lineChoice[currentView] = index; syncIntervalControls(); dataChanged = true; });
+    group.append(button);
+  });
+}
+
+// The time frame buttons at the top: the unit, then its length.
+function syncRangeControls() {
+  document.querySelectorAll('[data-unit]').forEach(button => button.classList.toggle('on', button.dataset.unit === rangeUnit));
+  const group = $('frameValues');
+  group.replaceChildren();
+  RANGE_UNITS[rangeUnit].values.forEach((value, index) => {
+    const button = document.createElement('button');
+    button.textContent = `${value} ${UNIT_SHORT[rangeUnit]}`;
+    button.classList.toggle('on', index === rangeChoice[rangeUnit]);
+    button.addEventListener('click', () => { rangeChoice[rangeUnit] = index; syncRangeControls(); needsDraw = true; });
+    group.append(button);
+  });
+}
+
+document.querySelectorAll('[data-unit]').forEach(button => button.addEventListener('click', () => {
+  rangeUnit = button.dataset.unit;
+  syncRangeControls();
+  needsDraw = true;
+}));
+
+// The top bar: centre the time frame rectangle on the mouse position when clicked.
+// Follow latest tick: on, the time frame ends at the newest tick and moves with every new one
+// (frameStart null). Off, it stays where it is now. Dragging or placing it also turns this off.
+$('frameFollow').addEventListener('click', () => {
+  if (frameStart === null) { const range = timeFrameRange(); frameStart = range ? range.start : 0; }
+  else frameStart = null;
+  needsDraw = true;
+});
+
+// The time frame moves only from the bar at the top of the chart. Pressing the bar outside the frame puts the
+// frame there; pressing it over the frame grabs the frame. Either way, keep the button down and drag to slide it.
+// Anywhere else on the chart, pressing over the frame just moves the chart as usual.
+let barDrag = null;
+const barSeconds = event => {
+  const px = Math.min(Math.max(event.clientX - glCanvas.getBoundingClientRect().left, 0), frame.plotWidth);
+  return view.left + px / frame.plotWidth * (view.right - view.left);
+};
+$('frameBar').addEventListener('pointerdown', event => {
+  if (!data || !frame || !view) return;
+  const px = event.clientX - glCanvas.getBoundingClientRect().left;
+  if (!frameHit || px < frameHit.left || px > frameHit.right) {
+    frameStart = startAround(barSeconds(event));
+  } else if (frameStart === null) {
+    frameStart = frameHit.start;  // grabbing it stops following the latest tick
+  }
+  barDrag = { x: event.clientX, start: frameStart };
+  $('frameBar').setPointerCapture(event.pointerId);
+  $('frameBar').classList.add('dragging');
+  needsDraw = true;
+});
+$('frameBar').addEventListener('pointermove', event => {
+  if (!barDrag) return;
+  const moved = (event.clientX - barDrag.x) / frame.plotWidth * (view.right - view.left);
+  frameStart = Math.min(Math.max(barDrag.start + moved, 0), latestFrameStart());
+  needsDraw = true;
+});
+const stopBarDrag = () => { barDrag = null; $('frameBar').classList.remove('dragging'); };
+$('frameBar').addEventListener('pointerup', stopBarDrag);
+$('frameBar').addEventListener('pointercancel', stopBarDrag);
+
+let needsDraw = true;
+let frame = null;  // price range and plot size of the last drawing, for mouse positions
+function draw() {
+  needsDraw = false;
+  if (dataChanged) refreshRows();
+  const ratio = window.devicePixelRatio || 1;
+  const width = gridCanvas.clientWidth, height = gridCanvas.clientHeight;
+  pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+  pen.clearRect(0, 0, width, height);
+  labelPen.setTransform(ratio, 0, 0, ratio, 0, 0);
+  labelPen.clearRect(0, 0, width, height);
+  gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  $('waiting').hidden = Boolean(data);
+  if (!data) { frame = null; showTimeFrame(null); showLatest(); return; }
+  if (!view) view = { left: 0, right: spanSeconds };
+  followLive();
+
+  const started = performance.now();
+  const plotWidth = width - RIGHT, plotHeight = height - BOTTOM;
+  const points = visiblePoints(plotWidth);
+  const zones = zoneBoxes();
+  const entries = orderEntries();
+  const { low, high } = priceRange(points, [...zones.flatMap(box => [box.entry, box.level]), ...entries.map(entry => entry.price)]);
+  const x = seconds => (seconds - view.left) / (view.right - view.left) * plotWidth;
+  const y = price => (high - price) / (high - low) * plotHeight;
+  frame = { low, high, plotWidth, plotHeight };
+  pen.font = '12px ui-monospace, Consolas, monospace';
+  pen.textBaseline = 'middle';
+  const step = niceStep(high - low, 7);
+  const decimals = Math.max(0, Math.min(4, Math.ceil(-Math.log10(step))));
+  for (let price = Math.ceil(low / step) * step; price <= high; price += step) {
+    pen.strokeStyle = '#232a33'; pen.lineWidth = 1;
+    pen.beginPath(); pen.moveTo(0, Math.round(y(price)) + 0.5); pen.lineTo(plotWidth, Math.round(y(price)) + 0.5); pen.stroke();
+    pen.fillStyle = '#9aa4b1'; pen.textAlign = 'left';
+    pen.fillText(price.toFixed(decimals), plotWidth + 6, y(price));
+  }
+  const span = view.right - view.left;
+  const timeStep = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 21600, 43200, 86400, 172800, 604800].find(s => span / s <= 10) || 604800;
+  pen.textAlign = 'center';
+  const firstSecond = data.origin.time / 1000;
+  for (let s = Math.ceil((firstSecond + view.left) / timeStep) * timeStep; s <= firstSecond + view.right; s += timeStep) {
+    const px = Math.round(x(s - firstSecond)) + 0.5;
+    pen.strokeStyle = '#232a33';
+    pen.beginPath(); pen.moveTo(px, 0); pen.lineTo(px, plotHeight); pen.stroke();
+    pen.fillStyle = '#9aa4b1';
+    pen.fillText(span > 86400 ? stamp(s * 1000) : clock(s * 1000), px, height - 12);
+  }
+  drawOrderZones(zones, x, y, plotWidth, plotHeight);
+  // The time frame: the band and the highest and lowest bid inside it.
+  const frameRange = timeFrameRange();
+  $('frameFollow').classList.toggle('on', frameStart === null);  // dragging or placing the frame stops following
+  drawTimeFrame(frameRange, x, y, plotWidth, plotHeight);
+  drawExtremeMarks(frameRange, x, plotWidth, plotHeight);
+  showTimeFrame(frameRange);
+  showLengthStats(frameRange);
+  // The last price on the price scale.
+  const last = data.rows[data.rows.length - 1];
+  const lastY = y(last.bid);
+  if (lastY >= 0 && lastY <= plotHeight) {
+    pen.fillStyle = '#e3b341';
+    pen.fillRect(plotWidth + 1, lastY - 9, RIGHT - 2, 18);
+    pen.fillStyle = '#0f1216'; pen.textAlign = 'left';
+    pen.fillText(last.bid.toFixed(3), plotWidth + 6, lastY);
+  }
+
+  freeGeometry(priceGeometry);
+  priceGeometry = buildGeometry([{ kind: 'path', style: 'price-line', points }]);
+  freeGeometry(walkGeometry);
+  // Only the MAX_LINES lines nearest the time frame's centre are drawn (a run of consecutive lines, kept
+  // full at the left and right edges), like the bubbles. The lines come from the rows on screen (ticks,
+  // seconds or minutes), so the limit counts lines of that kind. The tables still count every line.
+  const lineFocus = frameRange ? (frameRange.start + frameRange.end) / 2 : (view.left + view.right) / 2;
+  walkGeometry = buildGeometry(linesToLabel(lengthWalk(), lineFocus, MAX_LINES));
+  freeGeometry(motionGeometry);
+  motionGeometry = buildGeometry(motionShapes());
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  const shifted = [view.left, view.right, shiftY(low), shiftY(high)];
+  for (const part of ['lines', 'points']) {
+    const shader = part === 'points' ? pointProgram : lineProgram;
+    gl.useProgram(shader.id);
+    gl.uniform4fv(shader.where.view, shifted);
+    gl.uniform2f(shader.where.pixels, glCanvas.width, glCanvas.height);
+    drawGeometry(priceGeometry, part, ratio);
+    for (const name of ['walk-up', 'walk-down']) if (walkGeometry[name]) drawGeometry({ [name]: walkGeometry[name] }, part, ratio);
+    drawGeometry(motionGeometry, part, ratio);
+  }
+  drawLengthBubbles(lengthWalk(), x, y, ratio, shifted, frameRange ? (frameRange.start + frameRange.end) / 2 : (view.left + view.right) / 2);
+  drawLineLabels();
+  drawOrderEntries(entries, x, y, plotWidth, plotHeight);
+  showLatest();
+  autoCheck();
+  $('status').textContent =
+    `${data.rows.length} rows (${ticks.length} ticks), ${points.length} points drawn, from ${stamp(data.rows[0].time)} to ${stamp(last.time)}  |  ${(performance.now() - started).toFixed(1)} ms`;
+}
+
+function showLatest() {
+  const box = $('latest');
+  box.replaceChildren();
+  const add = (label, text, cls) => {
+    const name = document.createElement('span'); name.textContent = label;
+    const value = document.createElement('strong'); value.textContent = text; if (cls) value.className = cls;
+    box.append(name, value);
+  };
+  if (!ticks.length) { add('Bid', '-'); return; }
+  const last = ticks[ticks.length - 1];
+  add('Bid', last.bid.toFixed(3), '');
+  add('Tick time', clock(last.time), '');
+  const change = (seconds) => {
+    const since = last.time - seconds * 1000;
+    let i = ticks.length - 1;
+    while (i > 0 && ticks[i - 1].time >= since) i -= 1;
+    return last.bid - ticks[Math.max(i - 1, 0)].bid;
+  };
+  for (const [label, seconds] of [['Change 10 s', 10], ['Change 1 min', 60], ['Change 5 min', 300]]) {
+    const move = change(seconds);
+    add(label, signed(move), tone(move));
+  }
+  let recent = 0;
+  for (let i = ticks.length - 1; i >= 0 && ticks[i].time > last.time - 10000; i -= 1) recent += 1;
+  add('Ticks last 10 s', String(recent), '');
+}
+
+function loop() {
+  if (needsDraw || dataChanged) draw();
+  requestAnimationFrame(loop);
+}
+
+// ---------------------------------------------------------------------------
+// The live connection.
+// ---------------------------------------------------------------------------
+let stream = null;
+let loadToken = 0;  // changes whenever the symbol changes, so a slow reply for the old symbol is ignored
+function connect() {
+  if (stream) stream.close();
+  stream = new EventSource('/stream');
+  stream.onmessage = event => {
+    const message = JSON.parse(event.data);
+    if (message.type === 'status') { showPill(message); return; }
+    if (message.type === 'ticks') { receiveTicks(message.ticks); return; }
+    $('symbol').value = message.symbol;  // show the symbol the app is reading
+    if (message.type === 'reset') { clearWeek(); return; }
+    if (message.type === 'snapshot') loadWeek(message.symbol);
+  };
+  stream.onerror = () => showPill({ connected: false, closed: true });
+}
+
+function clearWeek() {
+  loadToken += 1;
+  ticks = []; data = null; view = null; lines.length = 0; selected = -1; dataChanged = true;
+  $('waiting').textContent = 'Loading the previous week from MT5...';
+  $('waiting').hidden = false;
+}
+
+// The whole previous week, as sent by /api/week: an 8-byte count, every time, then every bid.
+// Live ticks from the app, as [time, bid] pairs. Ticks that arrive while the week is still loading
+// wait, and then join the week (the ones the week already has are skipped in loadWeek).
+let weekLoaded = false;
+let waitingTicks = [];
+function receiveTicks(list) {
+  if (!weekLoaded) { for (const [time, bid] of list) waitingTicks.push({ time, bid }); return; }
+  for (const [time, bid] of list) ticks.push({ time, bid });
+  dataChanged = true;
+  autoFromTicks();
+}
+
+async function loadWeek(symbol) {
+  const token = ++loadToken;
+  weekLoaded = false;
+  waitingTicks = [];
+  $('waiting').textContent = 'Loading the previous week from MT5...';
+  $('waiting').hidden = false;
+  try {
+    const response = await fetch(`/api/week?symbol=${encodeURIComponent(symbol)}`);
+    if (!response.ok) throw new Error((await response.json()).error);
+    const buffer = await response.arrayBuffer();
+    if (token !== loadToken) return;  // the symbol changed while this was loading
+    const count = Number(new DataView(buffer).getBigUint64(0, true));
+    const times = new Float64Array(buffer, 8, count);
+    const bids = new Float64Array(buffer, 8 + count * 8, count);
+    const week = new Array(count);
+    for (let i = 0; i < count; i += 1) week[i] = { time: times[i], bid: bids[i] };
+    ticks = week;
+    const newest = week.length ? week[week.length - 1].time : -Infinity;
+    for (const tick of waitingTicks) if (tick.time > newest) ticks.push(tick);
+    waitingTicks = [];
+    weekLoaded = true;
+    data = null; view = null; dataChanged = true;
+    $('message').textContent = count ? '' : 'MT5 has no ticks for that week.';
+  } catch (error) {
+    if (token === loadToken) $('message').textContent = error.message || 'Could not load the week from MT5.';
+  }
+}
+
+function showPill(status) {
+  const pill = $('pill');
+  if (status.closed) {
+    pill.className = 'pill bad';
+    $('pillText').textContent = 'Live Lab app not running';
+    $('message').textContent = 'Lost the connection to the Live Lab window. If you closed it, start it again with Strategies-Test-November-20_14_47_36.bat.';
+    return;
+  }
+  $('message').textContent = '';
+  pill.className = status.connected ? 'pill live' : 'pill bad';
+  $('pillText').textContent = status.connected
+    ? `MT5 live${status.ping_ms !== null ? `, ping ${status.ping_ms} ms` : ''}`
+    : 'MT5 not connected';
+}
+
+$('symbol').addEventListener('change', async () => {
+  ticks = []; data = null; view = null; lines.length = 0; selected = -1; dataChanged = true;
+  try {
+    const response = await fetch('/api/symbol', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbol: $('symbol').value }) });
+    if (!response.ok) throw new Error((await response.json()).error);
+    connect();  // a fresh connection loads the new symbol's week
+  } catch (error) {
+    $('message').textContent = error.message || 'Could not change the symbol.';
+  }
+});
+document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => {
+  currentView = button.dataset.view;
+  syncIntervalControls();
+  dataChanged = true;
+}));
+
+function setFollowing(on) {
+  following = on;
+  $('live').classList.toggle('on', on);
+  needsDraw = true;
+}
+$('live').addEventListener('click', () => setFollowing(true));
+document.querySelectorAll('[data-span]').forEach(button => button.addEventListener('click', () => {
+  spanSeconds = Number(button.dataset.span);
+  document.querySelectorAll('[data-span]').forEach(other => other.classList.toggle('on', other === button));
+  setFollowing(true);
+}));
+
+// ---------------------------------------------------------------------------
+// Zoom and move with the mouse.
+// ---------------------------------------------------------------------------
+new ResizeObserver(() => {
+  const ratio = window.devicePixelRatio || 1;
+  for (const canvas of [gridCanvas, glCanvas, labelCanvas]) {
+    canvas.width = Math.round(canvas.clientWidth * ratio);
+    canvas.height = Math.round(canvas.clientHeight * ratio);
+  }
+  needsDraw = true;
+}).observe($('chart'));
+
+glCanvas.addEventListener('wheel', event => {
+  if (!view || !data) return;
+  event.preventDefault();
+  setFollowing(false);
+  const rect = glCanvas.getBoundingClientRect();
+  const share = (event.clientX - rect.left) / rect.width;
+  const at = view.left + share * (view.right - view.left);
+  const span = Math.min(Math.max((view.right - view.left) * Math.exp(event.deltaY * 0.0015), 0.5), MAX_SPAN * 1.2);
+  view = { left: at - share * span, right: at - share * span + span };
+}, { passive: false });
+
+// ---------------------------------------------------------------------------
+// Line tool: lines you draw, pinned to time and price, with their measurements.
+// ---------------------------------------------------------------------------
+const lines = [];      // { a: [time, price], b: [time, price] }
+let selected = -1;     // index of the selected line, or -1
+let tool = 'move';
+
+function nearestRow(time) {
+  const rows = data.rows;
+  let low = 0, high = rows.length - 1;
+  while (high - low > 1) { const middle = (low + high) >> 1; if (rows[middle].time <= time) low = middle; else high = middle; }
+  return Math.abs(rows[high].time - time) < Math.abs(rows[low].time - time) ? high : low;
+}
+
+function toPixel(point) {
+  const span = view.right - view.left;
+  return [(shiftX(point[0]) - view.left) / span * frame.plotWidth, (frame.high - point[1]) / (frame.high - frame.low) * frame.plotHeight];
+}
+
+// The time and price under the mouse. With Magnet on, it sticks to the nearest row's time and bid.
+function pointAt(event) {
+  const [px, py] = mousePixel(event);
+  const time = data.origin.time + (view.left + px / frame.plotWidth * (view.right - view.left)) * 1000;
+  const price = frame.high - py / frame.plotHeight * (frame.high - frame.low);
+  if (!$('magnet').checked) return [time, price];
+  const row = data.rows[nearestRow(time)];
+  return [row.time, row.bid];
+}
+
+function mousePixel(event) {
+  const rect = glCanvas.getBoundingClientRect();
+  return [event.clientX - rect.left, event.clientY - rect.top];
+}
+
+// What a line measures: move, %, rows between its ends, time and rates.
+function measure(line) {
+  const [first, last] = line.a[0] <= line.b[0] ? [line.a, line.b] : [line.b, line.a];
+  const move = last[1] - first[1];
+  const seconds = (last[0] - first[0]) / 1000;
+  const rows = Math.abs(nearestRow(last[0]) - nearestRow(first[0]));
+  return { move, percent: move / first[1] * 100, seconds, rows, perRow: rows ? move / rows : null, perSecond: seconds > 0 ? move / seconds : null };
+}
+
+function duration(seconds) {
+  if (seconds < 60) return `${seconds.toFixed(seconds < 10 ? 3 : 1)} s`;
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}:${String(Math.round(seconds - minutes * 60)).padStart(2, '0')} min`;
+}
+
+function drawLineLabels() {
+  // Lines that end before the first row loaded go away with their prices.
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    if (Math.max(lines[i].a[0], lines[i].b[0]) < data.rows[0].time) { lines.splice(i, 1); if (selected === i) selected = -1; else if (selected > i) selected -= 1; }
+  }
+  $('lineCount').textContent = `${lines.length} line${lines.length === 1 ? '' : 's'}`;
+  labelPen.font = '600 12px ui-monospace, Consolas, monospace';
+  labelPen.textBaseline = 'top';
+  labelPen.textAlign = 'left';
+  const showBoxes = $('showBoxes').checked;
+  lines.forEach((line, index) => {
+    const [ax, ay] = toPixel(line.a), [bx, by] = toPixel(line.b);
+    if (index === selected) {
+      for (const [hx, hy] of [[ax, ay], [bx, by]]) {
+        labelPen.beginPath(); labelPen.arc(hx, hy, 7, 0, Math.PI * 2);
+        labelPen.strokeStyle = '#ffffff'; labelPen.lineWidth = 2; labelPen.stroke();
+      }
+    }
+    if (!showBoxes) return;
+    const m = measure(line);
+    const texts = [
+      `${signed(m.move)}  (${signed(m.percent, 3)}%)`,
+      `${m.rows} rows  ·  ${duration(m.seconds)}`,
+      `${m.perRow === null ? '-' : signed(m.perRow, 4)} per row  ·  ${m.perSecond === null ? '-' : signed(m.perSecond, 4)} per s`,
+    ];
+    const boxWidth = Math.max(...texts.map(text => labelPen.measureText(text).width)) + 16, boxHeight = texts.length * 16 + 10;
+    let left = bx + 10, top = by - boxHeight / 2;
+    left = Math.min(Math.max(left, 4), frame.plotWidth - boxWidth - 4);
+    top = Math.min(Math.max(top, 4), frame.plotHeight - boxHeight - 4);
+    labelPen.fillStyle = 'rgba(15, 18, 22, 0.88)';
+    labelPen.strokeStyle = m.move > 0 ? '#3ecf8e' : m.move < 0 ? '#ff6b6b' : '#9aa4b1';
+    labelPen.lineWidth = index === selected ? 2 : 1;
+    labelPen.beginPath(); labelPen.roundRect(left, top, boxWidth, boxHeight, 6); labelPen.fill(); labelPen.stroke();
+    texts.forEach((text, row) => {
+      labelPen.fillStyle = row === 0 ? labelPen.strokeStyle : '#e8ebef';
+      labelPen.fillText(text, left + 8, top + 6 + row * 16);
+    });
+  });
+}
+
+// Which line end (or line) is under the mouse, within a few pixels.
+function hitTest(px, py) {
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    for (const end of ['a', 'b']) {
+      const [hx, hy] = toPixel(lines[i][end]);
+      if (Math.hypot(px - hx, py - hy) <= 9) return { index: i, end };
+    }
+  }
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const [ax, ay] = toPixel(lines[i].a), [bx, by] = toPixel(lines[i].b);
+    const length = (bx - ax) ** 2 + (by - ay) ** 2;
+    const share = length ? Math.min(Math.max(((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / length, 0), 1) : 0;
+    if (Math.hypot(px - (ax + share * (bx - ax)), py - (ay + share * (by - ay))) <= 6) return { index: i, end: null };
+  }
+  return null;
+}
+
+function setTool(name) {
+  tool = name;
+  document.querySelectorAll('[data-tool]').forEach(button => button.classList.toggle('on', button.dataset.tool === name));
+  glCanvas.classList.toggle('drawing', name === 'line');
+}
+document.querySelectorAll('[data-tool]').forEach(button => button.addEventListener('click', () => setTool(button.dataset.tool)));
+
+function deleteSelected() {
+  if (selected < 0) return;
+  lines.splice(selected, 1);
+  selected = -1;
+  needsDraw = true;
+}
+$('deleteLine').addEventListener('click', deleteSelected);
+$('showBoxes').addEventListener('change', () => { needsDraw = true; });
+$('showLabels').addEventListener('change', () => { needsDraw = true; });
+$('showTimes').addEventListener('change', () => { needsDraw = true; });
+$('showExtremes').addEventListener('change', () => { needsDraw = true; });
+$('showZones').addEventListener('change', () => { needsDraw = true; });
+$('clearLines').addEventListener('click', () => { lines.length = 0; selected = -1; needsDraw = true; });
+document.addEventListener('keydown', event => {
+  if (event.target.closest?.('input, select, textarea')) return;
+  if (event.key === 'Delete' || event.key === 'Backspace') { deleteSelected(); event.preventDefault(); }
+  if (event.key === 'Escape') { setTool('move'); selected = -1; needsDraw = true; }
+});
+
+let drag = null;
+glCanvas.addEventListener('pointerdown', event => {
+  if (!view || !frame) return;
+  glCanvas.setPointerCapture(event.pointerId);
+  if (tool === 'line') {
+    const point = pointAt(event);
+    lines.push({ a: point, b: point });
+    selected = lines.length - 1;
+    drag = { kind: 'end', index: selected, end: 'b', start: mousePixel(event) };
+    needsDraw = true;
+    return;
+  }
+  const hit = hitTest(...mousePixel(event));
+  if (hit) {
+    selected = hit.index;
+    drag = hit.end ? { kind: 'end', index: hit.index, end: hit.end } : null;
+    needsDraw = true;
+    return;
+  }
+  selected = -1;
+  drag = { kind: 'pan', x: event.clientX, left: view.left, right: view.right };
+  glCanvas.classList.add('dragging');
+  needsDraw = true;
+});
+glCanvas.addEventListener('pointermove', event => {
+  if (!drag) return;
+  if (drag.kind === 'end') {
+    lines[drag.index][drag.end] = pointAt(event);
+  } else {
+    const moved = (event.clientX - drag.x) / glCanvas.getBoundingClientRect().width * (drag.right - drag.left);
+    if (moved) setFollowing(false);
+    view = { left: drag.left - moved, right: drag.right - moved };
+  }
+  needsDraw = true;
+});
+const stopDrag = event => {
+  // A click without dragging in Line mode makes no line.
+  if (drag && drag.start && event && Math.hypot(...mousePixel(event).map((value, i) => value - drag.start[i])) < 4) {
+    lines.splice(drag.index, 1);
+    selected = -1;
+    needsDraw = true;
+  }
+  drag = null;
+  glCanvas.classList.remove('dragging');
+};
+glCanvas.addEventListener('pointerup', stopDrag);
+glCanvas.addEventListener('pointercancel', stopDrag);
+glCanvas.addEventListener('dblclick', () => setFollowing(true));
+
+// ---------------------------------------------------------------------------
+// Shape styles (saved in styles.json).
+// ---------------------------------------------------------------------------
+let saveTimer = null;
+function saveStyles() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    const payload = {};
+    for (const [name, style] of Object.entries(styles)) {
+      payload[name] = { color: style.color, opacity: style.opacity, width: style.width, fill: style.fill, visible: style.visible };
+    }
+    try {
+      const response = await fetch('/api/styles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (!response.ok) throw new Error();
+      $('saved').textContent = 'Changes are saved on this PC in live-lab/styles.json.';
+    } catch {
+      $('saved').textContent = 'The styles could not be saved. Is the Live Lab window still open?';
+    }
+  }, 400);
+}
+
+function slider(label, min, max, step, value, decimals, change) {
+  const row = document.createElement('div');
+  row.className = 'slider';
+  const name = document.createElement('span'); name.textContent = label;
+  const input = document.createElement('input');
+  Object.assign(input, { type: 'range', min, max, step, value });
+  const output = document.createElement('output'); output.textContent = Number(value).toFixed(decimals);
+  input.addEventListener('input', () => { output.textContent = Number(input.value).toFixed(decimals); change(Number(input.value)); });
+  row.append(name, input, output);
+  return row;
+}
+
+function showStyles() {
+  const box = $('styles');
+  box.replaceChildren();
+  for (const [name, style] of Object.entries(styles)) {
+    const changed = () => { needsDraw = true; saveStyles(); };
+    const row = document.createElement('div');
+    row.className = 'style';
+    const top = document.createElement('div');
+    top.className = 'style-top';
+    const color = document.createElement('input');
+    color.type = 'color'; color.value = style.color; color.setAttribute('aria-label', `${style.label} colour`);
+    color.addEventListener('input', () => { style.color = color.value; changed(); });
+    const title = document.createElement('span'); title.textContent = style.label;
+    const showLabel = document.createElement('label');
+    const show = document.createElement('input');
+    show.type = 'checkbox'; show.checked = style.visible;
+    show.addEventListener('change', () => { style.visible = show.checked; changed(); });
+    showLabel.append(show, 'Show');
+    top.append(color, title, showLabel);
+    row.append(top);
+    row.append(slider('Opacity', 0, 1, 0.05, style.opacity, 2, value => { style.opacity = value; changed(); }));
+    if (style.kind === 'point') row.append(slider('Dot size', 1, 40, 0.5, style.width, 1, value => { style.width = value; changed(); }));
+    else row.append(slider('Thickness', 0.5, 20, 0.5, style.width, 1, value => { style.width = value; changed(); }));
+    box.append(row);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Trading on MT5. BUY or SELL makes a ticket that MT5 checks; nothing is sent yet. Send to MT5 places
+// that ticket's order, once. The stop loss is the most you can lose, spread included. The take profit is how far the chart price moves, less the spread. Both at the chosen lot size.
+// ---------------------------------------------------------------------------
+let ticketId = null;     // the checked ticket on screen, if any
+let ticketTimer = null;  // hides the ticket when its time runs out
+let sending = false;
+
+async function callApi(path, body) {
+  const options = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+  const response = await fetch(path, options);
+  let data = {};
+  try { data = await response.json(); } catch { /* the reply was not JSON */ }
+  if (!response.ok) throw new Error(data.error || 'MT5 did not answer.');
+  return data;
+}
+
+// A dollar amount from a box: null when the box is empty, an error when it is not a number.
+function dollarsOrNull(id, name) {
+  const text = $(id).value.trim();
+  if (text === '') return null;
+  const value = Number(text);
+  if (!Number.isFinite(value) || value < 0) throw new Error(`The ${name} must be a number of dollars, or left empty.`);
+  return value;
+}
+
+function hideTicket() {
+  clearTimeout(ticketTimer);
+  ticketId = null;
+  $('ticket').hidden = true;
+}
+
+function setTradeBusy(busy) {
+  for (const id of ['buyButton', 'sellButton', 'sendOrder', 'cancelOrder']) $(id).disabled = busy;
+}
+
+function showTicket(ticket) {
+  ticketId = ticket.ticket_id;
+  const box = $('ticketValues');
+  box.replaceChildren();
+  const add = (label, text, cls) => {
+    const name = document.createElement('span'); name.textContent = label;
+    const value = document.createElement('strong'); value.textContent = text; if (cls) value.className = cls;
+    box.append(name, value);
+  };
+  const price = value => value.toFixed(ticket.digits);
+  const money = value => value === null ? '-' : `${value.toFixed(2)} ${ticket.currency}`;
+  add('Side', ticket.side.toUpperCase(), ticket.side === 'buy' ? 'up' : 'down');
+  add('Volume', `${ticket.volume} lots ${ticket.symbol}`);
+  add('Price (about)', price(ticket.entry));
+  add('Stop loss', ticket.sl ? price(ticket.sl) : 'none');
+  add('Loss at stop (about)', money(ticket.loss_at_stop), 'down');
+  add('Take profit', ticket.tp ? price(ticket.tp) : 'none');
+  add('Profit at take (about)', money(ticket.profit_at_take), 'up');
+  add('Margin needed', money(ticket.margin));
+  $('ticket').hidden = false;
+  clearTimeout(ticketTimer);
+  ticketTimer = setTimeout(() => {
+    hideTicket();
+    $('orderMessage').textContent = 'The ticket ran out of time. Press BUY or SELL to make a new one.';
+  }, ticket.expires_in * 1000);
+}
+
+async function askTicket(side) {
+  if (sending) return;
+  hideTicket();
+  setTradeBusy(true);
+  $('orderMessage').textContent = 'Checking the order with MT5...';
+  try {
+    const ticket = await callApi('/api/order/check', {
+      side,
+      volume: Number($('orderVolume').value),
+      stop: stopForOrder(),
+      take: dollarsOrNull('orderTake', 'take profit'),
+    });
+    showTicket(ticket);
+    $('orderMessage').textContent = 'Nothing is sent yet. Press Send to MT5 to place this order.';
+  } catch (error) {
+    $('orderMessage').textContent = error.message;
+  } finally {
+    setTradeBusy(false);
+  }
+  // One-click trading: the checked ticket goes straight to MT5, with no Send to MT5 press.
+  if ($('oneClick').checked && ticketId) await sendTicket();
+}
+
+async function sendTicket() {
+  if (!ticketId || sending) return;
+  const id = ticketId;
+  sending = true;
+  setTradeBusy(true);
+  hideTicket();
+  $('orderMessage').textContent = 'Sending the order to MT5...';
+  try {
+    const placed = await callApi('/api/order/send', { ticket_id: id });
+    const price = value => value.toFixed(placed.digits);
+    $('orderMessage').textContent =
+      `Placed ${placed.side.toUpperCase()} ${placed.volume} lots ${placed.symbol} at ${price(placed.price)}, order ${placed.ticket}. ` +
+      `Stop loss ${placed.sl ? price(placed.sl) : 'none'}, take profit ${placed.tp ? price(placed.tp) : 'none'}.`;
+  } catch (error) {
+    $('orderMessage').textContent = error.message;
+  } finally {
+    sending = false;
+    setTradeBusy(false);
+    refreshAccount();
+  }
+}
+
+async function refreshAccount() {
+  try {
+    const account = await callApi('/api/account');
+    if (!liveSending) showLive(account);
+    if (!account.connected) {
+      $('accountLine').textContent = account.blocked || 'MT5 is not connected.';
+      return;
+    }
+    autoOpen = account.auto_open;
+    autoMaxOpen = account.auto_max_open;
+    const kind = account.demo ? 'Demo account' : 'REAL account';
+    $('accountLine').textContent =
+      `${kind} ${account.login} on ${account.server}. Balance ${account.balance.toFixed(2)} ${account.currency}.` +
+      (account.blocked ? ` ${account.blocked}` : '');
+  } catch {
+    $('accountLine').textContent = 'Could not read the MT5 account.';
+  }
+}
+
+// Live trading. Real-account orders are sent only when both confirmations are on: the tick box and the Live trading switch.
+// The server holds both (they start off each time Live Lab starts), and the page shows what the server holds.
+let liveSending = false;
+function showLive(state) {
+  $('liveBox').checked = state.live_box;
+  $('liveSwitch').checked = state.live_switch;
+  $('liveState').textContent = state.live_on ? 'LIVE: real-account orders are sent'
+    : state.live_box ? 'Live off: switch on Live trading to confirm'
+    : state.live_switch ? 'Live off: tick the box to confirm'
+    : 'Live off: real accounts are refused';
+  $('liveState').classList.toggle('on', state.live_on);
+}
+async function changeLive() {
+  liveSending = true;
+  $('liveBox').disabled = true;
+  $('liveSwitch').disabled = true;
+  try {
+    showLive(await callApi('/api/live', { switch: $('liveSwitch').checked, box: $('liveBox').checked }));
+  } catch (error) {
+    $('message').textContent = error.message;
+  } finally {
+    liveSending = false;
+    $('liveBox').disabled = false;
+    $('liveSwitch').disabled = false;
+    refreshAccount();  // show what the server really holds, even after an error
+  }
+}
+$('liveBox').addEventListener('change', changeLive);
+$('liveSwitch').addEventListener('change', changeLive);
+
+// The open orders this app placed, read from MT5 every second: time placed, price then and now, win or lose.
+// The stop loss rules. A blank or 0 box means the stop is open: there is no stop, and you close the order by your own
+// decision, so the total is none. Any other amount is the most you lose, spread included, but never less than the
+// minimum: the spread from MT5 plus the coverall, which is the least the broker accepts beyond the spread at this volume.
+// The total is the value the order uses. The take profit is how far the chart price must move, less the spread.
+let spreadPerLot = null;    // dollars the spread costs per lot from MT5; 'old' if the running app predates it, null if none
+let coverallPerLot = null;  // dollars per lot the broker needs beyond the spread (its minimum stop distance); null if none
+const money = value => `${value.toFixed(2)}$`;
+function spreadMessage() {
+  return spreadPerLot === 'old'
+    ? 'The spread is not sent by the running app. Close the Live Lab window and start it again with the .bat.'
+    : 'No spread from MT5 right now, so the total cannot be worked out.';
+}
+// The stop loss box: 'open' (blank or 0), 'set' (with its total), or 'error' / 'unknown' (no total can be used yet).
+function stopPlan() {
+  const volume = Math.max(0, Number($('orderVolume').value) || 0);
+  const text = $('orderStop').value.trim();
+  if (text === '' || Number(text) === 0) return { state: 'open' };
+  const typed = Number(text);
+  if (!Number.isFinite(typed) || typed < 0) return { state: 'error', message: 'The stop loss must be a number of dollars, or left empty.' };
+  if (typeof spreadPerLot !== 'number' || typeof coverallPerLot !== 'number') return { state: 'unknown', message: spreadMessage() };
+  const spread = Math.round(spreadPerLot * volume * 100) / 100;
+  // The minimum, rounded up to the cent so it is never below what the broker accepts.
+  const minimum = Math.ceil(Number(((spreadPerLot + coverallPerLot) * volume * 100).toFixed(6))) / 100;
+  const total = Math.ceil(Number((Math.max(typed, minimum) * 100).toFixed(6))) / 100;
+  return { state: 'set', total, spread, coverall: Math.round((total - spread) * 100) / 100, raised: typed < minimum };
+}
+// The stop loss the order uses: its total in dollars as a number, or '' for none. Throws with the reason when it cannot be used yet.
+function stopForOrder() {
+  const plan = stopPlan();
+  if (plan.state === 'open') return '';
+  if (plan.state === 'set') return plan.total;
+  throw new Error(plan.message);
+}
+function showSides() {
+  const volume = Math.max(0, Number($('orderVolume').value) || 0);
+  const plan = stopPlan();
+  if (plan.state === 'open') {
+    $('stopSplit').textContent = 'OPEN TO CLOSE DECISION';
+    $('stopTotalShown').textContent = 'none';
+  } else if (plan.state === 'set') {
+    $('stopSplit').textContent = `${money(plan.spread)} SPREAD + ${money(plan.coverall)} COVERALL${plan.raised ? ' (raised to the minimum)' : ''}`;
+    $('stopTotalShown').textContent = money(plan.total);
+  } else {
+    $('stopSplit').textContent = plan.message;
+    $('stopTotalShown').textContent = 'none';
+  }
+  const takeText = $('orderTake').value.trim();
+  const takeSet = takeText === '' || !Number.isFinite(Number(takeText)) || Number(takeText) <= 0 ? null : Number(takeText);
+  if (typeof spreadPerLot !== 'number') {
+    $('takeSplit').textContent = spreadMessage();
+    $('takeTotalShown').textContent = 'none';
+    return;
+  }
+  const spread = Math.round(spreadPerLot * volume * 100) / 100;
+  if (takeSet === null) {
+    $('takeSplit').textContent = `${money(0)} TOTAL SET - ${money(spread)} SPREAD`;
+    $('takeTotalShown').textContent = 'none';
+  } else {
+    const earn = Math.round((takeSet - spread) * 100) / 100;
+    $('takeSplit').textContent = `${money(takeSet)} TOTAL SET - ${money(spread)} SPREAD`;
+    $('takeTotalShown').textContent = money(earn);
+  }
+}
+for (const id of ['orderVolume', 'orderStop', 'orderTake']) $(id).addEventListener('input', showSides);
+
+// The yellow button next to the total closes every open order (the ones listed in the table), at the market price.
+// Control, left or right, does the same when it is tapped alone. It acts on release, so a shortcut such as Ctrl+C or
+// a Ctrl+click closes nothing, and it is ignored while you type in a number, text or select box.
+let closingAll = false;  // one close-all at a time
+function updateCloseNow() {
+  const open = orderZones.filter(order => order.open);
+  const button = $('closeNow');
+  button.disabled = open.length === 0 || closingAll;
+  button.title = open.length
+    ? `Close all ${open.length} open ${open.length === 1 ? 'order' : 'orders'} now at the market price (click, or tap Control)`
+    : 'No open order to close';
+}
+async function closeAllOpen() {
+  if (closingAll) return;
+  const orders = orderZones.filter(order => order.open);
+  if (orders.length === 0) return;
+  closingAll = true;
+  $('closeNow').disabled = true;
+  const results = [];
+  for (const order of orders) {
+    try {
+      const closed = await callApi('/api/order/close', { ticket: order.ticket });
+      results.push(`order ${closed.ticket} closed at ${closed.price.toFixed(closed.digits)}`);
+    } catch (error) {
+      results.push(`order ${order.ticket} not closed (${error.message})`);
+    }
+  }
+  closingAll = false;
+  noticeOrders(`${clock(Date.now())} Closed ${orders.length} open ${orders.length === 1 ? 'order' : 'orders'}: ${results.join('; ')}.`);
+  refreshOrders();
+  refreshAccount();
+}
+$('closeNow').addEventListener('click', closeAllOpen);
+
+let controlAlone = false;  // true only while Control is held and nothing else has been pressed or clicked
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Control') { controlAlone = false; return; }  // any other key makes it a shortcut
+  if (!event.repeat) controlAlone = true;
+});
+document.addEventListener('pointerdown', () => { controlAlone = false; });
+document.addEventListener('wheel', () => { controlAlone = false; }, { passive: true });
+window.addEventListener('blur', () => { controlAlone = false; });
+document.addEventListener('keyup', event => {
+  if (event.key !== 'Control') return;
+  const alone = controlAlone;
+  controlAlone = false;
+  if (!alone || $('closeNow').disabled) return;
+  const target = event.target;
+  const typing = target.closest?.('textarea, select, [contenteditable="true"]')
+    || (target.matches?.('input') && !['checkbox', 'radio', 'button'].includes(target.type));
+  if (typing) return;  // Control while typing in a box is not a close
+  closeAllOpen();
+});
+
+let ordersBusy = false;
+// The total won or lost by this page's orders: closed ones are final, open ones count at the price now.
+function showTotals(data) {
+  const t = data.totals;
+  const money = value => `${value > 0 ? '+' : ''}${value.toFixed(2)}`;
+  const tone = value => value > 0 ? 'up' : value < 0 ? 'down' : 'flat';
+  $('totalAll').textContent = money(t.all);
+  $('totalAll').className = tone(t.all);
+  $('totalCurrency').textContent = data.currency || 'USD';
+  const parts = [
+    ['Closed orders (final)', money(t.closed), tone(t.closed)],
+    [`Open orders now (${t.count_open})`, money(t.open), tone(t.open)],
+    ['Automatic orders', money(t.auto), tone(t.auto)],
+    ['BUY / SELL tickets', money(t.ticket), tone(t.ticket)],
+  ];
+  const box = $('totalValues');
+  box.replaceChildren();
+  for (const [label, value, cls] of parts) {
+    const name = document.createElement('span'); name.textContent = label;
+    const strong = document.createElement('strong'); strong.textContent = value; strong.className = cls;
+    box.append(name, strong);
+  }
+}
+
+// Closes one open order at the market price as soon as its button is pressed (no question asked). MT5 does the closing.
+let ordersNotice = { text: '', until: 0 };  // the last close result, kept above the usual note for a while
+const noticeOrders = text => { ordersNotice = { text, until: Date.now() + 15000 }; };
+async function closeOrder(order, button) {
+  button.disabled = true;  // one press only, so the same order is not sent twice
+  try {
+    const closed = await callApi('/api/order/close', { ticket: order.ticket });
+    noticeOrders(`${clock(Date.now())} Order ${closed.ticket} closed at ${closed.price.toFixed(closed.digits)}.`);
+  } catch (error) {
+    noticeOrders(`${clock(Date.now())} Order ${order.ticket} was not closed: ${error.message}`);
+    button.disabled = false;
+  }
+  refreshOrders();
+  refreshAccount();
+}
+
+async function refreshOrders() {
+  if (ordersBusy) return;
+  ordersBusy = true;
+  try {
+    const data = await callApi('/api/positions');
+    $('ordersCurrency').textContent = data.currency || 'USD';
+    showTotals(data);
+    spreadPerLot = !('spread_per_lot' in data) ? 'old' : data.spread_per_lot;
+    coverallPerLot = typeof data.coverall_per_lot === 'number' ? data.coverall_per_lot : null;
+    showSides();
+    orderZones = data.positions;  // the boxes on the chart follow the same list
+    updateCloseNow();
+    needsDraw = true;
+    const rows = data.positions.map(order => {
+      const tr = document.createElement('tr');
+      if (!order.open) tr.className = 'closed';
+      const closeCell = document.createElement('td');
+      if (order.open) {
+        const button = document.createElement('button');
+        button.className = 'close-order';
+        button.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="#e01b1b" stroke-width="2.6"/><line x1="4.7" y1="4.7" x2="15.3" y2="15.3" stroke="#e01b1b" stroke-width="2.6"/></svg>';  // a red no-entry sign
+        button.title = `Close this ${order.side.toUpperCase()} now at the market price`;
+        button.setAttribute('aria-label', button.title);
+        button.addEventListener('click', () => closeOrder(order, button));
+        closeCell.append(button);
+      }
+      tr.append(closeCell);
+      const cell = (main, sub, cls) => {
+        const td = document.createElement('td');
+        const strong = document.createElement('strong'); strong.textContent = main; if (cls) strong.className = cls;
+        td.append(strong);
+        if (sub) { const small = document.createElement('small'); small.textContent = sub; td.append(small); }
+        tr.append(td);
+      };
+      const when = time => `${new Date(time).toLocaleDateString([], { month: '2-digit', day: '2-digit' })} ${clock(time)}`;
+      const price = value => value.toFixed(order.digits);
+      cell(`${order.profit > 0 ? '+' : ''}${order.profit.toFixed(2)}`, '', order.profit > 0 ? 'up' : order.profit < 0 ? 'down' : 'flat');
+      cell(order.side.toUpperCase(), `${order.volume} lots, ${order.auto ? 'auto' : 'ticket'}`, order.side === 'buy' ? 'up' : 'down');
+      cell(order.open ? 'Open' : 'Closed', '', order.open ? 'up' : '');
+      cell(when(order.time));
+      cell(price(order.price_open));
+      cell(order.time_close ? when(order.time_close) : '-');
+      cell(price(order.price_current));
+      cell(order.sl ? price(order.sl) : '-');
+      cell(order.tp ? price(order.tp) : '-');
+      return tr;
+    });
+    $('ordersBody').replaceChildren(...rows);
+    $('ordersMessage').textContent = (Date.now() < ordersNotice.until ? `${ordersNotice.text} ` : '') + (!data.connected ? 'MT5 is not connected.'
+      : rows.length ? `Open orders, and orders closed in the last ${data.days} days. Win / lose is now for open orders, final for closed ones. On the chart, red is the stop loss and green the take profit.`
+      : `No orders placed from this page in the last ${data.days} days.`);
+  } catch (error) {
+    $('ordersMessage').textContent = `Could not read the orders: ${error.message}`;
+  } finally {
+    ordersBusy = false;
+  }
+}
+
+$('buyButton').addEventListener('click', () => askTicket('buy'));
+$('sellButton').addEventListener('click', () => askTicket('sell'));
+$('sendOrder').addEventListener('click', sendTicket);
+$('cancelOrder').addEventListener('click', () => {
+  hideTicket();
+  $('orderMessage').textContent = 'Ticket cancelled. Nothing was sent.';
+});
+// Changing the order makes the ticket on screen out of date, so it goes away.
+for (const id of ['orderVolume', 'orderStop', 'orderTake']) {
+  $(id).addEventListener('input', () => {
+    if (!ticketId) return;
+    hideTicket();
+    $('orderMessage').textContent = 'The order changed. Press BUY or SELL to check it again.';
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Automatic orders. The condition is the line being drawn now (the live length line): when it is
+// as long as the threshold, one order goes to MT5 with no ticket. Each line gets one try. A line
+// that is already past the threshold when you switch on, or when you move the slider, is skipped,
+// so only a line that grows past the threshold while automatic orders are on places an order.
+// The server adds its own limits: one try per line, 10 s between orders, and no new order while
+// an automatic trade is still open.
+// ---------------------------------------------------------------------------
+let autoOn = false;
+// The one rule that places orders: 'sell' (TOP REACH, NOW SELL, for UP lines) or 'buy' (BOTTOM REACH, NOW BUY,
+// for DOWN lines). null until one is picked, and then nothing is placed.
+let autoRule = null;
+let autoBusy = false;
+let autoOpen = null, autoMaxOpen = 1;
+let autoShown = '';
+let autoLastBackground = 0;
+const autoTried = new Set();  // ids of lines that had their try, or were skipped
+
+function autoThreshold() { return Number($('autoThreshold').value); }
+
+// The line being drawn now: its id (symbol, rows, start time, direction), direction and length in dollars.
+function liveLine() {
+  if (!data || !weekLoaded) return null;
+  const shapes = lengthWalk();
+  const line = shapes[shapes.length - 1];
+  if (!line || !line.live) return null;
+  const up = line.b[1] > line.a[1];
+  return {
+    id: `${$('symbol').value}|${viewKey()}|${line.a[0]}|${up ? 'up' : 'down'}`,
+    up, length: Math.abs(line.b[1] - line.a[1]),
+  };
+}
+
+// The current line is skipped when it is already past the threshold.
+function skipCurrentIfPast() {
+  const line = liveLine();
+  if (line && line.length >= autoThreshold()) autoTried.add(line.id);
+}
+
+function showAuto(line) {
+  const parts = [];
+  if (line) parts.push(['Line being drawn', `${line.up ? 'UP' : 'DOWN'} ${line.length.toFixed(2)} $`, line.up ? 'up' : 'down']);
+  else parts.push(['Line being drawn', '-', '']);
+  parts.push(['Threshold', `${autoThreshold().toFixed(2)} $`, '']);
+  if (line) {
+    const left = autoThreshold() - line.length;
+    parts.push(['To go', autoTried.has(line.id) ? 'done for this line' : left > 0 ? `${left.toFixed(2)} $` : 'reached', '']);
+  }
+  parts.push(['Automatic trades open', autoOpen === null ? '-' : `${autoOpen} of ${autoMaxOpen} allowed`, '']);
+  const text = JSON.stringify(parts);
+  if (text === autoShown) return;  // the page draws often; only touch the boxes when they change
+  autoShown = text;
+  const box = $('autoValues');
+  box.replaceChildren();
+  for (const [label, value, cls] of parts) {
+    const name = document.createElement('span'); name.textContent = label;
+    const strong = document.createElement('strong'); strong.textContent = value; if (cls) strong.className = cls;
+    box.append(name, strong);
+  }
+}
+
+const ruleName = () => autoRule === 'sell' ? 'SELL orders on UP lines only' : 'BUY orders on DOWN lines only';
+function ruleAllows(line) {
+  return autoRule === 'sell' ? line.up : autoRule === 'buy' ? !line.up : false;
+}
+function setRule(rule) {
+  autoRule = rule;
+  for (const button of document.querySelectorAll('[data-rule]')) button.setAttribute('aria-pressed', String(button.dataset.rule === rule));
+  saveAutoSettings();
+  if (autoOn) setAuto(true);  // a line already past the threshold under the new rule is skipped
+}
+document.querySelectorAll('[data-rule]').forEach(button => button.addEventListener('click', () => setRule(button.dataset.rule)));
+
+function autoCheck() {
+  const line = liveLine();
+  showAuto(line);
+  if (!autoOn || autoBusy || !line || !ruleAllows(line) || autoTried.has(line.id) || line.length < autoThreshold()) return;
+  const plan = stopPlan();
+  if (plan.state === 'error' || plan.state === 'unknown') { $('autoMessage').textContent = plan.message; return; }  // the line keeps its chance
+  autoTried.add(line.id);
+  placeAuto(line);
+}
+
+// A page in a background tab does not draw, so new ticks run the check themselves (at most 3 times a second).
+function autoFromTicks() {
+  if (!autoOn || !document.hidden) return;
+  const now = performance.now();
+  if (now - autoLastBackground < 300) return;
+  autoLastBackground = now;
+  if (dataChanged) { refreshRows(); needsDraw = true; }
+  autoCheck();
+}
+
+async function placeAuto(line) {
+  autoBusy = true;
+  const side = line.up ? 'sell' : 'buy';  // the opposite way: a top reached sells, a bottom reached buys
+  const what = `Line ${line.up ? 'UP' : 'DOWN'} reached ${line.length.toFixed(2)} $`;
+  $('autoMessage').textContent = `${what}. Placing ${side.toUpperCase()}...`;
+  try {
+    const placed = await callApi('/api/order/auto', {
+      side,
+      volume: Number($('orderVolume').value),
+      stop: stopForOrder(),
+      take: dollarsOrNull('orderTake', 'take profit'),
+      line_id: line.id,
+      line_length: Number(line.length.toFixed(3)),
+    });
+    const price = value => value.toFixed(placed.digits);
+    $('autoMessage').textContent =
+      `${clock(Date.now())} ${what}: placed ${placed.side.toUpperCase()} ${placed.volume} lots at ${price(placed.price)}, order ${placed.ticket}. ` +
+      `Stop loss ${placed.sl ? price(placed.sl) : 'none'}, take profit ${placed.tp ? price(placed.tp) : 'none'}.`;
+  } catch (error) {
+    $('autoMessage').textContent = `${clock(Date.now())} ${what}: no order. ${error.message}`;
+  } finally {
+    autoBusy = false;
+    refreshAccount();
+  }
+}
+
+function setAuto(on) {
+  autoOn = on;
+  $('autoOn').checked = on;
+  $('autoBox').classList.toggle('on', on);
+  if (on) {
+    skipCurrentIfPast();
+    $('autoMessage').textContent = `On: ${ruleName()}. Waiting for a line to reach ${autoThreshold().toFixed(2)} $.`;
+  } else {
+    $('autoMessage').textContent = 'Off. No automatic orders are placed.';
+  }
+}
+
+// The slider's range and step come from the three boxes. They are kept in this browser only.
+function applyAutoRange(save) {
+  const low = Number($('autoMin').value), high = Number($('autoMax').value), step = Number($('autoStep').value);
+  if (!(low > 0) || !(high > low) || !(step > 0) || step > high - low) {
+    $('autoMessage').textContent = 'The slider needs: from above 0, to bigger than from, and a step above 0 that fits between them.';
+    return;
+  }
+  const slider = $('autoThreshold');
+  const value = Math.min(high, Math.max(low, Number(slider.value)));
+  slider.min = low; slider.max = high; slider.step = step;
+  slider.value = value;
+  $('autoValue').textContent = `${autoThreshold().toFixed(2)} $`;
+  if (save) saveAutoSettings();
+}
+
+function saveAutoSettings() {
+  try {
+    localStorage.setItem('liveLabAuto', JSON.stringify({
+      min: $('autoMin').value, max: $('autoMax').value, step: $('autoStep').value,
+      threshold: $('autoThreshold').value, rule: autoRule,
+    }));
+  } catch { /* storage not available: the settings just are not kept */ }
+}
+
+function loadAutoSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('liveLabAuto') || 'null');
+    if (saved) {
+      for (const [id, key] of [['autoMin', 'min'], ['autoMax', 'max'], ['autoStep', 'step']]) if (saved[key]) $(id).value = saved[key];
+      applyAutoRange(false);
+      if (saved.threshold) $('autoThreshold').value = saved.threshold;
+      if (saved.rule === 'sell' || saved.rule === 'buy') setRule(saved.rule);
+    }
+  } catch { /* nothing saved */ }
+  applyAutoRange(false);
+}
+
+$('autoOn').addEventListener('change', () => {
+  if ($('autoOn').checked && !autoRule) {
+    $('autoOn').checked = false;
+    $('autoMessage').textContent = 'Pick TOP REACH, NOW SELL or BOTTOM REACH, NOW BUY first. Nothing is placed until you do.';
+    return;
+  }
+  if ($('autoOn').checked && !confirm(
+    'Turn on automatic orders?\n\nOrders will go to MT5 with no ticket and no Send button, each time the line being drawn reaches ' +
+    `${autoThreshold().toFixed(2)} $, ${ruleName()}. They use the volume, stop loss and take profit in the boxes above.`)) {
+    $('autoOn').checked = false;
+    return;
+  }
+  setAuto($('autoOn').checked);
+});
+$('autoThreshold').addEventListener('input', () => {
+  $('autoValue').textContent = `${autoThreshold().toFixed(2)} $`;
+  skipCurrentIfPast();
+  saveAutoSettings();
+  autoShown = '';
+  showAuto(liveLine());
+});
+for (const id of ['autoMin', 'autoMax', 'autoStep']) $(id).addEventListener('change', () => { applyAutoRange(true); skipCurrentIfPast(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) needsDraw = true; });
+
+// The (information) pop-up under the chart: opens on click, closes on its ×, a click outside or Esc.
+function showInfo(open) {
+  $('infoPop').hidden = !open;
+  $('infoLink').setAttribute('aria-expanded', String(open));
+}
+$('infoLink').addEventListener('click', () => showInfo($('infoPop').hidden));
+$('infoClose').addEventListener('click', () => showInfo(false));
+// The (i) at the top right of the trade panel: the BUY / SELL instructions.
+function showTradeInfo(open) {
+  $('tradeInfoPop').hidden = !open;
+  $('tradeInfoLink').setAttribute('aria-expanded', String(open));
+}
+$('tradeInfoLink').addEventListener('click', () => showTradeInfo($('tradeInfoPop').hidden));
+$('tradeInfoClose').addEventListener('click', () => showTradeInfo(false));
+document.addEventListener('click', event => {
+  if (!$('tradeInfoPop').hidden && !event.target.closest('.trade-info')) showTradeInfo(false);
+});
+document.addEventListener('keydown', event => { if (event.key === 'Escape') showTradeInfo(false); });
+document.addEventListener('click', event => {
+  if (!$('infoPop').hidden && !event.target.closest('.info-wrap')) showInfo(false);
+});
+document.addEventListener('keydown', event => { if (event.key === 'Escape') showInfo(false); });
+
+async function start() {
+  if (!gl) { $('waiting').textContent = 'This browser cannot use WebGL, so Live Lab cannot draw.'; return; }
+  try {
+    const saved = await (await fetch('/api/styles')).json();
+    for (const [name, style] of Object.entries(saved)) if (styles[name]) Object.assign(styles[name], style);
+  } catch { /* defaults stay */ }
+  showStyles();
+  syncRangeControls();
+  syncIntervalControls();
+  loadAutoSettings();
+  showAuto(null);
+  // The page follows whatever symbol the app is reading.
+  connect();
+  requestAnimationFrame(loop);
+  refreshAccount();
+  setInterval(refreshAccount, 5000);
+  refreshOrders();
+  setInterval(refreshOrders, 1000);
+}
+start();
+</script>
+</body>
+</html>

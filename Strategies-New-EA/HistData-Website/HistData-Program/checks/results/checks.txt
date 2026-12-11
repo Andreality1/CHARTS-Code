@@ -1,0 +1,51 @@
+Checks for the GOLD ORB validation on HistData, run from C:\Users\Elity\Desktop\CodeTrade\Strategies-New-EA\HistData-Website\HistData-Program
+
+1. CLOCK AND PRICES: one day of HistData hourly closes against the saved Exness hourly closes
+  HistData one-minute bars on 2026-11-10, in UTC: 1380; hourly bars built: 23
+  broker clock = UTC-2: 22 hours matched, mean close difference $13.772, largest $39.969
+  broker clock = UTC-1: 22 hours matched, mean close difference $8.459, largest $27.099
+  broker clock = UTC+0: 23 hours matched, mean close difference $0.223, largest $1.349
+  broker clock = UTC+1: 22 hours matched, mean close difference $8.020, largest $26.787
+  broker clock = UTC+2: 22 hours matched, mean close difference $13.532, largest $39.978
+  broker clock = UTC+3: 22 hours matched, mean close difference $17.116, largest $38.875
+  broker clock = UTC+4: 22 hours matched, mean close difference $20.540, largest $56.952
+  broker clock = UTC+5: 22 hours matched, mean close difference $23.892, largest $61.059
+  Hour by hour (UTC hour, HistData close, saved Exness close, difference):
+    00:00    4122.938    4122.978   0.040
+    01:00    4127.399    4127.670   0.271
+    02:00    4111.405    4111.690   0.285
+    03:00    4110.887    4111.094   0.207
+    04:00    4114.595    4114.928   0.333
+    05:00    4123.385    4123.376   0.009
+    06:00    4121.048    4121.106   0.058
+    07:00    4112.383    4112.390   0.007
+    08:00    4113.207    4113.470   0.263
+    09:00    4087.235    4087.480   0.245
+    10:00    4074.837    4074.781   0.056
+    11:00    4073.547    4074.332   0.785
+    12:00    4078.935    4078.977   0.042
+    13:00    4051.878    4052.148   0.270
+    14:00    4039.008    4038.957   0.051
+    15:00    4042.015    4042.199   0.184
+    16:00    4022.005    4021.983   0.022
+    17:00    4018.492    4018.506   0.014
+    18:00    4027.095    4027.273   0.178
+    19:00    4029.325    4029.229   0.096
+    20:00    4030.892    4031.202   0.310
+    21:00    4031.905    4033.254   1.349
+    23:00    4038.747    4038.800   0.053
+  Result: PASS. The best match is no shift after converting HistData's EST times to UTC, so the saved Exness times are UTC too.
+
+2. SPREAD: typical spread at each hour of the saved Exness bars (the spread the validation assumes)
+  Bars: 29800. Median spread 200.0 points = $0.20; mean 198.8 points; largest 1955 points = $1.96
+  Median by hour (UTC): 00:200, 01:200, 02:200, 03:200, 04:200, 05:200, 06:200, 07:200, 08:200, 09:200, 10:200, 11:200, 12:200, 13:200, 14:200, 15:200, 16:200, 17:200, 18:200, 19:200, 20:200, 21:200, 22:200, 23:200
+  Result: INFO. The $0.20 assumption is the median at every hour. Spikes near the daily break (up to about $2) are not modelled.
+
+3. SESSION BAR: made-up bars give the expected single trade, with the 01:00 bar as the session bar
+  15-minute bars: 1 closed trade(s). Result: PASS
+  5-minute bars: 1 closed trade(s). Result: PASS
+
+4. CROSS-CHECK: out-of-sample hourly results from the two sources (closed trades)
+  Exness, MT5 (saved report): Out-of-sample, closed         614    27.4      0.84    -281.04    -70.3   -0.114
+  HistData (run in this folder): Out-of-sample, closed         617    27.7      0.87    -224.35    -56.1   -0.091
+  Result: INFO. The windows, the spread and the price feed differ, so the figures are close, not equal.

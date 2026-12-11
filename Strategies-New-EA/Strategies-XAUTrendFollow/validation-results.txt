@@ -1,0 +1,26 @@
+Validation: XAU Trend Follow (port) on XAUUSDm, hourly bars
+Hourly bars from 2021-11-15 00:00 to 2026-11-27 08:00 (UTC)
+Spread: the MT5 spread recorded on each bar
+Results are in price points (dollars per ounce).
+
+Period                   Trades   Win %        PF        Net Avg/trade
+All, closed only            604    25.2      1.20    +1152.5     +1.91
+All, open at last price     604    25.2      1.20    +1152.5     +1.91
+In-sample                   243    23.0      1.17     +203.1     +0.84
+Out-of-sample, closed       361    26.6      1.21     +949.4     +2.63
+Out-of-sample, with open    361    26.6      1.21     +949.4     +2.63
+
+Closed trades by exit: stop 450, target 106, time exit 48
+Largest drop from a peak, open trade included bar by bar: -739.7 points
+
+Nearby settings: out-of-sample profit factor, open trade at last price
+  target \ stop    stop 1.0x stop 1.25x  stop 1.5x
+  target 5.0           1.20       1.22       1.15
+  target 6.0           1.19       1.21       1.21
+  target 7.0           1.13       1.15       1.09
+
+Pass rules
+  PASS  Out-of-sample profit factor above 1.0
+  PASS  At least 100 out-of-sample trades (361 so far, 361 closed)
+  PASS  At least two thirds of the nearby settings profitable out-of-sample (9 of 9)
+Overall: PASS

@@ -1,0 +1,26 @@
+{
+  "symbol": "XAUUSDm",
+  "timeframes": ["M1", "M5", "M15", "M30", "H1"],
+  "history_days": 7,
+  "mt4_export_file": "C:/Users/Elity/AppData/Roaming/MetaQuotes/Terminal/50CA3DFB510CC5A8F28B48D1BF2A5702/MQL4/Files/gold_live.csv",
+  "live_window_seconds": 300,
+  "snapshot_seconds": 5,
+  "mt4_history_file": "C:/Users/Elity/AppData/Roaming/MetaQuotes/Terminal/50CA3DFB510CC5A8F28B48D1BF2A5702/MQL4/Files/gold_history.csv",
+  "hub": {
+    "host": "127.0.0.1",
+    "port": 8790,
+    "max_bars_per_tf": 12000,
+    "db_file": "candles.db",
+    "reconnect_seconds": 5
+  },
+  "validation": {
+    "max_mt4_mt5_gap": 0.30,
+    "max_latency_ms": 1000
+  },
+  "algorithms": {
+    "ema_fast": 9,
+    "ema_slow": 21,
+    "atr_period": 14,
+    "stop_atr_multiple": 2.0
+  }
+}

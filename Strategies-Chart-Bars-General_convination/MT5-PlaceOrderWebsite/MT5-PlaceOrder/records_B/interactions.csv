@@ -1,0 +1,41 @@
+utc,source,action,detail,result,message
+2026-12-03T17:23:14Z,hub,start,"{""mapping"": ""Local\\GoldOrderBridgeV4B"", ""port"": 8794}",ok,
+2026-12-03T17:23:14Z,ea,connection,{},not seen,
+2026-12-03T17:23:14Z,ea,connection,{},connected,
+2026-12-11T04:59:12Z,hub,start,"{""mapping"": ""Local\\GoldOrderBridgeV4B"", ""port"": 8794}",ok,
+2026-12-11T04:59:13Z,ea,connection,{},not seen,
+2026-12-11T04:59:28Z,ea,connection,{},connected,
+2026-12-11T06:32:46Z,hub,start,"{""mapping"": ""Local\\GoldOrderBridgeV4B"", ""port"": 8794}",ok,
+2026-12-11T06:32:47Z,ea,connection,{},not seen,
+2026-12-11T06:32:47Z,ea,connection,{},connected,
+2026-12-11T06:34:17Z,page,order,"{""side"": ""sell"", ""stop_distance"": 1, ""take_distance"": 1.84, ""volume"": 0.01}",queued,order 6515201
+2026-12-11T06:34:17Z,ea,outcome,"{""kind"": 1, ""side"": ""sell"", ""signal_id"": 6515201, ""ticket"": null}",broker_error,AutoTrading is off in MT5: switch it on with the AutoTrading button
+2026-12-11T06:50:31Z,page,order,"{""side"": ""buy"", ""stop_distance"": 1, ""take_distance"": 1.84, ""volume"": 0.01}",queued,order 6515202
+2026-12-11T06:50:31Z,ea,outcome,"{""kind"": 1, ""side"": ""buy"", ""signal_id"": 6515202, ""ticket"": null}",broker_error,AutoTrading is off in MT5: switch it on with the AutoTrading button
+2026-12-11T06:50:34Z,page,order,"{""side"": ""buy"", ""stop_distance"": 1, ""take_distance"": 1.84, ""volume"": 0.01}",queued,order 6515203
+2026-12-11T06:50:34Z,ea,outcome,"{""kind"": 1, ""side"": ""buy"", ""signal_id"": 6515203, ""ticket"": null}",broker_error,AutoTrading is off in MT5: switch it on with the AutoTrading button
+2026-12-11T06:50:39Z,page,order,"{""side"": ""buy"", ""stop_distance"": 1, ""take_distance"": 1.84, ""volume"": 0.01}",queued,order 6515204
+2026-12-11T06:50:39Z,ea,outcome,"{""kind"": 1, ""side"": ""buy"", ""signal_id"": 6515204, ""ticket"": null}",broker_error,AutoTrading is off in MT5: switch it on with the AutoTrading button
+2026-12-11T06:50:39Z,page,order,"{""side"": ""buy"", ""stop_distance"": 1, ""take_distance"": 1.84, ""volume"": 0.01}",queued,order 6515205
+2026-12-11T06:50:39Z,ea,outcome,"{""kind"": 1, ""side"": ""buy"", ""signal_id"": 6515205, ""ticket"": null}",broker_error,AutoTrading is off in MT5: switch it on with the AutoTrading button
+2026-12-11T06:50:39Z,page,order,"{""side"": ""buy"", ""stop_distance"": 1, ""take_distance"": 1.84, ""volume"": 0.01}",queued,order 6515206
+2026-12-11T06:50:39Z,ea,outcome,"{""kind"": 1, ""side"": null, ""signal_id"": 6515206, ""ticket"": null}",broker_error,AutoTrading is off in MT5: switch it on with the AutoTrading button
+2026-12-11T06:50:39Z,page,order,"{""side"": ""buy"", ""stop_distance"": 1, ""take_distance"": 1.84, ""volume"": 0.01}",queued,order 6515207
+2026-12-11T06:50:39Z,ea,outcome,"{""kind"": 1, ""side"": ""buy"", ""signal_id"": 6515207, ""ticket"": null}",broker_error,AutoTrading is off in MT5: switch it on with the AutoTrading button
+2026-12-11T06:50:39Z,page,order,"{""side"": ""buy"", ""stop_distance"": 1, ""take_distance"": 1.84, ""volume"": 0.01}",queued,order 6515208
+2026-12-11T06:50:39Z,ea,outcome,"{""kind"": 1, ""side"": null, ""signal_id"": 6515208, ""ticket"": null}",broker_error,AutoTrading is off in MT5: switch it on with the AutoTrading button
+2026-12-11T06:50:40Z,page,order,"{""side"": ""buy"", ""stop_distance"": 1, ""take_distance"": 1.84, ""volume"": 0.01}",queued,order 6515209
+2026-12-11T06:50:40Z,ea,outcome,"{""kind"": 1, ""side"": null, ""signal_id"": 6515209, ""ticket"": null}",broker_error,AutoTrading is off in MT5: switch it on with the AutoTrading button
+2026-12-11T06:50:40Z,page,order,"{""side"": ""buy"", ""stop_distance"": 1, ""take_distance"": 1.84, ""volume"": 0.01}",queued,order 6515210
+2026-12-11T06:50:40Z,ea,outcome,"{""kind"": 1, ""side"": null, ""signal_id"": 6515210, ""ticket"": null}",broker_error,AutoTrading is off in MT5: switch it on with the AutoTrading button
+2026-12-11T06:50:40Z,page,order,"{""side"": ""buy"", ""stop_distance"": 1, ""take_distance"": 1.84, ""volume"": 0.01}",queued,order 6515211
+2026-12-11T06:50:40Z,ea,outcome,"{""kind"": 1, ""side"": ""buy"", ""signal_id"": 6515211, ""ticket"": null}",broker_error,AutoTrading is off in MT5: switch it on with the AutoTrading button
+2026-12-11T06:50:40Z,page,order,"{""side"": ""buy"", ""stop_distance"": 1, ""take_distance"": 1.84, ""volume"": 0.01}",queued,order 6515212
+2026-12-11T06:50:40Z,ea,outcome,"{""kind"": 1, ""side"": ""buy"", ""signal_id"": 6515212, ""ticket"": null}",broker_error,AutoTrading is off in MT5: switch it on with the AutoTrading button
+2026-12-11T06:50:40Z,page,order,"{""side"": ""buy"", ""stop_distance"": 1, ""take_distance"": 1.84, ""volume"": 0.01}",queued,order 6515213
+2026-12-11T06:50:40Z,ea,outcome,"{""kind"": 1, ""side"": ""buy"", ""signal_id"": 6515213, ""ticket"": null}",broker_error,AutoTrading is off in MT5: switch it on with the AutoTrading button
+2026-12-11T06:50:41Z,page,order,"{""side"": ""buy"", ""stop_distance"": 1, ""take_distance"": 1.84, ""volume"": 0.01}",queued,order 6515214
+2026-12-11T06:50:41Z,ea,outcome,"{""kind"": 1, ""side"": ""buy"", ""signal_id"": 6515214, ""ticket"": null}",broker_error,AutoTrading is off in MT5: switch it on with the AutoTrading button
+2026-12-11T06:57:55Z,hub,start,"{""mapping"": ""Local\\GoldOrderBridgeV4B"", ""port"": 8794}",ok,
+2026-12-11T06:57:55Z,ea,connection,{},not seen,
+2026-12-11T06:57:55Z,ea,connection,{},connected,

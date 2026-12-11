@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EMA 9/21 crossover (buys only): project page</title>
+<style>
+:root { --ink:#1d2128; --muted:#5b6370; --line:#d9dde3; --paper:#ffffff; --chip:#f2f4f7; --pass:#17703a; --fail:#b42318; --accent:#2b5fa8; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --ink:#e8eaed; --muted:#a4acb8; --line:#3a4149; --paper:#161a20; --chip:#222831; --pass:#56d38a; --fail:#ff8a80; --accent:#8ab4f8; }
+}
+* { box-sizing: border-box; }
+body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.5 system-ui, "Segoe UI", Arial, sans-serif; }
+main { max-width:920px; margin:0 auto; padding:24px 16px 56px; }
+h1 { font-size:1.7rem; margin:0 0 .2em; }
+h2 { font-size:1.15rem; margin:1.8em 0 .5em; padding-bottom:.25em; border-bottom:1px solid var(--line); }
+.lead { color:var(--muted); margin:.2em 0 1em; }
+.status { display:inline-block; padding:2px 10px; border-radius:999px; font-weight:600; border:1px solid currentColor; }
+.pass { color:var(--pass); }
+.fail { color:var(--fail); }
+.note { background:var(--chip); border-left:4px solid var(--accent); padding:10px 14px; border-radius:6px; }
+.wrap { overflow-x:auto; }
+table { border-collapse:collapse; width:100%; font-size:.95rem; }
+th, td { text-align:left; vertical-align:top; padding:6px 8px; border-bottom:1px solid var(--line); }
+th { color:var(--muted); font-weight:600; }
+pre { background:var(--chip); padding:12px 14px; border-radius:6px; overflow-x:auto; font:13px/1.45 Consolas, "Courier New", monospace; }
+code { font-family:Consolas, "Courier New", monospace; font-size:.92em; }
+.small { color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>EMA 9/21 crossover (buys only)</h1>
+<p class="lead">This folder holds everything the test uses. The one-minute HistData files are copied in, the bars are built from them into a cache in this folder, and the rules, parameters, history test and result are kept here. Nothing is read from any other folder. No trading platform, broker or tick data is used.</p>
+<p><span class="status pass">History test on this folder's own data: PASS</span></p>
+
+<h2>Start the chart</h2>
+<p>Double-click <code>start_chart.bat</code>, then click the link it shows. The first start builds the cache from the zip files, which takes about 10 seconds. Later starts read the cache. The code uses only the Python standard library, so no packages need installing.</p>
+
+<h2>What is in this folder</h2>
+<div class="wrap">
+<table>
+<tr><th>Item</th><th>What it is</th><th>Size</th></tr>
+<tr><td><code>data\HistData-XAUUSD-M1\</code></td><td>The 16 one-minute HistData zip files for XAU/USD, from <code>DAT_ASCII_XAUUSD_M1_2021.zip</code> to <code>DAT_ASCII_XAUUSD_M1_202611.zip</code>. They are copies of the downloads, and the code never changes them.</td><td>16 files, 25.4 MB</td></tr>
+<tr><td><code>cache\bars.bin</code></td><td>The bars of four periods: 5 minutes (345,808), 15 minutes (115,278), 1 hour (28,838) and 1 day (1,540), built from the zip files.</td><td>19.7 MB</td></tr>
+<tr><td><code>cache\index.json</code></td><td>What the cache was built from: each zip file's name, size and CRC32 checksum, what was read from each file, the bar counts, and the first and last bar of each period.</td><td>8 KB</td></tr>
+<tr><td><code>cache\XAUUSD-H1.csv</code></td><td>The hourly bars as text: time (UTC), open, high, low and close.</td><td>1.5 MB</td></tr>
+<tr><td><code>downloaded_bars.py</code></td><td>Builds, saves and reads the bars. It is the only source of bars for the test.</td><td></td></tr>
+<tr><td><code>strategy.py</code></td><td>The EMA 9/21 crossover rules and the parameters. A copy of <code>Strategies-Outside\EMA-9-21-Crossover\strategy.py</code>.</td><td></td></tr>
+<tr><td><code>app.py</code>, <code>chart.html</code></td><td>The chart's server and the chart page.</td><td></td></tr>
+<tr><td><code>validate.py</code>, <code>validation-results.txt</code></td><td>The history test, and the result of its last run (shown below).</td><td></td></tr>
+<tr><td><code>start_chart.bat</code>, <code>index.html</code></td><td>Starts the chart; this page.</td><td></td></tr>
+<tr><td><code>styles.json</code></td><td>Your saved shape styles. Created when you save one.</td><td></td></tr>
+</table>
+</div>
+
+<h2>The data, step by step</h2>
+<ol>
+<li><b>Source.</b> The HistData one-minute XAU/USD files, as downloaded. The 16 files hold 2,037,834 minute rows.</li>
+<li><b>Times.</b> HistData times are fixed EST (UTC-5). Each one is moved to UTC by adding 5 hours.</li>
+<li><b>Repeated and early minutes.</b> 2,336 repeated minutes are skipped. 306,988 minutes before 15 Nov 2021 00:00 UTC are skipped, because the test starts on that day.</li>
+<li><b>Order.</b> 1,023 minutes were out of order in the files. They are sorted by time before the bars are built.</li>
+<li><b>Bars.</b> Each bar takes the open of its first minute, the highest high, the lowest low, and the close of its last minute. The same rule builds the 5-minute, 15-minute and 1-day bars.</li>
+<li><b>Newest hour.</b> The test leaves out the newest hourly bar, because it can still be forming. It uses 28,837 hourly bars, from 15 Nov 2021 00:00 to 13 Nov 2026 20:00 UTC.</li>
+<li><b>Prices.</b> Bid prices, in dollars per ounce, with three decimals.</li>
+<li><b>Spread.</b> The data has no spread. The test adds $0.20 (200 steps of $0.001) to every bar, so the ask is the bid plus $0.20. This is an assumption, not a measurement, and every result depends on it.</li>
+<li><b>Checks.</b> No bar has a high or low that fails to contain its open and close. Hourly bars per year: 2021 774, 2022 5,914, 2023 5,153, 2024 5,933, 2025 5,905, 2026 5,158 (to 13 Nov). An hour with no minutes in the files has no bar, so each year has fewer bars than 24 a day.</li>
+</ol>
+
+<h2>The cache</h2>
+<ul>
+<li><b>What it holds:</b> the bars of the four periods, each with time, open, high, low and close. The numbers are saved in <code>cache\bars.bin</code>, and the record of what they were built from is in <code>cache\index.json</code>.</li>
+<li><b>When it is used:</b> while the zip files still have the names, sizes and CRC32 checksums recorded in <code>index.json</code>. If a zip file changes, the bars are built again from the zip files and the cache is saved again.</li>
+<li><b>Commands, run from this folder:</b> <code>python -B downloaded_bars.py</code> uses the cache, or builds it, and prints a summary. <code>python -B downloaded_bars.py --rebuild</code> builds it again from the zip files. <code>python -B downloaded_bars.py --export M15</code> writes <code>cache\XAUUSD-M15.csv</code>; M5, H1 and D1 work the same way.</li>
+</ul>
+
+<h2>The rules</h2>
+<p>Rules as written in <code>strategy.py</code>. Buys only, on hourly bars, one trade at a time, with no take-profit and no short trades. The same rules were checked in Strategies-Outside on MT5 bars (the Live Lab and its earlier backtest file).</p>
+<ul>
+<li><b>Signal:</b> on a closed hourly bar, the 9-hour EMA crosses above the 21-hour EMA.</li>
+<li><b>Entry:</b> at the open of the next bar, at the ask (the open plus the spread).</li>
+<li><b>Stop:</b> entry minus 2 &times; ATR(14) of the signal bar. The stop does not move. It is checked on each bar's low.</li>
+<li><b>Exit:</b> at the open of the next bar after the 9-hour EMA crosses back below the 21-hour EMA ("EMA cross down"), unless the stop is hit first.</li>
+<li><b>Warm-up:</b> no trades in the first 50 hourly bars.</li>
+</ul>
+<p class="small">Simulated on bars. Broker checks (margin, stop levels, the cooldown after a failed order) are not modelled.</p>
+
+<h2>Parameters</h2>
+<div class="wrap">
+<table>
+<tr><th>Setting</th><th>Value</th><th>On the test chart</th><th>Meaning</th></tr>
+<tr><td>fast</td><td>9</td><td>3 to 60, step 1</td><td>Fast EMA, in hourly bars</td></tr>
+<tr><td>slow</td><td>21</td><td>10 to 200, step 1</td><td>Slow EMA, in hourly bars</td></tr>
+<tr><td>stop_atr</td><td>2.0</td><td>0.5 to 5.0, step 0.25</td><td>Stop = ATR(14) &times; this</td></tr>
+<tr><td>atr_len</td><td>14</td><td>no</td><td>ATR period</td></tr>
+<tr><td>warmup</td><td>50</td><td>no</td><td>Bars at the start with no trades</td></tr>
+</table>
+</div>
+
+<h2>How each figure is measured</h2>
+<ul>
+<li><b>Trade:</b> entered at the open of the bar after the signal, plus the spread. Closed by its stop, or by an EMA cross down at the next bar's open. A trade is counted when it closes.</li>
+<li><b>Points:</b> side &times; (exit price &minus; entry price), in dollars per ounce. A long trade has side +1.</li>
+<li><b>Won / lost:</b> a closed trade with more than 0 points is won. 0 points or less is lost.</li>
+<li><b>Win rate:</b> wins divided by closed trades.</li>
+<li><b>Profit factor:</b> gross profit divided by gross loss. With no losses it reads "no losses".</li>
+<li><b>Net and average:</b> the points of the closed trades added up, and the average is that total divided by the number of closed trades.</li>
+<li><b>Largest drop:</b> equity is the closed trades' points plus the open trade's points at each bar's close. The largest fall of equity from a peak is found bar by bar, with the dates of the peak and of the low.</li>
+<li><b>Box (on the chart):</b> drag its top bar to move it. Dragging anywhere else on the chart, even over the box, moves the chart. A trade is entered in the box when its entry bar is inside the box. It is closed in the box when its exit is inside. It is still open when the box ends if it had not exited by then.</li>
+</ul>
+
+<h2>What the chart draws</h2>
+<ul>
+<li><b>Candles:</b> 5 minutes, 15 minutes, 1 hour or 1 day, chosen in the Candles row. The strategy runs on the hourly bars; the other lengths are built from the same minutes. They stop at the newest hourly bar used (13 Nov 2026 20:00 UTC), so the hour still forming is not shown.</li>
+<li><b>Arrow above a candle:</b> an entry, on the candle where the trade was entered. Green pointing up is a buy; red pointing down is a sell. This strategy only buys, so every arrow is green.</li>
+<li><b>Square under a candle:</b> an exit, on the candle where the trade closed. Blue means the trade made money (more than 0 points); yellow means it did not (0 points or less). A square is as wide as its candle, and never smaller than its smallest size.</li>
+<li><b>Lines:</b> the purple line is the fast EMA and the blue line is the slow EMA. Each closed trade's stop is a red line from its entry to its exit. The open trade's stop is yellow.</li>
+<li><b>Colours and sizes:</b> set under Shape styles on the chart page, and saved in <code>styles.json</code>.</li>
+<li><b>Two exits on one day:</b> on 1-day candles, two squares can sit on the same candle. The square of the trade that was entered later is drawn on top.</li>
+</ul>
+
+<h2>The history test</h2>
+<ul>
+<li><b>Data:</b> the 28,837 hourly bars above, from 15 Nov 2021 00:00 to 13 Nov 2026 20:00 UTC.</li>
+<li><b>In-sample:</b> trades entered before 1 Jan 2024. <b>Out-of-sample:</b> trades entered on or after 1 Jan 2024.</li>
+<li><b>Open trade at the last bar:</b> valued at that bar's close, and counted as "open at last price".</li>
+<li><b>Largest drop:</b> counts the open trade bar by bar.</li>
+<li><b>Nearby settings:</b> stop 1.5, 2.0 and 2.5 &times; ATR, each with the fast average at 8, 9 and 10 hours (the slow average stays 21): 9 settings. These were chosen for this strategy; the XAU version varied its stop and target.</li>
+<li><b>Pass rules:</b> (1) out-of-sample profit factor above 1.0; (2) at least 100 out-of-sample trades; (3) at least two thirds of the nearby settings profitable out-of-sample (6 of 9).</li>
+<li><b>Run it again:</b> from this folder, <code>python -B validate.py</code>. It reads the same cache and rewrites <code>validation-results.txt</code>.</li>
+</ul>
+
+<h2>Result</h2>
+<div class="note"><b>Read this first.</b> Every number here comes from the zip files in this folder, through the cache. The spread is the fixed $0.20 assumption above, so a different spread would give different numbers. All three pass rules pass, and 9 of 9 nearby settings are profitable out-of-sample.</div>
+<p>The same rules on MT5 bars, with each bar's recorded spread, gave 658 closed trades in the Strategies-Outside check (net +2160.3, profit factor 1.38, run 27 Nov 2026). These bars end on 13 Nov 2026 and use the fixed spread, so the numbers differ.</p>
+<p>Copied from <code>validation-results.txt</code>:</p>
+<pre>Validation: EMA 9/21 crossover (buys only) on XAUUSD, hourly bars from the zip files in this folder
+
+Data used (all of it inside this folder)
+  Zip files: 16 in data\HistData-XAUUSD-M1, 25.4 MB
+  One-minute rows read: 2037834. Skipped: 2336 repeated, 306988 before 15 Nov 2021. Out of order in the files, then sorted: 1023
+  Cache: cache (saved cache; built 2026-11-29 06:33:32 UTC)
+  Hourly bars used: 28837. The newest hour, 2026-11-13 21:00 UTC, is left out because it can still be forming
+  Period: 2021-11-15 00:00 to 2026-11-13 20:00 (UTC)
+  Bars whose high or low does not contain the open and close: 0
+  Hourly bars per year: 2021 774, 2022 5914, 2023 5153, 2024 5933, 2025 5905, 2026 5158
+  Prices: bid, dollars per ounce. Spread: $0.20 (200 steps of $0.001) on every bar, a fixed assumption (the data has no spread)
+
+Results are in price points (dollars per ounce).
+
+Period                   Trades   Win %        PF        Net Avg/trade
+All, closed only            633    28.4      1.34    +1970.3     +3.11
+All, open at last price     633    28.4      1.34    +1970.3     +3.11
+In-sample                   258    26.7      1.05      +53.7     +0.21
+Out-of-sample, closed       375    29.6      1.42    +1916.7     +5.11
+Out-of-sample, with open    375    29.6      1.42    +1916.7     +5.11
+
+Closed trades by exit: EMA cross down 443, stop 190
+Largest drop from a peak, open trade included bar by bar: -1022.7 points
+
+Nearby settings: out-of-sample profit factor, open trade at last price
+  fast \ stop   stop 1.5x  stop 2.0x  stop 2.5x
+  fast 8             1.38       1.32       1.33
+  fast 9             1.45       1.42       1.40
+  fast 10            1.40       1.41       1.38
+
+Pass rules
+  PASS  Out-of-sample profit factor above 1.0
+  PASS  At least 100 out-of-sample trades (375 so far, 375 closed)
+  PASS  At least two thirds of the nearby settings profitable out-of-sample (9 of 9)
+Overall: PASS
+
+Definitions
+  Trade: entered at the open of the bar after the signal, plus the spread. Closed by its stop, or at the next bar's open after the fast average crosses back below the slow one (EMA cross down).
+  Points: side x (exit price - entry price), in dollars per ounce. Side is +1 for a long trade.
+  Win: a closed trade with more than 0 points. Win %: wins divided by trades.
+  PF (profit factor): gross profit divided by gross loss. Net: the points of all trades added up. Avg/trade: Net divided by trades.
+  Open at last price: a trade still open at the newest bar, valued at that bar's close.
+  Largest drop: the largest fall of equity from a peak, checked bar by bar. Equity is the closed trades' points plus the open trade's points at each bar's close.
+  In-sample: trades entered before 1 Jan 2024. Out-of-sample: trades entered on or after 1 Jan 2024.
+  Nearby settings: stop 1.5, 2.0 and 2.5 x ATR, each with a fast average of 8, 9 and 10 hours (slow average 21 hours): 9 settings; out-of-sample PF.
+  Pass rules: out-of-sample PF above 1.0; at least 100 out-of-sample trades; at least two thirds of the nearby settings (6 of 9) with PF above 1.0.
+</pre>
+
+<h2>Checks you can repeat</h2>
+<ul>
+<li>Run <code>python -B validate.py</code> from this folder. The results must match the table above.</li>
+<li>In the chart, "Whole history" must show 633 closed trades, and "Out-of-sample (whole history)" must show 375 trades at profit factor 1.42. These match the rows "All, closed only" and "Out-of-sample, closed".</li>
+<li>Run <code>python -B downloaded_bars.py --rebuild</code>. It must report the same bar counts as the cache: 345,808 five-minute, 115,278 fifteen-minute, 28,838 hourly and 1,540 daily bars.</li>
+</ul>
+<p class="small">Nothing on this page or in this folder reads another folder, a trading platform, a broker, tick data, or a file saved by a trading platform.</p>
+</main>
+</body>
+</html>

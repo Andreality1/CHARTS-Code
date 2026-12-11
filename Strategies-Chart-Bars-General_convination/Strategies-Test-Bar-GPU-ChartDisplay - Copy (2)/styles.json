@@ -1,0 +1,30 @@
+{
+  "price-line": {
+    "color": "#e3b341",
+    "opacity": 0.9,
+    "width": 1.5,
+    "fill": 0,
+    "visible": true
+  },
+  "last-price": {
+    "color": "#e3b341",
+    "opacity": 0.75,
+    "width": 17,
+    "fill": 0,
+    "visible": true
+  },
+  "ruler-line": {
+    "color": "#b388ff",
+    "opacity": 1,
+    "width": 2,
+    "fill": 0,
+    "visible": true
+  },
+  "ruler-end": {
+    "color": "#b388ff",
+    "opacity": 1,
+    "width": 7,
+    "fill": 0,
+    "visible": true
+  }
+}

@@ -1,0 +1,2418 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XAU Trend Follow test</title>
+<style>
+:root {
+  --bg: #0f1216; --panel: #171b21; --raised: #1f252d; --line: #2c333d;
+  --text: #e8ebef; --muted: #9aa4b1; --bid: #e3b341; --ask: #6cb6ff;
+  --gain: #3ecf8e; --loss: #ff6b6b;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+.wrap { max-width: 1700px; margin: 0 auto; padding: 16px; }
+header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+h1 { font-size: 19px; margin: 0 auto 0 0; font-weight: 650; }
+select, button { padding: 6px 10px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; font: 14px "Segoe UI", system-ui, sans-serif; cursor: pointer; }
+button.on { border-color: var(--bid); color: var(--bid); }
+.group { display: flex; gap: 4px; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; background: var(--raised); font-size: 13px; font-weight: 600; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.pill.live .dot { background: var(--gain); }
+.pill.bad .dot { background: var(--loss); }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; }
+@media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
+/* The control block above the chart: a name column on the left, the controls on the right. */
+.controls { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 6px 12px; margin-bottom: 10px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.controls .row { display: contents; }
+/* The information subpanel: the chart's Time frame and UT Bot settings, grouped under one title. */
+.subpanel { border-color: #3a4552; }
+.subpanel-title { grid-column: 1 / -1; padding-bottom: 6px; margin-bottom: 2px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 700; letter-spacing: 0.04em; color: var(--bid); }
+.row-name { align-self: start; min-height: 30px; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 650; color: var(--text); white-space: nowrap; }
+.controls label.row-name { color: var(--text); }
+#vpTools .row-name { white-space: normal; }  /* "Volume profile" wraps instead of running into its fields */
+.row-body { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-height: 30px; min-width: 0; }
+.controls button { height: 30px; padding: 0 10px; font-size: 13px; }
+.controls label, .field { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.controls label { cursor: pointer; }
+.controls .count { color: var(--muted); font-size: 13px; font-family: var(--mono); }
+.controls .error { color: var(--loss); white-space: normal; }
+.controls .error:empty { display: none; }
+.controls input[type=number], .controls input[type=text] { height: 30px; padding: 0 8px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; font: 13px var(--mono); }
+.controls input[type=number] { width: 68px; }
+.controls input[type=text] { width: 150px; }
+.frame-form { display: flex; align-items: center; gap: 4px; margin: 0; }
+.bars { width: 250px; }
+.pair { display: flex; align-items: center; gap: 12px; }
+.bars input[type=text] { flex: 1; width: auto; min-width: 0; }
+.chip { flex: 1; min-width: 0; height: 30px; display: flex; align-items: center; padding: 0 8px; border: 1px dashed var(--line); border-radius: 6px; color: var(--text); font: 13px var(--mono); white-space: nowrap; overflow: hidden; }
+@media (max-width: 640px) { .controls { grid-template-columns: 1fr; } }
+.panel-title { font-size: 15px; font-weight: 650; margin: 0 0 6px; }
+.chart { position: relative; height: min(72vh, 780px); min-height: 320px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+#grid, #labels { position: absolute; inset: 0; width: 100%; height: 100%; }
+#labels { pointer-events: none; }
+#gl { position: absolute; left: 0; top: 0; width: calc(100% - 76px); height: calc(100% - 26px); touch-action: none; cursor: grab; }
+#gl.dragging { cursor: grabbing; }
+#gl.drawing { cursor: crosshair; }
+.waiting { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 16px; pointer-events: none; }
+.waiting[hidden] { display: none; }
+.frame-bar { position: absolute; left: 0; right: 76px; top: 0; height: 30px; display: flex; align-items: center; justify-content: center; background: rgba(23, 27, 33, 0.88); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12.5px; cursor: crosshair; z-index: 2; user-select: none; }
+.status { color: var(--muted); font-size: 12.5px; margin-top: 6px; font-family: var(--mono); }
+#message { color: var(--loss); font-size: 13.5px; min-height: 1em; }
+aside { display: flex; flex-direction: column; gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.card h2 { font-size: 15px; margin: 0 0 8px; }
+.values { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: 13.5px; }
+.values span { color: var(--muted); }
+.values strong { font: 600 15px var(--mono); text-align: right; }
+.up { color: var(--gain); } .down { color: var(--loss); } .flat { color: var(--muted); }
+details summary { cursor: pointer; font-weight: 650; font-size: 15px; }
+.style { padding: 8px 0; border-top: 1px solid var(--line); }
+.style:first-of-type { border-top: 0; }
+.style-top { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.style-top input[type=color] { width: 30px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; cursor: pointer; }
+.style-top label { margin-left: auto; font-weight: 400; color: var(--muted); font-size: 12.5px; display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.slider { display: grid; grid-template-columns: 74px 1fr 42px; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.slider input { width: 100%; accent-color: var(--bid); }
+.slider output { font-family: var(--mono); text-align: right; color: var(--text); }
+.note { color: var(--muted); font-size: 12.5px; margin: 6px 0 0; }
+.copy-section { margin-top: 16px; }
+body:not(.panel2):not(.panel3) .ut2-only, body:not(.copy) .copy-only, body.copy .main-only, body:not(.panel3) .only-panel3 { display: none; }
+/* Panel 2 shares the app's connection and symbol with panel 1, so it shows only its own chart controls. */
+body.copy .wrap { padding: 12px; }
+body.copy h1, body.copy #pill, body.copy #symbol, body.copy section > .note { display: none; }
+body.copy header .copy-only { margin-right: auto; }
+body.copy .chart { height: var(--chart-h, 600px); }
+.copy-section iframe { display: block; width: 100%; height: 900px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.test-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#testSlider { flex: 1 1 240px; min-width: 140px; max-width: 520px; }
+#testPeriodInput { width: 170px; }
+.box-trades { margin-top: 10px; }
+.box-trades summary { font-weight: 600; cursor: pointer; }
+.metrics { display: block; }
+.metric { padding: 5px 0; border-bottom: 1px solid var(--line); }
+.metric-name { display: block; color: var(--muted); font-size: 12.5px; }
+.metric-value { display: block; font: 600 14px var(--mono); overflow-wrap: anywhere; }
+.glossary { margin-top: 10px; }
+.glossary summary { font-weight: 600; cursor: pointer; }
+.glossary dt { font-weight: 600; margin-top: 8px; }
+.glossary dd { margin: 2px 0 0 0; color: var(--muted); font-size: 12.5px; }
+.box-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 6px; }
+.box-table th, .box-table td { padding: 3px 6px; border-bottom: 1px solid var(--line); text-align: right; }
+.box-table th:last-child, .box-table td:last-child { text-align: left; }
+body:not(.test-view) .test-only { display: none; }
+#testFields { display: grid; gap: 6px; margin-top: 8px; }
+#testFields .field { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+#testFields input { width: 96px; }
+#testValidation { white-space: pre-wrap; font-size: 12px; }
+#testMessage { color: var(--loss); font-size: 13px; min-height: 1em; margin-top: 6px; }
+body.test-view .live-only { display: none; }
+/* The link at the bottom of the page: the project page, served at / by app.py. */
+.page-foot { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13.5px; }
+.page-foot a { color: var(--ask); }
+</style></head>
+<body>
+<div class="wrap">
+  <header>
+    <button class="copy-only" id="expand">Expand to full screen</button>
+    <h1>XAU Trend Follow test</h1>
+    <span class="pill" id="pill"><span class="dot"></span><span id="pillText">Connecting...</span></span>
+    <select id="symbol" aria-label="Symbol">
+      <option value="XAUUSDm">XAUUSDm</option>
+      <option value="XAUUSD247m">XAUUSD247m</option>
+    </select>
+    <div class="group" role="group" aria-label="Data shown">
+      <button data-mode="test" class="on">XAU test</button>
+      <button data-mode="live">Live ticks</button>
+    </div>
+    <div class="group" role="group" aria-label="Rows">
+      <button data-view="tick" class="on">Tick</button>
+      <button data-view="second">Second</button>
+      <button data-view="minute">Minute</button>
+      <button data-view="hour" class="main-only">Hour</button>
+    </div>
+    <div class="group" role="group" aria-label="Time shown">
+      <button data-span="60">1m</button>
+      <button data-span="300">5m</button>
+      <button data-span="900">15m</button>
+      <button data-span="1800">30m</button>
+      <button data-span="3600" class="on">1h</button>
+      <button data-span="86400">1d</button>
+      <button data-span="604800">Week</button>
+    </div>
+    <button id="live" class="on">Follow live</button>
+  </header>
+
+  <div class="layout">
+    <section>
+      <div class="controls main-only" id="chartControls">
+        <div class="row">
+          <span class="row-name">Period</span>
+          <div class="row-body" id="periodBody">
+            <div class="group" role="group" aria-label="Ticks, seconds, minutes or hours per row" id="rowCounts"></div>
+          </div>
+        </div>
+        <div class="row">
+          <span class="row-name">Chart</span>
+          <div class="row-body" id="chartBody">
+            <div class="group" role="group" aria-label="Chart type">
+              <button data-chart="line" class="on">Line</button>
+              <button data-chart="candles">Candles</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="row">
+          <span class="row-name">Drawing</span>
+          <div class="row-body">
+            <div class="group" role="group" aria-label="Tool">
+              <button data-tool="move" class="on">&#9995; Move</button>
+              <button data-tool="line">&#128207; Line</button>
+            </div>
+            <label><input type="checkbox" id="magnet" checked> Magnet (stick to the price)</label>
+            <label><input type="checkbox" id="showBoxes" checked> Show measurement boxes</label>
+            <button id="deleteLine">Delete selected line</button>
+            <button id="clearLines">Clear all lines</button>
+            <span class="count" id="lineCount">0 lines</span>
+          </div>
+        </div>
+      </div>
+      <div class="controls subpanel" aria-labelledby="subpanelTitle">
+        <div class="subpanel-title" id="subpanelTitle">INFORMATION SUBPANEL CHART 1</div>
+        <div class="row" id="frameTools">
+          <span class="row-name">Time frame</span>
+          <div class="row-body">
+            <div class="group" role="group" aria-label="Time frame unit">
+              <button data-unit="seconds">Seconds</button>
+              <button data-unit="minutes" class="on">Minutes</button>
+              <button data-unit="hours">Hours</button>
+              <button data-unit="days">Days</button>
+            </div>
+            <form id="frameForm" class="frame-form" autocomplete="off">
+              <input type="text" id="frameInput" aria-label="Time frame length, typed" placeholder="e.g. 7, 90s, 2h, 1d" spellcheck="false">
+              <button type="submit">Set</button>
+            </form>
+            <div class="group" role="group" aria-label="Time frame presets" id="frameValues"></div>
+            <span class="count error" id="frameError" role="alert"></span>
+          </div>
+        </div>
+        <div class="row" id="utTools">
+          <label class="row-name"><input type="checkbox" id="utOn" checked> UT Bot</label>
+          <div class="row-body">
+            <div class="field bars"><span>Bars</span><span class="chip" id="utBarName">5 minutes (Time frame)</span></div>
+            <div class="pair">
+              <label class="field">Key value <input type="number" id="utKey" min="0.1" max="20" step="0.1" value="1"></label>
+              <label class="field">ATR period <input type="number" id="utAtr" min="1" max="200" step="1" value="10"></label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="controls subpanel ut2-only" id="ut2Tools" aria-labelledby="subpanel2Title">
+        <div class="subpanel-title" id="subpanel2Title">INFORMATION SUBPANEL CHART 2</div>
+        <div class="row">
+          <span class="row-name">Time frame</span>
+          <div class="row-body">
+            <div class="group" role="group" aria-label="Time frame 2 unit">
+              <button data-unit2="seconds">Seconds</button>
+              <button data-unit2="minutes" class="on">Minutes</button>
+              <button data-unit2="hours">Hours</button>
+              <button data-unit2="days">Days</button>
+            </div>
+            <form id="ut2Form" class="frame-form" autocomplete="off">
+              <input type="text" id="ut2Frame" aria-label="Time frame 2 length, typed" placeholder="e.g. 7, 90s, 2h, 1d" spellcheck="false">
+              <button type="submit">Set</button>
+            </form>
+            <div class="group" role="group" aria-label="Time frame 2 presets" id="ut2Presets"></div>
+            <span class="count error" id="ut2Error" role="alert"></span>
+          </div>
+        </div>
+        <div class="row">
+          <label class="row-name"><input type="checkbox" id="ut2On" checked> UT Bot</label>
+          <div class="row-body">
+            <div class="field bars"><span>Bars</span><span class="chip" id="ut2BarName">15 minutes (Time frame)</span></div>
+            <div class="pair">
+              <label class="field">Key value <input type="number" id="ut2Key" min="0.1" max="20" step="0.1" value="1"></label>
+              <label class="field">ATR period <input type="number" id="ut2Atr" min="1" max="200" step="1" value="10"></label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="controls subpanel only-panel3" aria-labelledby="subpanel3Title">
+        <div class="subpanel-title" id="subpanel3Title">INFORMATION SUBPANEL CHART 3</div>
+        <div class="row" id="frame3Tools">
+          <span class="row-name">Time frame</span>
+          <div class="row-body">
+            <div class="group" role="group" aria-label="Time frame 3 unit">
+              <button data-unit3="seconds">Seconds</button>
+              <button data-unit3="minutes" class="on">Minutes</button>
+              <button data-unit3="hours">Hours</button>
+              <button data-unit3="days">Days</button>
+            </div>
+            <form id="frame3Form" class="frame-form" autocomplete="off">
+              <input type="text" id="frame3Input" aria-label="Time frame 3 length, typed" placeholder="e.g. 7, 90s, 2h, 1d" spellcheck="false">
+              <button type="submit">Set</button>
+            </form>
+            <div class="group" role="group" aria-label="Time frame 3 presets" id="frame3Values"></div>
+            <label class="field" title="Keeps the rectangle on the newest ticks, so it moves along as new ticks arrive. Placing or dragging the rectangle turns this off."><input type="checkbox" id="frame3Follow" checked> Follow live</label>
+            <span class="count error" id="frame3Error" role="alert"></span>
+          </div>
+        </div>
+        <div class="row" id="vpTools">
+          <label class="row-name"><input type="checkbox" id="vpOn"> Volume profile</label>
+          <div class="row-body">
+            <div class="pair">
+              <label class="field">Row size $ <input type="number" id="vpRow" min="0.01" max="100" step="0.01" value="0.50"></label>
+              <label class="field">Value area % <input type="number" id="vpArea" min="1" max="100" step="1" value="70"></label>
+              <label class="field">Width % <input type="number" id="vpWidth" min="5" max="100" step="5" value="60"></label>
+            </div>
+            <div class="group" role="group" aria-label="Profile side">
+              <button type="button" data-vpside="left" class="on">Left</button>
+              <button type="button" data-vpside="right">Right</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="controls test-only" aria-label="XAU test: period and scroll">
+        <div class="row">
+          <span class="row-name">Period</span>
+          <div class="row-body">
+            <div class="group" role="group" aria-label="Periods shown" id="testWindows"></div>
+          </div>
+        </div>
+        <div class="row">
+          <span class="row-name">Own amount</span>
+          <div class="row-body">
+            <div class="group" role="group" aria-label="Unit for your own amount">
+              <button type="button" data-own-unit="hours" class="on">Hours</button>
+              <button type="button" data-own-unit="days">Days</button>
+            </div>
+            <form id="testPeriodForm" class="frame-form" autocomplete="off">
+              <input type="text" id="testPeriodInput" aria-label="Your own period, typed" placeholder="e.g. 18, 2d, 90 min" spellcheck="false">
+              <button type="submit">Set</button>
+            </form>
+            <span class="count error" id="testPeriodError" role="alert"></span>
+          </div>
+        </div>
+        <div class="row">
+          <span class="row-name">Move box</span>
+          <div class="row-body">
+            <div class="group" role="group" aria-label="Scroll the chart">
+              <button id="testEarlier">&#9664; Earlier</button>
+              <button id="testLater">Later &#9654;</button>
+              <button id="testLatest">Latest</button>
+            </div>
+            <input type="range" id="testSlider" step="1" aria-label="Where the chart ends in the history">
+            <span class="count" id="testRange"></span>
+          </div>
+        </div>
+      </div>
+      <div class="panel-title">GENERAL CHART PANEL</div>
+      <div class="chart" id="chart">
+        <canvas id="grid"></canvas>
+        <canvas id="gl"></canvas>
+        <canvas id="labels"></canvas>
+        <div class="waiting" id="waiting">Waiting for ticks from MT5...</div>
+        <div class="frame-bar" id="frameBar">Click to place the time frame at the mouse position</div>
+      </div>
+      <div class="status" id="status"></div>
+      <details class="test-only box-trades">
+        <summary id="boxTradesSummary">Trades in the box</summary>
+        <div id="boxTradesBody"></div>
+      </details>
+      <div id="message"></div>
+      <p class="note">The chart shows every tick MT5 recorded in the last 7 days, and adds new ticks live as MT5 receives them (checked 4 times a second). Dragging or zooming the chart stops following; press Follow live to jump back. The ticks are kept in memory only, nothing is saved, and nothing is sent to MT5.</p>
+      <p class="note">Line tool: press and drag from one point to another, and the line shows its price change, %, rows, time and rate. With Move: click a line to select it, drag its end dots to change it, Delete key removes it, Esc goes back to Move. Lines stay pinned to their time and price; they go when you clear them or close the page.</p>
+    </section>
+
+    <aside>
+      <div class="card" id="testCard">
+        <h2>XAU Trend Follow test</h2>
+        <p class="note" id="testName">The strategy runs on the hourly bars from MT5. Only its values are drawn.</p>
+        <div class="metrics" id="testStats"></div>
+        <details open>
+          <summary>Settings</summary>
+          <div id="testFields"></div>
+          <div class="test-buttons">
+            <button id="testRun">Run test</button>
+            <button id="testDefaults">Reset to defaults</button>
+          </div>
+        </details>
+        <details>
+          <summary>Validation results</summary>
+          <pre id="testValidation"></pre>
+        </details>
+        <details class="glossary">
+          <summary>What each line means</summary>
+          <p class="note">Times are your PC's time, like the chart's axis. The bars are hourly and come from MT5. The figures are worked out by box_payload in app.py.</p>
+          <dl id="glossaryList"></dl>
+        </details>
+        <div id="testMessage"></div>
+      </div>
+      <div class="card">
+        <h2>Latest</h2>
+        <div class="values" id="latest"></div>
+      </div>
+      <div class="card">
+        <h2>UT Bot</h2>
+        <div class="values" id="utValues"></div>
+      </div>
+      <div class="card ut2-only">
+        <h2>UT Bot 2</h2>
+        <div class="values" id="ut2Values"></div>
+      </div>
+      <div class="card">
+        <h2>Time frame</h2>
+        <div class="values" id="rangeValues"></div>
+      </div>
+      <div class="card only-panel3">
+        <h2>Volume profile</h2>
+        <div class="values" id="vpValues"></div>
+      </div>
+      <div class="card">
+        <details>
+          <summary>Shape styles</summary>
+          <div id="styles"></div>
+          <p class="note" id="saved">Changes are saved on this PC in live-lab/styles.json.</p>
+        </details>
+      </div>
+    </aside>
+  </div>
+  <footer class="page-foot">
+    <a href="/" target="_blank" rel="noopener">Project page: rules, parameters, history test and files</a>
+  </footer>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const signed = (value, decimals = 3) => (value > 0 ? '+' : '') + value.toFixed(decimals);
+const tone = value => value > 0 ? 'up' : value < 0 ? 'down' : 'flat';
+const clock = time => new Date(time).toLocaleTimeString([], { hour12: false });
+const stamp = time => new Date(time).toLocaleString([], { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+const MAX_SPAN = 8 * 24 * 3600;  // the widest the chart zooms out, in seconds
+const PERIOD_MS = { tick: 0, second: 1000, minute: 60000, hour: 3600000 };
+// How many ticks, seconds, minutes or hours make one row (and one candle). Change these numbers to change the buttons.
+const ROW_COUNTS = { tick: [1, 2, 5, 10, 25, 50, 100], second: [1, 2, 5, 10, 15, 30, 60], minute: [1, 2, 5, 10, 15, 30, 60], hour: [1, 2, 5, 10, 15, 30, 60] };
+const rowCount = { tick: 1, second: 1, minute: 1, hour: 1 };  // the chosen number per unit
+let chartType = 'line';  // 'line' or 'candles' (candles: panel 1 only)
+
+// ---------------------------------------------------------------------------
+// Shape styles. kind: line (thickness), box (outline and fill), point (dot size).
+// ---------------------------------------------------------------------------
+const STYLE_DEFAULTS = {
+  'price-line':   { label: 'Price line',           kind: 'line',  color: '#e3b341', opacity: 0.9, width: 1.5, fill: 0, visible: true },
+  'last-price':   { label: 'Last price dot',       kind: 'point', color: '#e3b341', opacity: 1,   width: 7,   fill: 0, visible: true },
+  'ruler-line':   { label: 'Your lines',           kind: 'line',  color: '#b388ff', opacity: 1,   width: 2,   fill: 0, visible: true },
+  'ruler-end':    { label: 'Your lines: end dots', kind: 'point', color: '#b388ff', opacity: 1,   width: 7,   fill: 0, visible: true },
+  'ut-long':      { label: 'UT Bot stop (long)',   kind: 'line',  color: '#3ecf8e', opacity: 0.85, width: 1.5, fill: 0, visible: true },
+  'ut-short':     { label: 'UT Bot stop (short)',  kind: 'line',  color: '#ff6b6b', opacity: 0.85, width: 1.5, fill: 0, visible: true },
+  'ut-buy':       { label: 'UT Bot buy signals',   kind: 'point', color: '#3ecf8e', opacity: 1,   width: 9,   fill: 0, visible: true },
+  'ut-sell':      { label: 'UT Bot sell signals',  kind: 'point', color: '#ff6b6b', opacity: 1,   width: 9,   fill: 0, visible: true },
+  'candle-up':    { label: 'Candles: up (wick)',   kind: 'line',  color: '#3ecf8e', opacity: 1,   width: 1,   fill: 0, visible: true },
+  'candle-down':  { label: 'Candles: down (wick)', kind: 'line',  color: '#ff6b6b', opacity: 1,   width: 1,   fill: 0, visible: true },
+  'ut2-long':     { label: 'UT Bot 2 stop (long)',  kind: 'line',  color: '#6cb6ff', opacity: 0.85, width: 1.5, fill: 0, visible: true },
+  'ut2-short':    { label: 'UT Bot 2 stop (short)', kind: 'line',  color: '#f78c3c', opacity: 0.85, width: 1.5, fill: 0, visible: true },
+  'ut2-buy':      { label: 'UT Bot 2 buy signals',  kind: 'point', color: '#6cb6ff', opacity: 1,   width: 9,   fill: 0, visible: true },
+  'ut2-sell':     { label: 'UT Bot 2 sell signals', kind: 'point', color: '#f78c3c', opacity: 1,   width: 9,   fill: 0, visible: true },
+  'xau-line':      { label: 'XAU test: strategy line',        kind: 'line',  color: '#b388ff', opacity: 0.9, width: 1.5, fill: 0, visible: true },
+  'xau-stop':      { label: 'XAU test: stop of a trade',      kind: 'line',  color: '#ff6b6b', opacity: 0.9, width: 1.5, fill: 0, visible: true },
+  'xau-open-stop': { label: 'XAU test: stop of the open trade', kind: 'line', color: '#e3b341', opacity: 0.9, width: 1.5, fill: 0, visible: true },
+  'xau-entry':     { label: 'XAU test: entry',                kind: 'point', color: '#e8ebef', opacity: 1,   width: 8,   fill: 0, visible: true },
+  'xau-win':       { label: 'XAU test: exit in profit',       kind: 'point', color: '#3ecf8e', opacity: 1,   width: 8,   fill: 0, visible: true },
+  'xau-loss':      { label: 'XAU test: exit in loss',         kind: 'point', color: '#ff6b6b', opacity: 1,   width: 8,   fill: 0, visible: true },
+  'xau-open':      { label: 'XAU test: open trade entry',     kind: 'point', color: '#e3b341', opacity: 1,   width: 10,  fill: 0, visible: true },
+};
+const styles = {};
+for (const [name, style] of Object.entries(STYLE_DEFAULTS)) styles[name] = { ...style };
+
+// ---------------------------------------------------------------------------
+// WebGL drawing.
+// ---------------------------------------------------------------------------
+const glCanvas = $('gl');
+const gl = glCanvas.getContext('webgl', { antialias: true, premultipliedAlpha: true, alpha: true });
+
+function program(vertexSource, fragmentSource) {
+  const make = (type, source) => {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+    return shader;
+  };
+  const result = gl.createProgram();
+  gl.attachShader(result, make(gl.VERTEX_SHADER, vertexSource));
+  gl.attachShader(result, make(gl.FRAGMENT_SHADER, fragmentSource));
+  gl.linkProgram(result);
+  if (!gl.getProgramParameter(result, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(result));
+  const where = {};
+  for (let i = 0; i < gl.getProgramParameter(result, gl.ACTIVE_UNIFORMS); i += 1) { const name = gl.getActiveUniform(result, i).name; where[name] = gl.getUniformLocation(result, name); }
+  for (let i = 0; i < gl.getProgramParameter(result, gl.ACTIVE_ATTRIBUTES); i += 1) { const name = gl.getActiveAttrib(result, i).name; where[name] = gl.getAttribLocation(result, name); }
+  return { id: result, where };
+}
+
+const VIEW_CODE = `
+  uniform vec4 view;   // left time, right time, low price, high price (shifted values)
+  uniform vec2 pixels; // drawing size in pixels
+  vec2 toPixels(vec2 point) {
+    return vec2((point.x - view.x) / (view.y - view.x) * pixels.x, (point.y - view.z) / (view.w - view.z) * pixels.y);
+  }
+  vec4 toScreen(vec2 pixel) { return vec4(pixel / pixels * 2.0 - 1.0, 0.0, 1.0); }
+`;
+// Thick lines: every segment is two triangles, pushed out sideways by half the thickness.
+const lineProgram = gl && program(`
+  attribute vec2 a; attribute vec2 b; attribute float side;
+  uniform float width;
+  ${VIEW_CODE}
+  void main() {
+    vec2 from = toPixels(a), to = toPixels(b);
+    vec2 along = to - from;
+    float size = length(along);
+    vec2 across = size > 0.0001 ? vec2(-along.y, along.x) / size : vec2(0.0);
+    gl_Position = toScreen(from + across * side * width * 0.5);
+  }`, `
+  precision mediump float;
+  uniform vec4 color;
+  void main() { gl_FragColor = vec4(color.rgb * color.a, color.a); }`);
+// Dots: round points of a fixed size in pixels.
+const pointProgram = gl && program(`
+  attribute vec2 a;
+  uniform float width;
+  ${VIEW_CODE}
+  void main() { gl_Position = toScreen(toPixels(a)); gl_PointSize = width; }`, `
+  precision mediump float;
+  uniform vec4 color;
+  void main() {
+    vec2 offset = gl_PointCoord - 0.5;
+    if (dot(offset, offset) > 0.25) discard;
+    gl_FragColor = vec4(color.rgb * color.a, color.a);
+  }`);
+
+// ---------------------------------------------------------------------------
+// Live data: ticks from the app, and rows for the chosen view.
+// ---------------------------------------------------------------------------
+let ticks = [];          // { time, bid }, the previous week, oldest first
+let currentView = 'tick';
+let data = null;         // { rows: [{ time, bid }], origin: { time, bid } }
+let dataChanged = false;
+let priceGeometry = {};
+let bodyGeometry = {};   // candle bodies, drawn with their own width
+let bodyWidth = 1;
+let motionGeometry = {};
+let view = null;         // { left, right } in seconds from data.origin
+let spanSeconds = 3600;  // the last hour at first, so live ticks are easy to see
+let following = true;
+
+// Rows already built, so a few new live ticks only extend them instead of rebuilding them all.
+// Each row keeps its open, high and low too, for candles; bid is the row's last (closing) bid.
+let rowsMade = null;  // { list, key, count, rows, filled }
+function rowsFor(list) {
+  const per = rowCount[currentView];
+  const size = PERIOD_MS[currentView] * per;
+  if (currentView === 'tick' && per === 1) return list;
+  const key = `${currentView}:${per}`;
+  const reuse = rowsMade && rowsMade.list === list && rowsMade.key === key && rowsMade.count <= list.length;
+  const rows = reuse ? rowsMade.rows : [];
+  let filled = reuse ? rowsMade.filled : 0;  // ticks in the last row, for rows of N ticks
+  for (let i = reuse ? rowsMade.count : 0; i < list.length; i += 1) {
+    const tick = list[i];
+    const last = rows[rows.length - 1];
+    const start = size ? Math.floor(tick.time / size) * size : tick.time;
+    if (last && (size ? last.time === start : filled < per)) {
+      last.bid = tick.bid;
+      if (tick.bid > last.high) last.high = tick.bid;
+      if (tick.bid < last.low) last.low = tick.bid;
+      filled += 1;
+    } else {
+      rows.push({ time: start, open: tick.bid, high: tick.bid, low: tick.bid, bid: tick.bid });
+      filled = 1;
+    }
+  }
+  rowsMade = { list, key, count: list.length, rows, filled };
+  return rows;
+}
+
+// ---------------------------------------------------------------------------
+// XAU Trend Follow test: the hourly bars from MT5 and the strategy's answer from /api/test.
+// The test view draws only those values: the bars, the strategy's line, and each trade's
+// stop, entry and exit. The live ticks are not drawn while the test view is on.
+// ---------------------------------------------------------------------------
+let testOn = true;          // the test view is showing (instead of the live ticks)
+let testBody = null;        // the last answer from /api/test
+// ---------------------------------------------------------------------------
+// The period on screen: a specified amount of time, from a button or typed with its unit.
+// The box on the chart is that long, and its stats are the trades that closed inside it.
+// ---------------------------------------------------------------------------
+const TEST_PERIODS = [
+  { key: 'h1', seconds: 3600, label: '1 hour' }, { key: 'h2', seconds: 7200, label: '2 hours' },
+  { key: 'h4', seconds: 14400, label: '4 hours' }, { key: 'h6', seconds: 21600, label: '6 hours' },
+  { key: 'h12', seconds: 43200, label: '12 hours' }, { key: 'd1', seconds: 86400, label: '1 day' },
+  { key: 'd2', seconds: 172800, label: '2 days' }, { key: 'd3', seconds: 259200, label: '3 days' },
+  { key: 'd5', seconds: 432000, label: '5 days' }, { key: 'd7', seconds: 604800, label: '7 days' },
+  { key: 'd10', seconds: 864000, label: '10 days' }, { key: 'd15', seconds: 1296000, label: '15 days' },
+  { key: 'd20', seconds: 1728000, label: '20 days' }, { key: 'd30', seconds: 2592000, label: '30 days' },
+  { key: 'all', seconds: Infinity, label: 'All history' },
+];
+let testPeriodKey = 'd7';        // the button chosen: its key, or 'own' for a typed amount
+let testPeriodSeconds = 604800;  // the period's length in seconds (Infinity for all history)
+let ownUnit = 'hours';           // the unit of a plain number typed in "Own amount"
+let boxTimer = null;             // the box's stats wait until the box stops moving
+let boxRequest = 0;              // the newest box request; older answers are dropped
+let testBoxEnd = null;           // where the box ends, in seconds from the first bar (null until the test loads)
+let testBoxStats = null;         // the last answer for the box, for its label
+let boxHit = null;               // the box's pixel edges from the last drawing, for dragging
+
+// The text of a period: "18 hours", "2 days", "90 minutes", or "All history".
+function periodText(seconds) {
+  if (seconds === Infinity) return 'All history';
+  if (seconds % 86400 === 0) return `${seconds / 86400} ${seconds === 86400 ? 'day' : 'days'}`;
+  if (seconds % 3600 === 0) return `${seconds / 3600} ${seconds === 3600 ? 'hour' : 'hours'}`;
+  return `${Math.round(seconds / 60)} minutes`;
+}
+
+// Makes the period buttons, shortest first.
+function buildPeriodButtons() {
+  const group = $('testWindows');
+  group.replaceChildren();
+  for (const p of TEST_PERIODS) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.period = p.key;
+    button.textContent = p.label;
+    group.append(button);
+  }
+  highlightPeriod();
+}
+
+function highlightPeriod() {
+  document.querySelectorAll('[data-period]').forEach(button => button.classList.toggle('on', button.dataset.period === testPeriodKey));
+  document.querySelectorAll('[data-own-unit]').forEach(button => button.classList.toggle('on', button.dataset.ownUnit === ownUnit));
+}
+
+// Shows a period: from a button (its key), or typed (key 'own'). The box takes that length and keeps its end.
+function choosePeriod(key, seconds) {
+  testPeriodKey = key;
+  testPeriodSeconds = seconds;
+  highlightPeriod();
+  if (testBody && testOn && data) {
+    setBoxEnd(testBoxEnd === null ? shiftX(data.rows[data.rows.length - 1].time) : testBoxEnd);
+    revealBox();
+  }
+  needsDraw = true;
+  refreshBoxStats();
+}
+
+// Reads a typed amount: "18" (in the unit chosen), "2d", "36 hours", "90 min". Returns { seconds } or { error }.
+function readOwnPeriod(text) {
+  const match = text.trim().toLowerCase().match(/^(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|days?|d|minutes?|mins?|min|m)?$/);
+  if (!match) return { error: 'Type a number, for example 18, 2d or 90 min.' };
+  const unit = !match[2] ? ownUnit : match[2][0] === 'h' ? 'hours' : match[2][0] === 'd' ? 'days' : 'minutes';
+  const seconds = Number(match[1]) * { minutes: 60, hours: 3600, days: 86400 }[unit];
+  if (seconds < 3600) return { error: 'The period must be at least 1 hour, because the bars are hourly.' };
+  const whole = shiftX(data.rows[data.rows.length - 1].time);
+  if (seconds > whole) return { error: `The period can be at most the whole history, ${Math.floor(whole / 86400)} days.` };
+  return { seconds };
+}
+
+function applyOwnPeriod() {
+  if (!testBody || !data) return;
+  const result = readOwnPeriod($('testPeriodInput').value);
+  $('testPeriodError').textContent = result.error || '';
+  if (!result.error) choosePeriod('own', result.seconds);
+}
+
+// The box's stats are counted by refreshBoxStats, below.
+
+// The box: a stretch of time as long as the period, drawn on the chart. The trades that closed inside it are the test's evaluation.
+// Its width is the period. Dragging it along the chart, or the scroll buttons, moves its place only.
+function boxRange() {
+  const whole = shiftX(data.rows[data.rows.length - 1].time);
+  const width = testLengthSeconds();
+  if (width === Infinity) return { start: 0, end: whole };
+  return { start: testBoxEnd - width, end: testBoxEnd };
+}
+
+// Moves the box's end, within the data. The box is never shorter than the period.
+function setBoxEnd(seconds) {
+  if (!data) return;
+  const whole = shiftX(data.rows[data.rows.length - 1].time);
+  const width = testLengthSeconds();
+  const hour = Math.round(seconds / 3600) * 3600;  // the box ends on a whole hour, like the bars
+  testBoxEnd = width === Infinity ? whole : Math.min(Math.max(hour, width), whole);
+  needsDraw = true;
+  scheduleBoxStats();
+}
+
+// Whether the whole box is on screen.
+function boxInView() {
+  const r = boxRange();
+  return r.start >= view.left && r.end <= view.right;
+}
+
+// Shows the box with chart on both sides of it (1.5 box widths each), or the whole history for All history.
+function revealBox() {
+  if (!data || testBoxEnd === null) return;
+  const whole = shiftX(data.rows[data.rows.length - 1].time);
+  if (testLengthSeconds() === Infinity) { view = { left: 0, right: whole }; needsDraw = true; return; }
+  const r = boxRange();
+  const margin = (r.end - r.start) * 1.5;
+  let left = r.start - margin, right = r.end + margin;
+  if (left < 0) { right = Math.min(whole, right - left); left = 0; }
+  if (right > whole) { left = Math.max(0, left - (right - whole)); right = whole; }
+  view = { left, right };
+  needsDraw = true;
+}
+
+// The stats wait until the box stops moving, so a drag asks the server once it is still.
+function scheduleBoxStats() {
+  clearTimeout(boxTimer);
+  boxTimer = setTimeout(refreshBoxStats, 180);
+}
+
+// The box's stats from the server: the trades that closed inside it, the largest drop inside it, and the trades open at its end.
+async function refreshBoxStats() {
+  if (!testBody || !data || testBoxEnd === null) return;
+  const request = ++boxRequest;
+  const r = boxRange();
+  try {
+    const response = await fetch('/api/box', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from_ms: Math.round(data.origin.time + r.start * 1000), to_ms: Math.round(data.origin.time + r.end * 1000) }) });
+    const answer = await response.json();
+    if (!response.ok) throw new Error(answer.error || 'The box could not be counted.');
+    if (request !== boxRequest) return;
+    testBoxStats = answer;
+    showTestStats(answer);
+    showBoxTrades(answer);
+    needsDraw = true;
+  } catch (error) {
+    if (request === boxRequest) $('testMessage').textContent = error.message || 'The box could not be counted.';
+  }
+}
+
+// Draws the box behind the candles, with its stats in a label along the top.
+function drawTestBox(x, plotWidth, plotHeight) {
+  const r = boxRange();
+  const left = Math.max(0, x(r.start));
+  const right = Math.min(plotWidth, Math.max(x(r.end), left + 3));
+  boxHit = { left: left - 6, right: right + 6 };
+  pen.fillStyle = 'rgba(108, 182, 255, 0.14)';
+  pen.fillRect(left, 0, right - left, plotHeight);
+  pen.strokeStyle = '#6cb6ff';
+  pen.lineWidth = 1;
+  pen.strokeRect(left + 0.5, 0.5, Math.max(right - left - 1, 2), plotHeight - 1);
+  const s = testBoxStats;
+  const winRate = s && s.closed.win_rate !== null ? `${s.closed.win_rate}%` : '-';
+  const text = s
+    ? `${periodText(testPeriodSeconds)}  |  ${s.closed.trades} trades  |  win ${winRate}  |  net ${signed(s.closed.net, 2)}  |  drop ${signed(s.drawdown.points, 1)}`
+    : `${periodText(testPeriodSeconds)}  |  counting...`;
+  labelPen.font = '12px ui-monospace, Consolas, monospace';
+  labelPen.textBaseline = 'top';
+  labelPen.textAlign = 'left';
+  const labelWidth = labelPen.measureText(text).width + 12;
+  const at = Math.min(Math.max(left + 4, 4), Math.max(4, plotWidth - labelWidth - 4));
+  labelPen.fillStyle = 'rgba(15, 18, 22, 0.85)';
+  labelPen.fillRect(at, 4, labelWidth, 18);
+  labelPen.fillStyle = '#e8ebef';
+  labelPen.fillText(text, at + 6, 8);
+}
+
+// The trades as a table under the chart: those that closed inside the box, then any still open when it ended.
+function showBoxTrades(answer) {
+  const box = $('boxTradesBody');
+  box.replaceChildren();
+  const open = answer.still_open.length;
+  const listed = answer.trades.length < answer.closed.trades ? ` (first ${answer.trades.length} listed)` : '';
+  $('boxTradesSummary').textContent = `Trades in the box: ${answer.closed.trades} closed${listed}${open ? `, ${open} open when it ended` : ''}`;
+  const rows = [...answer.trades.map(t => ({ t, still: false })), ...answer.still_open.map(t => ({ t, still: t[3] === null }))];
+  if (!rows.length) { box.textContent = 'No trade closed inside this box.'; return; }
+  const table = document.createElement('table');
+  table.className = 'box-table';
+  const head = table.insertRow();
+  for (const label of ['Entry', 'Entry price', 'Exit', 'Exit price', 'Points', 'Reason']) {
+    const th = document.createElement('th');
+    th.textContent = label;
+    head.append(th);
+  }
+  for (const { t, still } of rows) {
+    const [entryMs, entry, , exitMs, exit, reason, side] = t;
+    const points = still ? null : side * (exit - entry);
+    const cells = [stamp(entryMs), entry.toFixed(2), still ? 'open' : stamp(exitMs), still ? '-' : exit.toFixed(2), points === null ? '-' : signed(points, 2), still ? 'open when the box ends' : reason];
+    const row = table.insertRow();
+    cells.forEach((text, i) => {
+      const cell = row.insertCell();
+      cell.textContent = text;
+      if (i === 4 && points !== null) cell.className = tone(points);
+    });
+  }
+  box.append(table);
+}
+let testGeometry = {};      // the strategy's line, stops and trade dots (built once per run)
+let testFieldsMade = false;
+
+// The hourly bars as rows: time in ms, open, high, low, and the close as the bid.
+function testRows() {
+  const h = testBody.h1;
+  const rows = new Array(h.time.length);
+  for (let i = 0; i < h.time.length; i += 1) {
+    rows[i] = { time: h.time[i] * 1000, open: h.open[i], high: h.high[i], low: h.low[i], bid: h.close[i] };
+  }
+  return rows;
+}
+
+// Sets the chart's data from the last test (the origin is the first bar), then builds its shapes.
+function setTestData() {
+  const rows = testRows();
+  data = { rows, origin: { time: rows[0].time, bid: rows[0].bid } };
+  freeGeometry(testGeometry);
+  testGeometry = buildGeometry(testShapes());
+}
+
+// The strategy's line, and each trade's stop from entry to exit with its entry and exit dots.
+// Times are in ms, like the bars. A closed trade is [entry ms, entry, stop, exit ms, exit, reason, side].
+function testShapes() {
+  const shapes = [];
+  for (const line of testBody.lines) {
+    const points = [];
+    for (let i = 0; i < line.time.length; i += 1) {
+      if (Number.isFinite(line.values[i])) points.push([line.time[i] * 1000, line.values[i]]);
+    }
+    shapes.push({ kind: 'path', style: 'xau-line', points });
+  }
+  const trades = testBody.trades.map(([entry, price, stop, exit, exitPrice, reason, side]) => ({ entry, price, stop, exit, exitPrice, side, open: false }));
+  if (testBody.open) {
+    const o = testBody.open;
+    trades.push({ entry: o.entry_ms, price: o.entry, stop: o.stop, exit: data.rows[data.rows.length - 1].time, exitPrice: null, side: o.side, open: true });
+  }
+  for (const t of trades) {
+    shapes.push({ kind: 'line', style: t.open ? 'xau-open-stop' : 'xau-stop', a: [t.entry, t.stop], b: [t.exit, t.stop] });
+    shapes.push({ kind: 'point', style: t.open ? 'xau-open' : 'xau-entry', a: [t.entry, t.price] });
+    if (!t.open) {
+      const points = t.side * (t.exitPrice - t.price);
+      shapes.push({ kind: 'point', style: points >= 0 ? 'xau-win' : 'xau-loss', a: [t.exit, t.exitPrice] });
+    }
+  }
+  return shapes;
+}
+
+// The length of the period on screen, in seconds (Infinity for all history).
+function testLengthSeconds() { return testPeriodSeconds; }
+
+// Puts the box on the newest bars (or, with keepEnd, where it already is) and shows it with chart around it.
+function applyTestWindow(keepEnd) {
+  if (!data) return;
+  if (!keepEnd || testBoxEnd === null) testBoxEnd = shiftX(data.rows[data.rows.length - 1].time);
+  setBoxEnd(testBoxEnd);
+  revealBox();
+}
+
+// Moves the box one period earlier (-1) or later (+1), or to the newest bars ('latest'). The view follows if the box leaves it.
+function scrollTest(step) {
+  if (!data || testBoxEnd === null || testLengthSeconds() === Infinity) return;
+  if (step === 'latest') setBoxEnd(shiftX(data.rows[data.rows.length - 1].time));
+  else setBoxEnd(testBoxEnd + step * testLengthSeconds());
+  if (!boxInView()) revealBox();
+}
+
+// Keeps the slider, the scroll buttons and the box's dates in step with the box. Called on every drawing.
+function syncTestControls() {
+  if (testBoxEnd === null) return;
+  const length = testLengthSeconds();
+  const slider = $('testSlider');
+  const allHistory = length === Infinity;
+  slider.disabled = allHistory;
+  for (const id of ['testEarlier', 'testLater', 'testLatest']) $(id).disabled = allHistory;
+  if (!allHistory) {
+    const low = indexAtSeconds(length), high = data.rows.length - 1;
+    slider.min = low; slider.max = high;
+    slider.value = Math.min(Math.max(indexAtSeconds(testBoxEnd), low), high);
+  }
+  const r = boxRange();
+  $('testRange').textContent = `Box: ${stamp(data.origin.time + r.start * 1000)} to ${stamp(data.origin.time + r.end * 1000)}`;
+}
+
+// What each line of the box's stats means. Shown as tooltips, and in the glossary under the stats.
+const BOX_TERMS = [
+  ['Box', 'The stretch of time on the chart, as long as the period. Only what happens inside it is counted.'],
+  ['Trades entered', 'Trades whose entry bar is inside the box, split into buys and sells. This XAU strategy only buys.'],
+  ['Won / lost (closed)', 'Closed trades whose exit is inside the box. A win is more than 0 points; a loss is 0 points or less.'],
+  ['Win rate (closed)', 'Wins divided by closed trades, in percent.'],
+  ['Profit factor (closed)', 'Gross profit divided by gross loss. With no losses it shows "no losses".'],
+  ['Net points (closed)', 'The points of the closed trades added up. Each trade is side x (exit price - entry price); 1 point = $1 per ounce.'],
+  ['Gross profit / gross loss', 'The points of the winning trades added up, and the points of the losing trades added up.'],
+  ['Average per closed trade', 'Net points divided by the closed trades.'],
+  ['Exits', 'How the closed trades ended: stop (the stop price was hit), target (the target was hit), time exit (the time limit was reached).'],
+  ['Max drawdown (bar by bar)', "The largest fall of equity from a high point, checked at every hourly bar. Equity = points of the closed trades + points of the open trades at that bar's close. The dates are the high bar and the low bar of that fall."],
+  ['Equity at the end (closed and open)', "The points at the box's last bar: the closed trades' points plus the open trades' points at that bar's close."],
+  ['Still open when the box ends', 'Trades entered before the box ends that had not exited by then. They are in the trades table.'],
+  ['Price: first open to last close', "The first hourly bar's open and the last bar's close inside the box, and the change between them in percent."],
+  ['Period high / low', 'The highest high and the lowest low of the hourly bars inside the box.'],
+  ['Bars in the box', 'How many hourly bars are inside the box.'],
+  ['Out-of-sample (whole history)', 'Trades entered on or after 1 January 2024. These are the validation numbers, for the whole history.'],
+  ['Whole history', 'All closed trades of the test, for comparison with the validation results.'],
+];
+
+// A date and time as "2026-11-20 21:00", in the PC's time like the chart's axis.
+function fullStamp(ms) {
+  const d = new Date(ms);
+  const two = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
+// The glossary under the stats: each line's name and what it means.
+function buildGlossary() {
+  const list = $('glossaryList');
+  list.replaceChildren();
+  for (const [name, text] of BOX_TERMS) {
+    const term = document.createElement('dt');
+    term.textContent = name;
+    const meaning = document.createElement('dd');
+    meaning.textContent = text;
+    list.append(term, meaning);
+  }
+}
+
+// The box's figures, one line each. answer is the server's answer for the box on screen.
+function showTestStats(answer) {
+  if (!answer) return;
+  const box = $('testStats');
+  box.replaceChildren();
+  const metric = (name, value, cls) => {
+    const row = document.createElement('div');
+    row.className = 'metric';
+    row.title = (BOX_TERMS.find(([term]) => term === name) || [])[1] || '';
+    const label = document.createElement('span');
+    label.className = 'metric-name';
+    label.textContent = name;
+    const figure = document.createElement('strong');
+    figure.className = `metric-value${cls ? ` ${cls}` : ''}`;
+    figure.textContent = value;
+    row.append(label, figure);
+    box.append(row);
+  };
+  const factor = stats => (stats.profit_factor === null ? (stats.trades ? 'no losses' : '-') : stats.profit_factor.toFixed(2));
+  const c = answer.closed, e = answer.entered, d = answer.drawdown, q = answer.equity_end, p = answer.price;
+  const oos = testBody.stats.out_of_sample_closed, all = testBody.stats.all_closed;
+  const period = testPeriodSeconds === Infinity ? 'All history' : `Last ${periodText(testPeriodSeconds)}`;
+  metric('Box', `${period}: ${fullStamp(answer.from_ms)} to ${fullStamp(answer.to_ms)}`);
+  metric('Trades entered', `${e.trades} (buys ${e.buys}, sells ${e.sells})`);
+  metric('Won / lost (closed)', `${c.won} / ${c.lost}`);
+  metric('Win rate (closed)', c.win_rate === null ? '-' : `${c.win_rate.toFixed(1)}%`);
+  metric('Profit factor (closed)', factor(c));
+  metric('Net points (closed)', signed(c.net, 2), tone(c.net));
+  metric('Gross profit / gross loss', `${signed(c.gross_win, 2)} / -${c.gross_loss.toFixed(2)}`);
+  metric('Average per closed trade', c.average === null ? '-' : signed(c.average, 2), c.average === null ? '' : tone(c.average));
+  metric('Exits', `target ${c.exits.target || 0}, stop ${c.exits.stop || 0}, time exit ${c.exits['time exit'] || 0}`);
+  metric('Max drawdown (bar by bar)', d.from_ms === null ? `${signed(d.points, 2)} points` : `${signed(d.points, 2)} points, from ${fullStamp(d.from_ms)} to ${fullStamp(d.to_ms)}`, 'down');
+  metric('Equity at the end (closed and open)', signed(q.points, 2), tone(q.points));
+  metric('Still open when the box ends', String(answer.still_open.length));
+  metric('Price: first open to last close', `${p.first_open.toFixed(3)} to ${p.last_close.toFixed(3)} (${p.change_pct === null ? '-' : `${signed(p.change_pct, 2)}%`})`);
+  metric('Period high / low', `${p.high.toFixed(3)} / ${p.low.toFixed(3)}`);
+  metric('Bars in the box', String(answer.bars));
+  metric('Out-of-sample (whole history)', `${oos.trades} trades, profit factor ${factor(oos)}`);
+  metric('Whole history', `${all.trades} closed, net ${signed(all.net, 2)}`);
+}
+
+function buildTestFields() {
+  const box = $('testFields');
+  box.replaceChildren();
+  for (const p of testBody.params_info) {
+    const label = document.createElement('label');
+    label.className = 'field';
+    label.textContent = `${p.label} (${p.min} to ${p.max})`;
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.id = 'tp_' + p.key;
+    input.min = p.min; input.max = p.max; input.step = p.step;
+    label.append(input);
+    box.append(label);
+  }
+  testFieldsMade = true;
+}
+
+// Shows the values the test used in the settings boxes.
+function showTestFields() {
+  if (!testFieldsMade) buildTestFields();
+  for (const p of testBody.params_info) $('tp_' + p.key).value = testBody.params[p.key];
+}
+
+function readTestFields() {
+  const params = {};
+  for (const p of testBody.params_info) params[p.key] = Number($('tp_' + p.key).value);
+  return params;
+}
+
+// Runs the strategy on the MT5 bars with these settings (the saved ones when none are given).
+async function loadTest(params) {
+  $('testMessage').textContent = 'Running the strategy on the MT5 hourly bars...';
+  if (testOn && !data) $('waiting').textContent = 'Running the XAU test on the hourly bars from MT5...';
+  try {
+    const response = await fetch('/api/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ params: params || {} }) });
+    const answer = await response.json();
+    if (!response.ok) throw new Error(answer.error || 'The test could not run.');
+    testBody = answer;
+    $('testName').textContent = `${answer.strategy.name} on ${answer.symbol}, hourly bars from MT5. Hover a line to see what it means, or open "What each line means".`;
+    $('testValidation').textContent = answer.validation;
+    showTestFields();
+    refreshBoxStats();
+    if (testOn) {
+      setTestData();
+      applyTestWindow(true);
+      dataChanged = false;
+    }
+    $('testMessage').textContent = '';
+  } catch (error) {
+    const text = error.message || 'The test could not run.';
+    $('testMessage').textContent = text;
+    if (/still loading/.test(text)) setTimeout(() => { if (testOn) loadTest(params); }, 3000);
+  }
+}
+
+// Shows the XAU test (true) or the live ticks (false).
+function setTestMode(on) {
+  testOn = on;
+  document.body.classList.toggle('test-view', on);
+  document.querySelectorAll('[data-mode]').forEach(button => button.classList.toggle('on', (button.dataset.mode === 'test') === on));
+  if (on) {
+    chartType = 'candles';
+    document.querySelectorAll('[data-chart]').forEach(button => button.classList.toggle('on', button.dataset.chart === 'candles'));
+    following = false;
+    if (testBody) { setTestData(); applyTestWindow(); } else loadTest();
+  } else {
+    following = true;
+    view = null;
+    dataChanged = true;
+  }
+  needsDraw = true;
+}
+
+// The period buttons and the typed amount are set up in the controls below (choosePeriod).
+
+// Times and prices are shifted to start near 0 so the graphics card keeps them exact.
+const shiftX = time => (time - data.origin.time) / 1000;
+const shiftY = price => price - data.origin.bid;
+
+function refreshRows() {
+  dataChanged = false;
+  if (testOn) {  // the XAU test keeps its own bars; put them back if a live update cleared them
+    if (testBody && (!data || !view)) { setTestData(); applyTestWindow(true); }
+    return;
+  }
+  if (!ticks.length) { data = null; return; }
+  const rows = rowsFor(ticks);
+  const origin = { time: rows[0].time, bid: rows[0].bid };
+  if (data && view) {  // keep the same time on screen when the oldest row changes
+    const moved = (origin.time - data.origin.time) / 1000;
+    view = { left: view.left - moved, right: view.right - moved };
+  }
+  data = { rows, origin };
+}
+
+// The first row at or after this many seconds from the first tick (rows are in time order).
+function indexAtSeconds(seconds) {
+  const rows = data.rows;
+  let low = 0, high = rows.length;
+  while (low < high) { const middle = (low + high) >> 1; if (shiftX(rows[middle].time) < seconds) low = middle + 1; else high = middle; }
+  return low;
+}
+
+// The points to draw for the view: every row when there are few, otherwise the highest and
+// lowest row in each pixel column, so a whole week draws as quickly as a few minutes.
+function visiblePoints(plotWidth) {
+  const rows = data.rows;
+  const first = Math.max(indexAtSeconds(view.left) - 1, 0);
+  const end = Math.min(indexAtSeconds(view.right) + 1, rows.length);
+  const points = [];
+  if (end - first <= plotWidth * 4) {
+    for (let i = first; i < end; i += 1) points.push([rows[i].time, rows[i].bid]);
+    return points;
+  }
+  const columns = Math.max(1, Math.floor(plotWidth));
+  const span = view.right - view.left;
+  let column = -1, low = -1, high = -1;
+  const add = index => {
+    if (!points.length || points[points.length - 1][0] !== rows[index].time) points.push([rows[index].time, rows[index].bid]);
+  };
+  const flush = () => {
+    if (low < 0) return;
+    if (low <= high) { add(low); add(high); } else { add(high); add(low); }
+  };
+  for (let i = first; i < end; i += 1) {
+    const place = Math.min(columns - 1, Math.max(0, Math.floor((shiftX(rows[i].time) - view.left) / span * columns)));
+    if (place !== column) { flush(); column = place; low = high = i; continue; }
+    if (rows[i].bid < rows[low].bid) low = i;
+    if (rows[i].bid > rows[high].bid) high = i;
+  }
+  flush();
+  return points;
+}
+
+// Candles in view: open, high, low and close of each row. When more are in view than fit
+// (3 px each), neighbouring candles merge into one, so a whole week still draws quickly.
+function visibleCandles(plotWidth) {
+  const rows = data.rows;
+  const first = Math.max(indexAtSeconds(view.left) - 1, 0);
+  const end = Math.min(indexAtSeconds(view.right) + 1, rows.length);
+  const candle = i => {
+    const row = rows[i];
+    const open = row.open !== undefined ? row.open : (i ? rows[i - 1].bid : row.bid);  // single ticks open at the tick before
+    return { time: row.time, open, high: Math.max(row.high !== undefined ? row.high : row.bid, open), low: Math.min(row.low !== undefined ? row.low : row.bid, open), close: row.bid };
+  };
+  const most = Math.max(1, Math.floor(plotWidth / 3));
+  const list = [];
+  if (end - first <= most) {
+    for (let i = first; i < end; i += 1) list.push(candle(i));
+    return list;
+  }
+  const span = view.right - view.left;
+  let column = null;
+  for (let i = first; i < end; i += 1) {
+    const next = candle(i);
+    const place = Math.floor((shiftX(next.time) - view.left) / span * most);
+    const last = list[list.length - 1];
+    if (last && place === column) {
+      if (next.high > last.high) last.high = next.high;
+      if (next.low < last.low) last.low = next.low;
+      last.close = next.close;
+    } else {
+      list.push(next);
+      column = place;
+    }
+  }
+  return list;
+}
+
+// Wicks (thin lines from low to high) and bodies (thick lines from open to close), green when
+// the close is at or above the open, red when below. The body width follows the candle spacing.
+function candleGeometry(candles, x, pricePerPixel) {
+  const gaps = [];
+  for (let i = 1; i < candles.length; i += 1) gaps.push(x(shiftX(candles[i].time)) - x(shiftX(candles[i - 1].time)));
+  gaps.sort((p, q) => p - q);
+  const spacing = gaps.length ? gaps[gaps.length >> 1] : 12;
+  const width = Math.min(Math.max(spacing * 0.7, 1), 30);
+  const wicks = [], bodies = [];
+  for (const c of candles) {
+    const style = c.close >= c.open ? 'candle-up' : 'candle-down';
+    wicks.push({ kind: 'line', style, a: [c.time, c.low], b: [c.time, c.high] });
+    let top = Math.max(c.open, c.close), bottom = Math.min(c.open, c.close);
+    if (top - bottom < pricePerPixel) { const middle = (top + bottom) / 2; top = middle + pricePerPixel / 2; bottom = middle - pricePerPixel / 2; }  // at least 1 px tall
+    bodies.push({ kind: 'line', style, a: [c.time, bottom], b: [c.time, top] });
+  }
+  return { wicks: buildGeometry(wicks), bodies: buildGeometry(bodies), width };
+}
+
+function freeGeometry(geometry) {
+  for (const parts of Object.values(geometry)) for (const part of Object.values(parts)) gl.deleteBuffer(part.buffer);
+}
+
+function buildGeometry(shapes) {
+  const lists = {};
+  const listFor = name => lists[name] || (lists[name] = { lines: [], fills: [], points: [] });
+  const segment = (list, a, b) => {
+    const [ax, ay, bx, by] = [shiftX(a[0]), shiftY(a[1]), shiftX(b[0]), shiftY(b[1])];
+    list.push(ax, ay, bx, by, 1, ax, ay, bx, by, -1, bx, by, ax, ay, -1,
+              ax, ay, bx, by, -1, bx, by, ax, ay, 1, bx, by, ax, ay, -1);
+  };
+  for (const shape of shapes) {
+    if (!styles[shape.style]) continue;
+    const list = listFor(shape.style);
+    if (shape.kind === 'path') {
+      for (let i = 1; i < shape.points.length; i += 1) segment(list.lines, shape.points[i - 1], shape.points[i]);
+    } else if (shape.kind === 'line') {
+      segment(list.lines, shape.a, shape.b);
+    } else if (shape.kind === 'point') {
+      list.points.push(shiftX(shape.a[0]), shiftY(shape.a[1]));
+    }
+  }
+  const geometry = {};
+  for (const [name, list] of Object.entries(lists)) {
+    geometry[name] = {};
+    for (const [part, values] of Object.entries(list)) {
+      if (!values.length) continue;
+      const buffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(values), gl.STATIC_DRAW);
+      geometry[name][part] = { buffer, count: values.length / (part === 'points' ? 2 : 5) };
+    }
+  }
+  return geometry;
+}
+
+// Shapes rebuilt each drawing: the last price dot and your lines.
+function motionShapes() {
+  const last = data.rows[data.rows.length - 1];
+  const shapes = [{ kind: 'point', style: 'last-price', a: [last.time, last.bid] }];
+  for (const line of lines) {
+    shapes.push({ kind: 'line', style: 'ruler-line', a: line.a, b: line.b });
+    shapes.push({ kind: 'point', style: 'ruler-end', a: line.a });
+    shapes.push({ kind: 'point', style: 'ruler-end', a: line.b });
+  }
+  return shapes;
+}
+
+function colorOf(style, alpha) {
+  const value = parseInt(style.color.slice(1), 16);
+  return [(value >> 16 & 255) / 255, (value >> 8 & 255) / 255, (value & 255) / 255, alpha];
+}
+
+// ---------------------------------------------------------------------------
+// Grid and scales (normal 2D drawing behind the WebGL layer), then the shapes.
+// ---------------------------------------------------------------------------
+const gridCanvas = $('grid');
+const pen = gridCanvas.getContext('2d');
+const labelCanvas = $('labels');
+const labelPen = labelCanvas.getContext('2d');
+const RIGHT = 76, BOTTOM = 26;
+
+function niceStep(range, count) {
+  const rough = range / count;
+  const power = Math.pow(10, Math.floor(Math.log10(rough)));
+  const scaled = rough / power;
+  return (scaled < 1.5 ? 1 : scaled < 3 ? 2 : scaled < 7 ? 5 : 10) * power;
+}
+
+function priceRange(points) {
+  let low = Infinity, high = -Infinity;
+  for (const [, bid] of points) { if (bid < low) low = bid; if (bid > high) high = bid; }
+  if (low === Infinity) { low = data.origin.bid - 1; high = data.origin.bid + 1; }
+  const padding = Math.max((high - low) * 0.08, 0.01);
+  return { low: low - padding, high: high + padding };
+}
+
+function drawGeometry(geometry, part, ratio, width) {  // width: pixels, instead of the style's
+  const shader = part === 'points' ? pointProgram : lineProgram;
+  const w = shader.where;
+  for (const [name, parts] of Object.entries(geometry)) {
+    const style = styles[name], piece = parts[part];
+    if (!piece || !style.visible) continue;
+    const alpha = part === 'fills' ? style.opacity * style.fill : style.opacity;
+    if (alpha <= 0) continue;
+    gl.uniform4fv(w.color, colorOf(style, alpha));
+    gl.uniform1f(w.width, (width === undefined ? style.width : width) * ratio);
+    gl.bindBuffer(gl.ARRAY_BUFFER, piece.buffer);
+    if (part === 'points') {
+      gl.enableVertexAttribArray(w.a);
+      gl.vertexAttribPointer(w.a, 2, gl.FLOAT, false, 8, 0);
+      gl.drawArrays(gl.POINTS, 0, piece.count);
+    } else {
+      gl.enableVertexAttribArray(w.a); gl.vertexAttribPointer(w.a, 2, gl.FLOAT, false, 20, 0);
+      gl.enableVertexAttribArray(w.b); gl.vertexAttribPointer(w.b, 2, gl.FLOAT, false, 20, 8);
+      gl.enableVertexAttribArray(w.side); gl.vertexAttribPointer(w.side, 1, gl.FLOAT, false, 20, 16);
+      gl.drawArrays(gl.TRIANGLES, 0, piece.count);
+      gl.disableVertexAttribArray(w.b); gl.disableVertexAttribArray(w.side);
+    }
+  }
+}
+
+function followLive() {
+  if (!following || !data || testOn) return;
+  const newest = shiftX(data.rows[data.rows.length - 1].time);
+  const margin = spanSeconds * 0.04;
+  view = { left: newest + margin - spanSeconds, right: newest + margin };
+}
+
+// ---------------------------------------------------------------------------
+// Time frame: a window of a set length that slides through the loaded data, with
+// the highest and lowest bid inside it.
+// ---------------------------------------------------------------------------
+// presets: the quick buttons. Change these numbers to change the buttons.
+const RANGE_UNITS = {
+  seconds: { label: 'Seconds', size: 1, presets: [5, 10, 15, 30, 45] },
+  minutes: { label: 'Minutes', size: 60, presets: [1, 2, 3, 5, 10, 15, 30, 45] },
+  hours: { label: 'Hours', size: 3600, presets: [1, 2, 3, 5, 10, 15, 30, 45] },
+  days: { label: 'Days', size: 86400, presets: [1, 2, 3, 5] },
+};
+// Words that can follow a typed number, such as 90s, 7 min or 2 hours.
+const UNIT_WORDS = {
+  seconds: ['s', 'sec', 'secs', 'second', 'seconds'],
+  minutes: ['m', 'min', 'mins', 'minute', 'minutes'],
+  hours: ['h', 'hr', 'hrs', 'hour', 'hours'],
+  days: ['d', 'day', 'days'],
+};
+let frameHit = null;     // the rectangle's pixel edges and start, from the last drawing
+
+function frameText(unitName, value) {  // "5 minutes", "1 hour"
+  const unit = RANGE_UNITS[unitName];
+  return `${value} ${value === 1 ? unit.label.slice(0, -1).toLowerCase() : unit.label.toLowerCase()}`;
+}
+
+// Reads a typed time frame: "7" (in the unit shown), or "90s", "7 min", "2 hours", "1d".
+// Returns { unit, amount } when it is valid, otherwise { error }.
+function readFrame(text, defaultUnit) {
+  const match = /^\s*(\d+)\s*([a-z]*)\s*$/i.exec(text);
+  if (!match) return { error: 'Type a whole number, optionally with s, min, h or d: 7, 90s, 2h or 1d.' };
+  const amount = Number(match[1]);
+  const word = match[2].toLowerCase();
+  const unit = word ? Object.keys(UNIT_WORDS).find(name => UNIT_WORDS[name].includes(word)) : defaultUnit;
+  if (!unit) return { error: `"${match[2]}" is not a unit. Use s, min, h or d.` };
+  const seconds = amount * RANGE_UNITS[unit].size;
+  if (seconds < 1 || seconds > MAX_SPAN) return { error: 'The time frame must be from 1 second to 8 days.' };
+  return { unit, amount };
+}
+
+// Draws the window as a shaded band, with the highest and lowest bid as lines.
+function drawTimeFrame(range, x, y, plotWidth, plotHeight) {
+  if (!range) { frameHit = null; return; }
+  const left = x(range.start), right = x(range.end);
+  // The grab area is at least 12 px wide, so a short frame can still be caught when zoomed out.
+  const middle = (left + right) / 2;
+  frameHit = { left: Math.min(left, middle - 6), right: Math.max(right, middle + 6), start: range.start };
+  pen.fillStyle = 'rgba(108, 182, 255, 0.10)';
+  pen.fillRect(Math.max(0, left), 0, Math.min(plotWidth, right) - Math.max(0, left), plotHeight);
+  pen.strokeStyle = 'rgba(108, 182, 255, 0.55)';
+  pen.lineWidth = 1;
+  pen.setLineDash([]);
+  pen.strokeRect(left + 0.5, 0.5, right - left - 1, plotHeight - 1);
+  pen.font = '600 12px ui-monospace, Consolas, monospace';
+  pen.lineWidth = 1;
+  pen.setLineDash([5, 4]);
+  for (const [row, color, baseline, label] of [[range.high, '#3ecf8e', 'bottom', 'High'], [range.low, '#ff6b6b', 'top', 'Low']]) {
+    if (!row) continue;
+    const py = Math.round(y(row.bid)) + 0.5;
+    if (py < 0 || py > plotHeight) continue;
+    pen.strokeStyle = color; pen.fillStyle = color;
+    pen.beginPath(); pen.moveTo(left, py); pen.lineTo(right, py); pen.stroke();
+    pen.textAlign = 'right'; pen.textBaseline = baseline;
+    pen.fillText(`${label} ${row.bid.toFixed(3)}`, right - 6, py + (baseline === 'bottom' ? -3 : 3));
+  }
+  pen.setLineDash([]);
+  pen.textBaseline = 'middle';
+}
+
+// The highest and lowest bid in the window, with their times, under the chart.
+function showTimeFrame(range) {
+  const box = $('rangeValues');
+  box.replaceChildren();
+  const add = (label, text, cls) => {
+    const name = document.createElement('span'); name.textContent = label;
+    const value = document.createElement('strong'); value.textContent = text; if (cls) value.className = cls;
+    box.append(name, value);
+  };
+  const at = seconds => {
+    const time = data.origin.time + seconds * 1000;
+    return range.length >= 86400 ? stamp(time) : clock(time);
+  };
+  const current = shownFrame();
+  add('Window', current.name());
+  if (IS_PANEL3) add('Follows', current.start === null ? 'Newest ticks (live)' : 'Fixed', current.start === null ? 'up' : 'flat');
+  if (!range || !range.high) { add('Highest', '-'); add('Lowest', '-'); return; }
+  add('From', at(range.start));
+  add('To', at(range.end));
+  add('Highest', range.high.bid.toFixed(3), 'up');
+  add('Highest at', at(shiftX(range.high.time)));
+  add('Lowest', range.low.bid.toFixed(3), 'down');
+  add('Lowest at', at(shiftX(range.low.time)));
+  add('Range', (range.high.bid - range.low.bid).toFixed(3));
+  add('Rows in window', String(range.count));
+}
+
+const UNIT_SHORT = { seconds: 's', minutes: 'min', hours: 'h', days: 'd' };
+
+// A time frame: the unit, the typed length and the presets of one set of controls, and the window they set.
+// INFORMATION SUBPANEL CHART 1 has one. In charts 1 and 2 its window is the rectangle on the chart; in chart 3 it
+// sets the UT Bot 1 bars. INFORMATION SUBPANEL CHART 3 has another, which is chart 3's rectangle, with Follow live.
+function makeTimeFrame(ids) {
+  const tf = {
+    unit: 'minutes',
+    amount: { seconds: 5, minutes: 5, hours: 1, days: 1 },  // the typed or chosen amount per unit
+    start: null,  // seconds from the first loaded row where the window starts (null = the newest end, so it follows live)
+    cache: null,  // the last scan, so an unchanged window is not scanned again
+    length: () => tf.amount[tf.unit] * RANGE_UNITS[tf.unit].size,  // the window length in seconds
+    name: () => frameText(tf.unit, tf.amount[tf.unit]),
+    // Scans the rows inside the window and keeps the highest and the lowest.
+    range: () => {
+      if (!data) return null;
+      const rows = data.rows;
+      const length = tf.length();
+      const total = shiftX(rows[rows.length - 1].time);
+      const latest = Math.max(0, total - length);
+      const start = tf.start === null ? latest : Math.min(Math.max(tf.start, 0), latest);
+      const end = Math.min(total, start + length);
+      const cache = tf.cache;
+      if (cache && cache.data === data && cache.start === start && cache.end === end && cache.length === length) return cache;
+      let high = null, low = null, count = 0;
+      for (let i = indexAtSeconds(start); i < rows.length && shiftX(rows[i].time) <= end; i += 1) {
+        count += 1;
+        if (!high || rows[i].bid > high.bid) high = rows[i];
+        if (!low || rows[i].bid < low.bid) low = rows[i];
+      }
+      tf.cache = { data, start, end, length, high, low, count };
+      return tf.cache;
+    },
+    // Shows the unit, the typed length and the presets.
+    sync: () => {
+      document.querySelectorAll(`[${ids.unitAttr}]`).forEach(button => button.classList.toggle('on', button.getAttribute(ids.unitAttr) === tf.unit));
+      $(ids.input).value = tf.name();
+      $(ids.error).textContent = '';
+      const group = $(ids.values);
+      group.replaceChildren();
+      RANGE_UNITS[tf.unit].presets.forEach(value => {
+        const button = document.createElement('button');
+        button.textContent = `${value} ${UNIT_SHORT[tf.unit]}`;
+        button.classList.toggle('on', value === tf.amount[tf.unit]);
+        button.addEventListener('click', () => { tf.amount[tf.unit] = value; tf.sync(); needsDraw = true; });
+        group.append(button);
+      });
+    },
+    // A typed length. A wrong entry leaves the chart as it was.
+    apply: () => {
+      const result = readFrame($(ids.input).value, tf.unit);
+      if (result.error) { $(ids.error).textContent = result.error; return; }
+      tf.unit = result.unit;
+      tf.amount[result.unit] = result.amount;
+      tf.sync();
+      needsDraw = true;
+    },
+    // Placed or dragged by hand: it stays where it was put, so Follow live turns off.
+    placed: () => { if (ids.follow) $(ids.follow).checked = false; },
+  };
+  document.querySelectorAll(`[${ids.unitAttr}]`).forEach(button => button.addEventListener('click', () => {
+    tf.unit = button.getAttribute(ids.unitAttr);
+    tf.sync();
+    needsDraw = true;
+  }));
+  $(ids.form).addEventListener('submit', event => { event.preventDefault(); tf.apply(); });
+  if (ids.follow) $(ids.follow).addEventListener('change', () => {
+    // Follow live: the window sits on the newest ticks and moves along with them.
+    if ($(ids.follow).checked) tf.start = null;
+    else if (data) tf.start = tf.range().start;  // stop where it is now
+    needsDraw = true;
+  });
+  return tf;
+}
+
+const timeFrameSub1 = makeTimeFrame({ unitAttr: 'data-unit', input: 'frameInput', form: 'frameForm', values: 'frameValues', error: 'frameError', follow: null });
+const timeFrameSub3 = makeTimeFrame({ unitAttr: 'data-unit3', input: 'frame3Input', form: 'frame3Form', values: 'frame3Values', error: 'frame3Error', follow: 'frame3Follow' });
+// The window the chart draws (rectangle, band, readouts and volume profile). Chart 3 uses INFORMATION SUBPANEL CHART 3;
+// charts 1 and 2 use INFORMATION SUBPANEL CHART 1. The UT Bot 1 bars always use INFORMATION SUBPANEL CHART 1.
+function shownFrame() { return IS_PANEL3 ? timeFrameSub3 : timeFrameSub1; }
+
+// The top bar: centre the time frame rectangle on the mouse position when clicked.
+$('frameBar').addEventListener('click', event => {
+  if (!data || !frame || !view) return;
+  const px = Math.min(Math.max(event.clientX - glCanvas.getBoundingClientRect().left, 0), frame.plotWidth);
+  const at = view.left + px / frame.plotWidth * (view.right - view.left);
+  const current = shownFrame();
+  const length = current.length();
+  const total = shiftX(data.rows[data.rows.length - 1].time);
+  current.start = Math.min(Math.max(at - length / 2, 0), Math.max(0, total - length));
+  current.placed();  // placed by hand: it stays where it was put
+  needsDraw = true;
+});
+
+
+// ---------------------------------------------------------------------------
+// UT Bot (QuantNomad): an ATR trailing stop on bars built from the ticks, with a buy when the
+// close crosses above it and a sell when the close crosses below it. Same rules as
+// the TradingView script: Wilder ATR, stop starts at 0 on the first bar with an ATR, fills at the close.
+// UT Bot 1 uses the Time frame in INFORMATION SUBPANEL CHART 1 as its bar size. UT Bot 2 (shown in
+// GENERAL CHART PANELS 2 and 3) has its own bar size, so two time frames can be compared on one chart.
+// ---------------------------------------------------------------------------
+const IS_PANEL2 = document.body.classList.contains('panel2');  // chart 2: UT Bot and UT Bot 2
+const IS_PANEL3 = document.body.classList.contains('panel3');  // chart 3: the Volume profile, plus the UT Bots of chart 2
+
+function makeUtBot({ prefix, tag, ids, barSeconds, barName, enabled, labelGap }) {
+  const settings = { on: enabled, key: 1, atr: 10 };
+  let cache = null;
+  let barsMade = null;  // bars already built, so live ticks only extend them: { list, size, count, bars }
+
+  function makeBars(size) {
+    const reuse = barsMade && barsMade.list === ticks && barsMade.size === size && barsMade.count <= ticks.length;
+    const bars = reuse ? barsMade.bars : [];
+    for (let i = reuse ? barsMade.count : 0; i < ticks.length; i += 1) {
+      const tick = ticks[i];
+      const start = Math.floor(tick.time / size) * size;
+      const last = bars[bars.length - 1];
+      if (last && last.start === start) {
+        if (tick.bid > last.high) last.high = tick.bid;
+        if (tick.bid < last.low) last.low = tick.bid;
+        last.close = tick.bid; last.time = tick.time;
+      } else {
+        bars.push({ start, time: tick.time, high: tick.bid, low: tick.bid, close: tick.bid });  // time: the bar's last tick
+      }
+    }
+    barsMade = { list: ticks, size, count: ticks.length, bars };
+    return bars;
+  }
+
+  function compute() {
+    const { key, atr: period } = settings;
+    const bar = barSeconds();  // seconds per bar
+    if (cache && cache.ticks === ticks && cache.count === ticks.length && cache.bar === bar && cache.key === key && cache.period === period) return cache;
+    const bars = makeBars(bar * 1000);
+    const n = bars.length;
+    const stops = new Array(n).fill(null), signals = new Array(n).fill(null);
+    const first = period;
+    if (n > first) {
+      // Wilder ATR, as talib.ATR: the mean of true ranges 1..period, then smoothed.
+      const tr = i => Math.max(bars[i].high - bars[i].low, Math.abs(bars[i].high - bars[i - 1].close), Math.abs(bars[i].low - bars[i - 1].close));
+      let atr = 0;
+      for (let i = 1; i <= period; i += 1) atr += tr(i);
+      atr /= period;
+      stops[first] = 0;
+      for (let i = first + 1; i < n; i += 1) {
+        atr = (atr * (period - 1) + tr(i)) / period;
+        const close = bars[i].close, prevClose = bars[i - 1].close, prevStop = stops[i - 1], loss = key * atr;
+        if (close > prevStop && prevClose > prevStop) stops[i] = Math.max(prevStop, close - loss);
+        else if (close < prevStop && prevClose < prevStop) stops[i] = Math.min(prevStop, close + loss);
+        else if (close > prevStop) stops[i] = close - loss;
+        else stops[i] = close + loss;
+        if (close > stops[i] && prevClose <= prevStop) signals[i] = 'buy';
+        else if (close < stops[i] && prevClose >= prevStop) signals[i] = 'sell';
+      }
+    }
+    // The week traded on the signals: always in, reversing at the signal bar's close.
+    let side = null, entry = 0, points = 0, trades = 0, wins = 0, lastSignal = null, buys = 0, sells = 0;
+    for (let i = 0; i < n; i += 1) {
+      if (!signals[i]) continue;
+      lastSignal = i;
+      if (signals[i] === 'buy') buys += 1; else sells += 1;
+      const wanted = signals[i] === 'buy' ? 'long' : 'short';
+      if (side === wanted) continue;
+      if (side) { const pnl = side === 'long' ? bars[i].close - entry : entry - bars[i].close; points += pnl; trades += 1; if (pnl > 0) wins += 1; }
+      side = wanted; entry = bars[i].close;
+    }
+    const open = side && n ? (side === 'long' ? bars[n - 1].close - entry : entry - bars[n - 1].close) : 0;
+    cache = { ticks, count: ticks.length, bar, key, period, bars, stops, signals, first, side, entry, open, points, trades, wins, lastSignal, buys, sells };
+    return cache;
+  }
+
+  // The stop line (long colour while the close is above it, short colour while below) and the signal dots in view.
+  function shapes() {
+    if (!settings.on || !data) return [];
+    const ut = compute();
+    const { bars, stops, signals } = ut;
+    const leftTime = data.origin.time + view.left * 1000, rightTime = data.origin.time + view.right * 1000;
+    let low = 0, high = bars.length;
+    while (low < high) { const middle = (low + high) >> 1; if (bars[middle].time < leftTime) low = middle + 1; else high = middle; }
+    const list = [];
+    for (let i = Math.max(low - 1, ut.first + 2); i < bars.length; i += 1) {
+      if (bars[i - 1].time > rightTime) break;
+      list.push({ kind: 'line', style: bars[i].close > stops[i] ? `${prefix}-long` : `${prefix}-short`, a: [bars[i - 1].time, stops[i - 1]], b: [bars[i].time, stops[i]] });
+      if (signals[i]) list.push({ kind: 'point', style: signals[i] === 'buy' ? `${prefix}-buy` : `${prefix}-sell`, a: [bars[i].time, bars[i].close] });
+    }
+    return list;
+  }
+
+  // "Buy" and "Sell" next to the signal dots, when there are few enough to read.
+  function labels(list) {
+    const dots = list.filter(shape => shape.kind === 'point');
+    if (!dots.length || dots.length > 150) return;
+    labelPen.font = '600 11px ui-monospace, Consolas, monospace';
+    labelPen.textAlign = 'center';
+    for (const dot of dots) {
+      const style = styles[dot.style];
+      if (!style.visible) continue;
+      const [px, py] = toPixel(dot.a);
+      const buy = dot.style === `${prefix}-buy`;
+      labelPen.textBaseline = buy ? 'top' : 'bottom';
+      labelPen.fillStyle = style.color;
+      labelPen.fillText(`${buy ? 'Buy' : 'Sell'}${tag}`, px, py + (buy ? labelGap : -labelGap));
+    }
+  }
+
+  function show() {
+    const box = $(ids.values);
+    box.replaceChildren();
+    const add = (label, text, cls) => {
+      const name = document.createElement('span'); name.textContent = label;
+      const value = document.createElement('strong'); value.textContent = text; if (cls) value.className = cls;
+      box.append(name, value);
+    };
+    if (ids.barName) $(ids.barName).textContent = barName();
+    add('Bars of', barName());
+    add('Key / ATR', `${settings.key} / ${settings.atr}`);
+    if (!settings.on) { add('Status', 'Off'); return; }
+    if (!ticks.length) { add('Status', 'Waiting for ticks'); return; }
+    const ut = compute();
+    const n = ut.bars.length;
+    if (n <= ut.first + 1) { add('Status', `Needs more than ${ut.first + 1} bars (has ${n})`); return; }
+    const lastBar = ut.bars[n - 1], stop = ut.stops[n - 1];
+    add('Position', ut.side ? ut.side.toUpperCase() : 'None yet', ut.side === 'long' ? 'up' : ut.side === 'short' ? 'down' : 'flat');
+    add('Trailing stop', stop.toFixed(3));
+    add('Close to stop', signed(lastBar.close - stop), tone(lastBar.close - stop));
+    if (ut.lastSignal !== null) {
+      const bar = ut.bars[ut.lastSignal];
+      add('Last signal', `${ut.signals[ut.lastSignal] === 'buy' ? 'Buy' : 'Sell'} ${bar.close.toFixed(3)}`, ut.signals[ut.lastSignal] === 'buy' ? 'up' : 'down');
+      add('Signal at', stamp(bar.time));
+    }
+    add('Buys / sells', `${ut.buys} / ${ut.sells}`);
+    add('Closed trades', ut.trades ? `${ut.trades} (${(100 * ut.wins / ut.trades).toFixed(0)}% won)` : '0');
+    add('Closed result', signed(ut.points), tone(ut.points));
+    add('Open trade', ut.side ? signed(ut.open) : '-', tone(ut.open));
+    add('Bars', String(n));
+  }
+
+  function read() {
+    const number = (id, low, high, fallback) => { const value = Number($(id).value); return Number.isFinite(value) && value >= low && value <= high ? value : fallback; };
+    settings.on = enabled && $(ids.on).checked;
+    settings.key = number(ids.key, 0.1, 20, 1);
+    settings.atr = Math.round(number(ids.atr, 1, 200, 10));
+    needsDraw = true;
+  }
+  for (const id of [ids.on, ids.key, ids.atr]) {
+    $(id).addEventListener('change', read);
+    $(id).addEventListener('input', read);
+  }
+  return { settings, compute, shapes, labels, show };
+}
+
+// UT Bot 1: bars of the chart's Time frame.
+const utBot1 = makeUtBot({
+  prefix: 'ut', tag: '', labelGap: 8, enabled: true,
+  ids: { on: 'utOn', key: 'utKey', atr: 'utAtr', values: 'utValues', barName: 'utBarName' },
+  barSeconds: () => timeFrameSub1.length(),
+  barName: () => `${timeFrameSub1.name()} (Time frame)`,
+});
+
+// UT Bot 2: bars of its own time frame, set in INFORMATION SUBPANEL CHART 2 (panels 2 and 3).
+const ut2Amount = { seconds: 5, minutes: 15, hours: 1, days: 1 };  // the typed or chosen amount per unit
+let ut2Unit = 'minutes';
+const utBot2 = makeUtBot({
+  prefix: 'ut2', tag: ' 2', labelGap: 22, enabled: IS_PANEL2 || IS_PANEL3,
+  ids: { on: 'ut2On', key: 'ut2Key', atr: 'ut2Atr', values: 'ut2Values', barName: 'ut2BarName' },
+  barSeconds: () => ut2Amount[ut2Unit] * RANGE_UNITS[ut2Unit].size,
+  barName: () => `${frameText(ut2Unit, ut2Amount[ut2Unit])} (Time frame)`,
+});
+const utBots = [utBot1, utBot2];
+
+function syncUt2Controls() {
+  document.querySelectorAll('[data-unit2]').forEach(button => button.classList.toggle('on', button.dataset.unit2 === ut2Unit));
+  $('ut2Frame').value = frameText(ut2Unit, ut2Amount[ut2Unit]);
+  $('ut2Error').textContent = '';
+  const group = $('ut2Presets');
+  group.replaceChildren();
+  RANGE_UNITS[ut2Unit].presets.forEach(value => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = `${value} ${UNIT_SHORT[ut2Unit]}`;
+    button.classList.toggle('on', value === ut2Amount[ut2Unit]);
+    button.addEventListener('click', () => { ut2Amount[ut2Unit] = value; syncUt2Controls(); needsDraw = true; });
+    group.append(button);
+  });
+}
+document.querySelectorAll('[data-unit2]').forEach(button => button.addEventListener('click', () => {
+  ut2Unit = button.dataset.unit2;
+  syncUt2Controls();
+  needsDraw = true;
+}));
+$('ut2Form').addEventListener('submit', event => {
+  event.preventDefault();
+  const result = readFrame($('ut2Frame').value, ut2Unit);
+  if (result.error) { $('ut2Error').textContent = result.error; return; }
+  ut2Unit = result.unit;
+  ut2Amount[result.unit] = result.amount;
+  syncUt2Controls();
+  needsDraw = true;
+});
+syncUt2Controls();
+
+// ---------------------------------------------------------------------------
+// Fixed Range Volume Profile: the ticks inside the time frame rectangle, counted per price row.
+// - Volume is the number of ticks (MT5 has no traded volume for gold).
+// - Rows are fixed price steps of the chosen row size, lined up on round prices.
+// - Buy/sell (tick rule): a tick is buying when the bid went up from the tick before it, selling
+//   when it went down, and keeps the last direction when it did not move. Until the first move it
+//   counts half and half. The tick just before the range sets the first tick's direction.
+// - POC: the row with the most ticks (a tie goes to the row nearest the middle of the profile).
+// - Value area: starts at the POC and adds the next two rows above or the next two rows below,
+//   whichever pair has more ticks (above wins a tie), until it holds the chosen share of all ticks.
+// ---------------------------------------------------------------------------
+const vpSettings = { on: IS_PANEL3, rowSize: 0.5, valueArea: 70, width: 60, side: 'left' };
+$('vpOn').checked = IS_PANEL3;  // the profile is only on in chart 3
+const VP_MAX_ROWS = 2000;  // a row size too small for the range is doubled until the rows fit
+const VP_SCALE = 1000;     // prices are counted in thousandths, so every row edge is exact
+let vpCache = null;
+
+// list: ticks oldest first ({ time, bid }). Counts the ticks from index `from` up to, not including, `to`.
+function volumeProfile(list, from, to, settings) {
+  if (to <= from) return null;
+  let size = Math.max(1, Math.round(settings.rowSize * VP_SCALE));
+  let lowest = Infinity, highest = -Infinity;
+  for (let i = from; i < to; i += 1) {
+    const price = Math.round(list[i].bid * VP_SCALE);
+    if (price < lowest) lowest = price;
+    if (price > highest) highest = price;
+  }
+  let widened = false;
+  while (Math.floor(highest / size) - Math.floor(lowest / size) + 1 > VP_MAX_ROWS) { size *= 2; widened = true; }
+  const base = Math.floor(lowest / size);
+  const count = Math.floor(highest / size) - base + 1;
+  const buy = new Float64Array(count), sell = new Float64Array(count);
+  let previous = from > 0 ? list[from - 1].bid : null, direction = 0;
+  for (let i = from; i < to; i += 1) {
+    const bid = list[i].bid;
+    if (previous !== null && bid > previous) direction = 1;
+    else if (previous !== null && bid < previous) direction = -1;
+    previous = bid;
+    const row = Math.floor(Math.round(bid * VP_SCALE) / size) - base;
+    if (direction > 0) buy[row] += 1;
+    else if (direction < 0) sell[row] += 1;
+    else { buy[row] += 0.5; sell[row] += 0.5; }
+  }
+  const volume = row => buy[row] + sell[row];
+  const total = to - from;
+  let buys = 0, sells = 0, most = 0;
+  for (let row = 0; row < count; row += 1) { buys += buy[row]; sells += sell[row]; most = Math.max(most, volume(row)); }
+  // Point of Control.
+  const middle = (count - 1) / 2;
+  let poc = 0;
+  for (let row = 1; row < count; row += 1) {
+    if (volume(row) > volume(poc) || (volume(row) === volume(poc) && Math.abs(row - middle) < Math.abs(poc - middle))) poc = row;
+  }
+  // Value area, two rows at a time.
+  const target = total * settings.valueArea / 100;
+  let vaLow = poc, vaHigh = poc, inside = volume(poc);
+  while (inside < target && (vaLow > 0 || vaHigh < count - 1)) {
+    const upRows = Math.min(2, count - 1 - vaHigh), downRows = Math.min(2, vaLow);
+    let up = 0, down = 0;
+    for (let k = 1; k <= upRows; k += 1) up += volume(vaHigh + k);
+    for (let k = 1; k <= downRows; k += 1) down += volume(vaLow - k);
+    if (upRows && (!downRows || up >= down)) { vaHigh += upRows; inside += up; } else { vaLow -= downRows; inside += down; }
+  }
+  const rowPrice = row => (base + row) * size / VP_SCALE;  // the bottom edge of a row
+  return {
+    size: size / VP_SCALE, widened, count, buy, sell, total, buys, sells, most, poc, vaLow, vaHigh, inside, rowPrice,
+    pocPrice: rowPrice(poc) + size / VP_SCALE / 2, vah: rowPrice(vaHigh + 1), val: rowPrice(vaLow),
+  };
+}
+
+// The first tick at or after `time` (after = true: the first tick after it).
+function tickIndex(time, after) {
+  let low = 0, high = ticks.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (after ? ticks[middle].time <= time : ticks[middle].time < time) low = middle + 1; else high = middle;
+  }
+  return low;
+}
+
+// The profile of the ticks inside the time frame. It is only counted again when the ticks inside or the settings change.
+function frameProfile(range) {
+  if (!vpSettings.on || !range || !data) return null;
+  const from = tickIndex(data.origin.time + range.start * 1000, false);
+  const atNewest = range.end >= shiftX(data.rows[data.rows.length - 1].time);
+  const to = atNewest ? ticks.length : tickIndex(data.origin.time + range.end * 1000, true);
+  const key = `${from}:${to}:${vpSettings.rowSize}:${vpSettings.valueArea}`;
+  if (vpCache && vpCache.list === ticks && vpCache.key === key) return vpCache.profile;
+  const profile = volumeProfile(ticks, from, to, vpSettings);
+  vpCache = { list: ticks, key, profile };
+  return profile;
+}
+
+// The rows as bars from one side of the time frame (buying, then selling), and the POC, VAH and VAL lines.
+function drawProfile(profile, range, x, y, plotWidth, plotHeight) {
+  if (!profile || !range) return;
+  const left = Math.max(0, x(range.start)), right = Math.min(plotWidth, x(range.end));
+  if (right - left < 4) return;
+  const longest = (right - left) * vpSettings.width / 100;
+  const fromRight = vpSettings.side === 'right';
+  for (let row = 0; row < profile.count; row += 1) {
+    const buyWidth = profile.buy[row] / profile.most * longest, sellWidth = profile.sell[row] / profile.most * longest;
+    if (!buyWidth && !sellWidth) continue;
+    const top = y(profile.rowPrice(row) + profile.size), bottom = y(profile.rowPrice(row));
+    if (bottom < 0 || top > plotHeight) continue;
+    const height = Math.max(1, bottom - top - (bottom - top > 3 ? 1 : 0));  // a 1 px gap between rows when there is room
+    const alpha = row >= profile.vaLow && row <= profile.vaHigh ? 0.7 : 0.28;
+    pen.fillStyle = `rgba(62, 207, 142, ${alpha})`;
+    pen.fillRect(fromRight ? right - buyWidth : left, top, buyWidth, height);
+    pen.fillStyle = `rgba(255, 107, 107, ${alpha})`;
+    pen.fillRect(fromRight ? right - buyWidth - sellWidth : left + buyWidth, top, sellWidth, height);
+  }
+  pen.font = '600 11px ui-monospace, Consolas, monospace';
+  pen.textBaseline = 'middle';
+  for (const [price, color, label, dash, lineWidth] of [
+    [profile.pocPrice, '#f0a03c', 'POC', [], 2], [profile.vah, '#6cb6ff', 'VAH', [4, 3], 1], [profile.val, '#6cb6ff', 'VAL', [4, 3], 1]]) {
+    const py = Math.round(y(price)) + 0.5;
+    if (py < 0 || py > plotHeight) continue;
+    pen.setLineDash(dash); pen.strokeStyle = color; pen.lineWidth = lineWidth;
+    pen.beginPath(); pen.moveTo(left, py); pen.lineTo(right, py); pen.stroke();
+    // The label sits just outside the rectangle on the left, or inside it when there is no room,
+    // on a dark box so it stays readable over the bars.
+    const text = `${label} ${price.toFixed(3)}`;
+    const textWidth = pen.measureText(text).width;
+    const textLeft = left >= textWidth + 12 ? left - 6 - textWidth : left + 6;
+    pen.fillStyle = 'rgba(15, 18, 22, 0.85)';
+    pen.fillRect(textLeft - 3, py - 8, textWidth + 6, 16);
+    pen.fillStyle = color; pen.textAlign = 'left';
+    pen.fillText(text, textLeft, py);
+  }
+  pen.setLineDash([]);
+  pen.lineWidth = 1;
+}
+
+function showProfile(profile) {
+  const box = $('vpValues');
+  box.replaceChildren();
+  const add = (label, text, cls) => {
+    const name = document.createElement('span'); name.textContent = label;
+    const value = document.createElement('strong'); value.textContent = text; if (cls) value.className = cls;
+    box.append(name, value);
+  };
+  const ticksText = value => Number.isInteger(value) ? String(value) : value.toFixed(1);
+  if (!vpSettings.on) { add('Status', 'Off'); return; }
+  if (!profile) { add('Status', data ? 'No ticks in the time frame' : 'Waiting for ticks'); return; }
+  const share = value => `${(100 * value / profile.total).toFixed(1)}%`;
+  add('Ticks', String(profile.total));
+  add('Buying', `${ticksText(profile.buys)} (${share(profile.buys)})`, 'up');
+  add('Selling', `${ticksText(profile.sells)} (${share(profile.sells)})`, 'down');
+  const delta = profile.buys - profile.sells;
+  add('Delta', `${delta > 0 ? '+' : ''}${ticksText(delta)}`, tone(delta));
+  add('POC', profile.pocPrice.toFixed(3));
+  add('POC ticks', ticksText(profile.buy[profile.poc] + profile.sell[profile.poc]));
+  add('Value area high', profile.vah.toFixed(3));
+  add('Value area low', profile.val.toFixed(3));
+  add('Value area holds', share(profile.inside));
+  add('Rows', `${profile.count} × $${profile.size.toFixed(2)}${profile.widened ? ' (widened to fit)' : ''}`);
+}
+
+function readProfileSettings() {
+  const number = (id, low, high, fallback) => { const value = Number($(id).value); return Number.isFinite(value) && value >= low && value <= high ? value : fallback; };
+  vpSettings.on = $('vpOn').checked;
+  vpSettings.rowSize = number('vpRow', 0.01, 100, 0.5);
+  vpSettings.valueArea = number('vpArea', 1, 100, 70);
+  vpSettings.width = number('vpWidth', 5, 100, 60);
+  needsDraw = true;
+}
+for (const id of ['vpOn', 'vpRow', 'vpArea', 'vpWidth']) {
+  $(id).addEventListener('input', readProfileSettings);
+  $(id).addEventListener('change', readProfileSettings);
+}
+document.querySelectorAll('[data-vpside]').forEach(button => button.addEventListener('click', () => {
+  vpSettings.side = button.dataset.vpside;
+  document.querySelectorAll('[data-vpside]').forEach(other => other.classList.toggle('on', other === button));
+  needsDraw = true;
+}));
+
+let needsDraw = true;
+let frame = null;  // price range and plot size of the last drawing, for mouse positions
+function draw() {
+  needsDraw = false;
+  if (dataChanged) refreshRows();
+  if (testOn && testBody && (!data || !view)) { setTestData(); applyTestWindow(true); }
+  const ratio = window.devicePixelRatio || 1;
+  const width = gridCanvas.clientWidth, height = gridCanvas.clientHeight;
+  pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+  pen.clearRect(0, 0, width, height);
+  labelPen.setTransform(ratio, 0, 0, ratio, 0, 0);
+  labelPen.clearRect(0, 0, width, height);
+  gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  $('waiting').hidden = Boolean(data);
+  if (!data) { frame = null; showTimeFrame(null); showProfile(null); showLatest(); utBots.forEach(ut => ut.show()); return; }
+  if (!view) view = { left: 0, right: spanSeconds };
+  followLive();
+
+  const started = performance.now();
+  const plotWidth = width - RIGHT, plotHeight = height - BOTTOM;
+  const candles = chartType === 'candles' ? visibleCandles(plotWidth) : null;
+  const points = candles ? [] : visiblePoints(plotWidth);
+  const { low, high } = priceRange(candles ? candles.flatMap(c => [[c.time, c.high], [c.time, c.low]]) : points);
+  const x = seconds => (seconds - view.left) / (view.right - view.left) * plotWidth;
+  const y = price => (high - price) / (high - low) * plotHeight;
+  frame = { low, high, plotWidth, plotHeight };
+  pen.font = '12px ui-monospace, Consolas, monospace';
+  pen.textBaseline = 'middle';
+  const step = niceStep(high - low, 7);
+  const decimals = Math.max(0, Math.min(4, Math.ceil(-Math.log10(step))));
+  for (let price = Math.ceil(low / step) * step; price <= high; price += step) {
+    pen.strokeStyle = '#232a33'; pen.lineWidth = 1;
+    pen.beginPath(); pen.moveTo(0, Math.round(y(price)) + 0.5); pen.lineTo(plotWidth, Math.round(y(price)) + 0.5); pen.stroke();
+    pen.fillStyle = '#9aa4b1'; pen.textAlign = 'left';
+    pen.fillText(price.toFixed(decimals), plotWidth + 6, y(price));
+  }
+  const span = view.right - view.left;
+  const timeStep = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 21600, 43200, 86400, 172800, 604800, 1209600, 2592000, 5184000, 7776000, 15552000, 31536000].find(s => span / s <= (span > 86400 ? 5 : 10)) || 31536000;
+  pen.textAlign = 'center';
+  const firstSecond = data.origin.time / 1000;
+  for (let s = Math.ceil((firstSecond + view.left) / timeStep) * timeStep; s <= firstSecond + view.right; s += timeStep) {
+    const px = Math.round(x(s - firstSecond)) + 0.5;
+    pen.strokeStyle = '#232a33';
+    pen.beginPath(); pen.moveTo(px, 0); pen.lineTo(px, plotHeight); pen.stroke();
+    pen.fillStyle = '#9aa4b1';
+    pen.fillText(span > 86400 ? stamp(s * 1000) : clock(s * 1000), px, height - 12);
+  }
+  // The time frame and the volume profile come from the live ticks, so the XAU test leaves them out.
+  if (testOn) {
+    showTimeFrame(null);
+    showProfile(null);
+  } else {
+    const frameRange = shownFrame().range();
+    drawTimeFrame(frameRange, x, y, plotWidth, plotHeight);
+    showTimeFrame(frameRange);
+    // The fixed range volume profile of the ticks inside the time frame (chart 3 only).
+    const profile = frameProfile(frameRange);
+    drawProfile(profile, frameRange, x, y, plotWidth, plotHeight);
+    showProfile(profile);
+  }
+  if (testOn) drawTestBox(x, plotWidth, plotHeight);
+  // The last price on the price scale.
+  const last = data.rows[data.rows.length - 1];
+  const lastY = y(last.bid);
+  if (lastY >= 0 && lastY <= plotHeight) {
+    pen.fillStyle = '#e3b341';
+    pen.fillRect(plotWidth + 1, lastY - 9, RIGHT - 2, 18);
+    pen.fillStyle = '#0f1216'; pen.textAlign = 'left';
+    pen.fillText(last.bid.toFixed(3), plotWidth + 6, lastY);
+  }
+
+  freeGeometry(priceGeometry);
+  freeGeometry(bodyGeometry);
+  bodyGeometry = {};
+  if (candles) {
+    const made = candleGeometry(candles, x, (high - low) / plotHeight);
+    priceGeometry = made.wicks; bodyGeometry = made.bodies; bodyWidth = made.width;
+  } else {
+    priceGeometry = buildGeometry([{ kind: 'path', style: 'price-line', points }]);
+  }
+  freeGeometry(motionGeometry);
+  const utBotShapes = testOn ? utBots.map(() => []) : utBots.map(ut => ut.shapes());
+  motionGeometry = buildGeometry([...utBotShapes.flat(), ...motionShapes()]);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  const shifted = [view.left, view.right, shiftY(low), shiftY(high)];
+  for (const part of ['lines', 'points']) {
+    const shader = part === 'points' ? pointProgram : lineProgram;
+    gl.useProgram(shader.id);
+    gl.uniform4fv(shader.where.view, shifted);
+    gl.uniform2f(shader.where.pixels, glCanvas.width, glCanvas.height);
+    drawGeometry(priceGeometry, part, ratio);
+    drawGeometry(bodyGeometry, part, ratio, bodyWidth);
+    drawGeometry(motionGeometry, part, ratio);
+    if (testOn) drawGeometry(testGeometry, part, ratio);
+  }
+  utBots.forEach((ut, i) => ut.labels(utBotShapes[i]));
+  drawLineLabels();
+  showLatest();
+  utBots.forEach(ut => ut.show());
+  if (testOn) syncTestControls();
+  $('status').textContent = testOn
+    ? `XAU test: ${data.rows.length} hourly bars from MT5  |  ${(performance.now() - started).toFixed(1)} ms`
+    : `${data.rows.length} rows (${ticks.length} ticks), ${candles ? `${candles.length} candles` : `${points.length} points`} drawn, from ${stamp(data.rows[0].time)} to ${stamp(last.time)}  |  ${(performance.now() - started).toFixed(1)} ms`;
+}
+
+function showLatest() {
+  const box = $('latest');
+  box.replaceChildren();
+  const add = (label, text, cls) => {
+    const name = document.createElement('span'); name.textContent = label;
+    const value = document.createElement('strong'); value.textContent = text; if (cls) value.className = cls;
+    box.append(name, value);
+  };
+  if (!ticks.length) { add('Bid', '-'); return; }
+  const last = ticks[ticks.length - 1];
+  add('Bid', last.bid.toFixed(3), '');
+  add('Tick time', clock(last.time), '');
+  const change = (seconds) => {
+    const since = last.time - seconds * 1000;
+    let i = ticks.length - 1;
+    while (i > 0 && ticks[i - 1].time >= since) i -= 1;
+    return last.bid - ticks[Math.max(i - 1, 0)].bid;
+  };
+  for (const [label, seconds] of [['Change 10 s', 10], ['Change 1 min', 60], ['Change 5 min', 300]]) {
+    const move = change(seconds);
+    add(label, signed(move), tone(move));
+  }
+  let recent = 0;
+  for (let i = ticks.length - 1; i >= 0 && ticks[i].time > last.time - 10000; i -= 1) recent += 1;
+  add('Ticks last 10 s', String(recent), '');
+}
+
+function loop() {
+  // In the XAU test, a draw also runs when the test's bars or view are missing, so the chart can never stay blank.
+  if (needsDraw || dataChanged || (testOn && testBody && (!data || !view))) draw();
+  requestAnimationFrame(loop);
+}
+
+// ---------------------------------------------------------------------------
+// The live connection.
+// ---------------------------------------------------------------------------
+let stream = null;
+let loadToken = 0;  // changes whenever the symbol changes, so a slow reply for the old symbol is ignored
+function connect() {
+  if (stream) stream.close();
+  stream = new EventSource('/stream');
+  stream.onmessage = event => {
+    const message = JSON.parse(event.data);
+    if (message.type === 'status') { showPill(message); return; }
+    $('symbol').value = message.symbol;  // show the symbol the app is reading
+    if (message.type === 'reset') { clearWeek(); return; }
+    if (message.type === 'snapshot') loadWeek(message.symbol);
+    if (message.type === 'ticks') addTicks(message);
+  };
+  stream.onerror = () => showPill({ connected: false, closed: true });
+}
+
+function clearWeek() {
+  loadToken += 1;
+  pendingTicks = null;
+  ticks = []; if (!testOn) { data = null; view = null; } lines.length = 0; selected = -1; dataChanged = true;
+  $('waiting').textContent = 'Loading the last 7 days from MT5...';
+  $('waiting').hidden = false;
+}
+
+// Live ticks: { start, times, bids }, where start is the position of the first one in the
+// app's list. Ticks that arrive while the history is loading wait, then only the ones the
+// history did not already have are added.
+let pendingTicks = null;
+function addTicks(message) {
+  if (pendingTicks) { pendingTicks.push(message); return; }
+  if (message.symbol !== $('symbol').value) return;
+  const have = ticks.length;
+  if (message.start > have) { loadWeek(message.symbol); return; }  // some were missed: load everything again
+  for (let i = have - message.start; i < message.times.length; i += 1) ticks.push({ time: message.times[i], bid: message.bids[i] });
+  if (ticks.length > have) dataChanged = true;
+}
+
+// Every tick so far, as sent by /api/week: an 8-byte count, every time, then every bid.
+async function loadWeek(symbol) {
+  const token = ++loadToken;
+  pendingTicks = [];
+  $('waiting').textContent = 'Loading the last 7 days from MT5...';
+  $('waiting').hidden = false;
+  try {
+    const response = await fetch(`/api/week?symbol=${encodeURIComponent(symbol)}`);
+    if (!response.ok) throw new Error((await response.json()).error);
+    const buffer = await response.arrayBuffer();
+    if (token !== loadToken) return;  // the symbol changed while this was loading
+    const count = Number(new DataView(buffer).getBigUint64(0, true));
+    const times = new Float64Array(buffer, 8, count);
+    const bids = new Float64Array(buffer, 8 + count * 8, count);
+    const week = new Array(count);
+    for (let i = 0; i < count; i += 1) week[i] = { time: times[i], bid: bids[i] };
+    ticks = week;
+    if (!testOn) { data = null; view = null; }  // the XAU test keeps its own bars and view
+    dataChanged = true;
+    $('message').textContent = count ? '' : 'MT5 has no ticks for the last 7 days yet.';
+    const waiting = pendingTicks || [];
+    pendingTicks = null;
+    waiting.forEach(addTicks);
+  } catch (error) {
+    if (token === loadToken) { pendingTicks = null; $('message').textContent = error.message || 'Could not load the ticks from MT5.'; }
+  }
+}
+
+function showPill(status) {
+  const pill = $('pill');
+  if (status.closed) {
+    pill.className = 'pill bad';
+    $('pillText').textContent = 'Live Lab app not running';
+    $('message').textContent = 'Lost the connection to the Live Lab window. If you closed it, start it again with Strategies-Test-GENERAL.bat.';
+    return;
+  }
+  $('message').textContent = '';
+  pill.className = status.connected ? 'pill live' : 'pill bad';
+  $('pillText').textContent = status.connected
+    ? `MT5 live${status.ping_ms !== null ? `, ping ${status.ping_ms} ms` : ''}`
+    : 'MT5 not connected';
+}
+
+$('symbol').addEventListener('change', async () => {
+  pendingTicks = null;
+  ticks = []; data = null; view = null; lines.length = 0; selected = -1; dataChanged = true;
+  try {
+    const response = await fetch('/api/symbol', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbol: $('symbol').value }) });
+    if (!response.ok) throw new Error((await response.json()).error);
+    connect();  // a fresh connection loads the new symbol's week
+    if (testOn) loadTest(testBody ? readTestFields() : {});
+  } catch (error) {
+    $('message').textContent = error.message || 'Could not change the symbol.';
+  }
+});
+document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => {
+  if (testOn) setTestMode(false);
+  currentView = button.dataset.view;
+  document.querySelectorAll('[data-view]').forEach(other => other.classList.toggle('on', other === button));
+  syncRowCounts();
+  dataChanged = true;
+}));
+
+// How many ticks, seconds, minutes or hours per row: the number buttons next to the unit (panel 1 only).
+const UNIT_NAMES = { tick: ['tick', 'ticks'], second: ['second', 'seconds'], minute: ['minute', 'minutes'], hour: ['hour', 'hours'] };
+function syncRowCounts() {
+  const group = $('rowCounts');
+  group.replaceChildren();
+  for (const value of ROW_COUNTS[currentView]) {
+    const button = document.createElement('button');
+    button.textContent = String(value);
+    button.title = `${value} ${UNIT_NAMES[currentView][value === 1 ? 0 : 1]} per ${chartType === 'candles' ? 'candle' : 'row'}`;
+    button.classList.toggle('on', value === rowCount[currentView]);
+    button.addEventListener('click', () => { rowCount[currentView] = value; syncRowCounts(); dataChanged = true; });
+    group.append(button);
+  }
+}
+document.querySelectorAll('[data-chart]').forEach(button => button.addEventListener('click', () => {
+  chartType = button.dataset.chart;
+  document.querySelectorAll('[data-chart]').forEach(other => other.classList.toggle('on', other === button));
+  syncRowCounts();
+  needsDraw = true;
+}));
+
+// Panel 1: the row and time buttons move from the page header to the Period and Chart rows above Drawing.
+if (!document.body.classList.contains('copy')) {
+  const units = document.querySelector('[data-view]').parentElement;
+  const UNIT_LABELS = { tick: 'Tick', second: 'Seconds', minute: 'Minutes', hour: 'Hours' };
+  units.querySelectorAll('[data-view]').forEach(button => { button.textContent = UNIT_LABELS[button.dataset.view]; });
+  $('periodBody').prepend(units);
+  const shown = document.createElement('span');
+  shown.className = 'count';
+  shown.textContent = 'Time shown';
+  $('chartBody').append(shown, document.querySelector('[data-span]').parentElement, $('live'));
+}
+syncRowCounts();
+
+function setFollowing(on) {
+  following = on;
+  $('live').classList.toggle('on', on);
+  needsDraw = true;
+}
+$('live').addEventListener('click', () => { if (testOn) setTestMode(false); setFollowing(true); });
+document.querySelectorAll('[data-span]').forEach(button => button.addEventListener('click', () => {
+  if (testOn) setTestMode(false);
+  spanSeconds = Number(button.dataset.span);
+  document.querySelectorAll('[data-span]').forEach(other => other.classList.toggle('on', other === button));
+  setFollowing(true);
+}));
+
+// ---------------------------------------------------------------------------
+// Zoom and move with the mouse.
+// ---------------------------------------------------------------------------
+new ResizeObserver(() => {
+  const ratio = window.devicePixelRatio || 1;
+  for (const canvas of [gridCanvas, glCanvas, labelCanvas]) {
+    canvas.width = Math.round(canvas.clientWidth * ratio);
+    canvas.height = Math.round(canvas.clientHeight * ratio);
+  }
+  needsDraw = true;
+}).observe($('chart'));
+
+glCanvas.addEventListener('wheel', event => {
+  if (!view || !data) return;
+  event.preventDefault();
+  setFollowing(false);
+  const rect = glCanvas.getBoundingClientRect();
+  const share = (event.clientX - rect.left) / rect.width;
+  const at = view.left + share * (view.right - view.left);
+  const limit = testOn ? shiftX(data.rows[data.rows.length - 1].time) : MAX_SPAN * 1.2;  // the test view can zoom out to all history
+  const span = Math.min(Math.max((view.right - view.left) * Math.exp(event.deltaY * 0.0015), 0.5), limit);
+  view = { left: at - share * span, right: at - share * span + span };
+  // The wheel zooms the view only; the box keeps its period.
+}, { passive: false });
+
+// ---------------------------------------------------------------------------
+// Line tool: lines you draw, pinned to time and price, with their measurements.
+// ---------------------------------------------------------------------------
+const lines = [];      // { a: [time, price], b: [time, price] }
+let selected = -1;     // index of the selected line, or -1
+let tool = 'move';
+
+function nearestRow(time) {
+  const rows = data.rows;
+  let low = 0, high = rows.length - 1;
+  while (high - low > 1) { const middle = (low + high) >> 1; if (rows[middle].time <= time) low = middle; else high = middle; }
+  return Math.abs(rows[high].time - time) < Math.abs(rows[low].time - time) ? high : low;
+}
+
+function toPixel(point) {
+  const span = view.right - view.left;
+  return [(shiftX(point[0]) - view.left) / span * frame.plotWidth, (frame.high - point[1]) / (frame.high - frame.low) * frame.plotHeight];
+}
+
+// The time and price under the mouse. With Magnet on, it sticks to the nearest row's time and bid.
+function pointAt(event) {
+  const [px, py] = mousePixel(event);
+  const time = data.origin.time + (view.left + px / frame.plotWidth * (view.right - view.left)) * 1000;
+  const price = frame.high - py / frame.plotHeight * (frame.high - frame.low);
+  if (!$('magnet').checked) return [time, price];
+  const row = data.rows[nearestRow(time)];
+  return [row.time, row.bid];
+}
+
+function mousePixel(event) {
+  const rect = glCanvas.getBoundingClientRect();
+  return [event.clientX - rect.left, event.clientY - rect.top];
+}
+
+// What a line measures: move, %, rows between its ends, time and rates.
+function measure(line) {
+  const [first, last] = line.a[0] <= line.b[0] ? [line.a, line.b] : [line.b, line.a];
+  const move = last[1] - first[1];
+  const seconds = (last[0] - first[0]) / 1000;
+  const rows = Math.abs(nearestRow(last[0]) - nearestRow(first[0]));
+  return { move, percent: move / first[1] * 100, seconds, rows, perRow: rows ? move / rows : null, perSecond: seconds > 0 ? move / seconds : null };
+}
+
+function duration(seconds) {
+  if (seconds < 60) return `${seconds.toFixed(seconds < 10 ? 3 : 1)} s`;
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}:${String(Math.round(seconds - minutes * 60)).padStart(2, '0')} min`;
+}
+
+function drawLineLabels() {
+  // Lines that end before the first row loaded go away with their prices.
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    if (Math.max(lines[i].a[0], lines[i].b[0]) < data.rows[0].time) { lines.splice(i, 1); if (selected === i) selected = -1; else if (selected > i) selected -= 1; }
+  }
+  $('lineCount').textContent = `${lines.length} line${lines.length === 1 ? '' : 's'}`;
+  labelPen.font = '600 12px ui-monospace, Consolas, monospace';
+  labelPen.textBaseline = 'top';
+  labelPen.textAlign = 'left';
+  const showBoxes = $('showBoxes').checked;
+  lines.forEach((line, index) => {
+    const [ax, ay] = toPixel(line.a), [bx, by] = toPixel(line.b);
+    if (index === selected) {
+      for (const [hx, hy] of [[ax, ay], [bx, by]]) {
+        labelPen.beginPath(); labelPen.arc(hx, hy, 7, 0, Math.PI * 2);
+        labelPen.strokeStyle = '#ffffff'; labelPen.lineWidth = 2; labelPen.stroke();
+      }
+    }
+    if (!showBoxes) return;
+    const m = measure(line);
+    const texts = [
+      `${signed(m.move)}  (${signed(m.percent, 3)}%)`,
+      `${m.rows} rows  ·  ${duration(m.seconds)}`,
+      `${m.perRow === null ? '-' : signed(m.perRow, 4)} per row  ·  ${m.perSecond === null ? '-' : signed(m.perSecond, 4)} per s`,
+    ];
+    const boxWidth = Math.max(...texts.map(text => labelPen.measureText(text).width)) + 16, boxHeight = texts.length * 16 + 10;
+    let left = bx + 10, top = by - boxHeight / 2;
+    left = Math.min(Math.max(left, 4), frame.plotWidth - boxWidth - 4);
+    top = Math.min(Math.max(top, 4), frame.plotHeight - boxHeight - 4);
+    labelPen.fillStyle = 'rgba(15, 18, 22, 0.88)';
+    labelPen.strokeStyle = m.move > 0 ? '#3ecf8e' : m.move < 0 ? '#ff6b6b' : '#9aa4b1';
+    labelPen.lineWidth = index === selected ? 2 : 1;
+    labelPen.beginPath(); labelPen.roundRect(left, top, boxWidth, boxHeight, 6); labelPen.fill(); labelPen.stroke();
+    texts.forEach((text, row) => {
+      labelPen.fillStyle = row === 0 ? labelPen.strokeStyle : '#e8ebef';
+      labelPen.fillText(text, left + 8, top + 6 + row * 16);
+    });
+  });
+}
+
+// Which line end (or line) is under the mouse, within a few pixels.
+function hitTest(px, py) {
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    for (const end of ['a', 'b']) {
+      const [hx, hy] = toPixel(lines[i][end]);
+      if (Math.hypot(px - hx, py - hy) <= 9) return { index: i, end };
+    }
+  }
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const [ax, ay] = toPixel(lines[i].a), [bx, by] = toPixel(lines[i].b);
+    const length = (bx - ax) ** 2 + (by - ay) ** 2;
+    const share = length ? Math.min(Math.max(((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / length, 0), 1) : 0;
+    if (Math.hypot(px - (ax + share * (bx - ax)), py - (ay + share * (by - ay))) <= 6) return { index: i, end: null };
+  }
+  return null;
+}
+
+function setTool(name) {
+  tool = name;
+  document.querySelectorAll('[data-tool]').forEach(button => button.classList.toggle('on', button.dataset.tool === name));
+  glCanvas.classList.toggle('drawing', name === 'line');
+}
+document.querySelectorAll('[data-tool]').forEach(button => button.addEventListener('click', () => setTool(button.dataset.tool)));
+
+function deleteSelected() {
+  if (selected < 0) return;
+  lines.splice(selected, 1);
+  selected = -1;
+  needsDraw = true;
+}
+$('deleteLine').addEventListener('click', deleteSelected);
+$('showBoxes').addEventListener('change', () => { needsDraw = true; });
+$('clearLines').addEventListener('click', () => { lines.length = 0; selected = -1; needsDraw = true; });
+document.addEventListener('keydown', event => {
+  if (event.target.closest?.('input, select, textarea')) return;
+  if (event.key === 'Delete' || event.key === 'Backspace') { deleteSelected(); event.preventDefault(); }
+  if (event.key === 'Escape') { setTool('move'); selected = -1; needsDraw = true; }
+});
+
+let drag = null;
+glCanvas.addEventListener('pointerdown', event => {
+  if (!view || !frame) return;
+  glCanvas.setPointerCapture(event.pointerId);
+  if (tool === 'line') {
+    const point = pointAt(event);
+    lines.push({ a: point, b: point });
+    selected = lines.length - 1;
+    drag = { kind: 'end', index: selected, end: 'b', start: mousePixel(event) };
+    needsDraw = true;
+    return;
+  }
+  const hit = hitTest(...mousePixel(event));
+  if (hit) {
+    selected = hit.index;
+    drag = hit.end ? { kind: 'end', index: hit.index, end: hit.end } : null;
+    needsDraw = true;
+    return;
+  }
+  if (testOn && tool === 'move' && boxHit) {
+    const [boxX] = mousePixel(event);
+    if (boxX >= boxHit.left && boxX <= boxHit.right) {
+      // Inside the box: drag it along the chart. Only its place moves; its width is the period.
+      selected = -1;
+      drag = { kind: 'box', x: event.clientX, end: testBoxEnd };
+      glCanvas.classList.add('dragging');
+      needsDraw = true;
+      return;
+    }
+  }
+  const [pixelX] = mousePixel(event);
+  if (tool === 'move' && frameHit && pixelX >= frameHit.left && pixelX <= frameHit.right) {
+    // Inside the time frame rectangle: drag the rectangle along the chart.
+    selected = -1;
+    drag = { kind: 'frame', x: event.clientX, start: frameHit.start };
+    glCanvas.classList.add('dragging');
+    needsDraw = true;
+    return;
+  }
+  selected = -1;
+  drag = { kind: 'pan', x: event.clientX, left: view.left, right: view.right };
+  glCanvas.classList.add('dragging');
+  needsDraw = true;
+});
+glCanvas.addEventListener('pointermove', event => {
+  if (!drag) return;
+  if (drag.kind === 'end') {
+    lines[drag.index][drag.end] = pointAt(event);
+  } else if (drag.kind === 'box') {
+    setBoxEnd(drag.end + (event.clientX - drag.x) / frame.plotWidth * (view.right - view.left));
+  } else if (drag.kind === 'frame') {
+    const moved = (event.clientX - drag.x) / frame.plotWidth * (view.right - view.left);
+    const total = shiftX(data.rows[data.rows.length - 1].time);
+    const current = shownFrame();
+    current.start = Math.min(Math.max(drag.start + moved, 0), Math.max(0, total - current.length()));
+    current.placed();  // dragged by hand: it stays where it was put
+  } else {
+    const moved = (event.clientX - drag.x) / glCanvas.getBoundingClientRect().width * (drag.right - drag.left);
+    if (moved) setFollowing(false);
+    view = { left: drag.left - moved, right: drag.right - moved };
+  }
+  needsDraw = true;
+});
+const stopDrag = event => {
+  // A click without dragging in Line mode makes no line.
+  if (drag && drag.start && event && Math.hypot(...mousePixel(event).map((value, i) => value - drag.start[i])) < 4) {
+    lines.splice(drag.index, 1);
+    selected = -1;
+    needsDraw = true;
+  }
+  drag = null;
+  glCanvas.classList.remove('dragging');
+};
+glCanvas.addEventListener('pointerup', stopDrag);
+glCanvas.addEventListener('pointercancel', stopDrag);
+glCanvas.addEventListener('dblclick', () => setFollowing(true));
+
+// ---------------------------------------------------------------------------
+// Shape styles (saved in styles.json).
+// ---------------------------------------------------------------------------
+let saveTimer = null;
+function saveStyles() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    const payload = {};
+    for (const [name, style] of Object.entries(styles)) {
+      payload[name] = { color: style.color, opacity: style.opacity, width: style.width, fill: style.fill, visible: style.visible };
+    }
+    try {
+      const response = await fetch('/api/styles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (!response.ok) throw new Error();
+      $('saved').textContent = 'Changes are saved on this PC in live-lab/styles.json.';
+    } catch {
+      $('saved').textContent = 'The styles could not be saved. Is the Live Lab window still open?';
+    }
+  }, 400);
+}
+
+function slider(label, min, max, step, value, decimals, change) {
+  const row = document.createElement('div');
+  row.className = 'slider';
+  const name = document.createElement('span'); name.textContent = label;
+  const input = document.createElement('input');
+  Object.assign(input, { type: 'range', min, max, step, value });
+  const output = document.createElement('output'); output.textContent = Number(value).toFixed(decimals);
+  input.addEventListener('input', () => { output.textContent = Number(input.value).toFixed(decimals); change(Number(input.value)); });
+  row.append(name, input, output);
+  return row;
+}
+
+function showStyles() {
+  const box = $('styles');
+  box.replaceChildren();
+  for (const style of Object.values(styles)) {
+    const changed = () => { needsDraw = true; saveStyles(); };
+    const row = document.createElement('div');
+    row.className = 'style';
+    const top = document.createElement('div');
+    top.className = 'style-top';
+    const color = document.createElement('input');
+    color.type = 'color'; color.value = style.color; color.setAttribute('aria-label', `${style.label} colour`);
+    color.addEventListener('input', () => { style.color = color.value; changed(); });
+    const title = document.createElement('span'); title.textContent = style.label;
+    const showLabel = document.createElement('label');
+    const show = document.createElement('input');
+    show.type = 'checkbox'; show.checked = style.visible;
+    show.addEventListener('change', () => { style.visible = show.checked; changed(); });
+    showLabel.append(show, 'Show');
+    top.append(color, title, showLabel);
+    row.append(top);
+    row.append(slider('Opacity', 0, 1, 0.05, style.opacity, 2, value => { style.opacity = value; changed(); }));
+    if (style.kind === 'point') row.append(slider('Dot size', 1, 40, 0.5, style.width, 1, value => { style.width = value; changed(); }));
+    else row.append(slider('Thickness', 0.5, 20, 0.5, style.width, 1, value => { style.width = value; changed(); }));
+    box.append(row);
+  }
+}
+
+async function start() {
+  if (!gl) { $('waiting').textContent = 'This browser cannot use WebGL, so Live Lab cannot draw.'; return; }
+  try {
+    const saved = await (await fetch('/api/styles')).json();
+    for (const [name, style] of Object.entries(saved)) if (styles[name]) Object.assign(styles[name], style);
+  } catch { /* defaults stay */ }
+  showStyles();
+  timeFrameSub1.sync();
+  timeFrameSub3.sync();
+  // The page follows whatever symbol the app is reading.
+  connect();
+  requestAnimationFrame(loop);
+}
+// The XAU test controls, then the first test run.
+document.querySelectorAll('[data-mode]').forEach(button => button.addEventListener('click', () => setTestMode(button.dataset.mode === 'test')));
+$('testWindows').addEventListener('click', event => {
+  const button = event.target.closest('[data-period]');
+  if (!button) return;
+  const preset = TEST_PERIODS.find(p => p.key === button.dataset.period);
+  choosePeriod(preset.key, preset.seconds);
+});
+document.querySelectorAll('[data-own-unit]').forEach(button => button.addEventListener('click', () => { ownUnit = button.dataset.ownUnit; highlightPeriod(); }));
+$('testPeriodForm').addEventListener('submit', event => { event.preventDefault(); applyOwnPeriod(); });
+buildPeriodButtons();
+$('testEarlier').addEventListener('click', () => scrollTest(-1));
+$('testLater').addEventListener('click', () => scrollTest(1));
+$('testLatest').addEventListener('click', () => scrollTest('latest'));
+$('testSlider').addEventListener('input', () => {
+  if (!data || testLengthSeconds() === Infinity) return;
+  setBoxEnd(shiftX(data.rows[Number($('testSlider').value)].time));
+  if (!boxInView()) revealBox();
+});
+$('testRun').addEventListener('click', () => { if (testBody) loadTest(readTestFields()); });
+$('testDefaults').addEventListener('click', () => { if (testBody) loadTest(Object.fromEntries(testBody.params_info.map(p => [p.key, testBody.defaults[p.key]]))); });
+// Live-tick panels, hidden while the XAU test view is on.
+$('latest').closest('.card').classList.add('live-only');
+$('utValues').closest('.card').classList.add('live-only');
+$('rangeValues').closest('.card').classList.add('live-only');
+$('subpanelTitle').closest('.controls').classList.add('live-only');
+$('periodBody').closest('.row').classList.add('live-only');
+$('frameBar').classList.add('live-only');
+document.querySelector('[data-span]').parentElement.classList.add('live-only');
+$('live').classList.add('live-only');
+$('chartBody').querySelector('.count').classList.add('live-only');
+buildGlossary();
+setTestMode(true);
+start();
+</script>
+</body>
+</html>

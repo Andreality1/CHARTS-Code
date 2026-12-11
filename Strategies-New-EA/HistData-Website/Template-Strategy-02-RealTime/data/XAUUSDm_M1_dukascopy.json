@@ -1,0 +1,25 @@
+{
+  "symbol": "XAUUSDm",
+  "source_symbol": "XAUUSD",
+  "timeframe": "M1",
+  "source": "Dukascopy public datafeed, BID_candles_min_1 (one file per UTC day)",
+  "days_requested": 14,
+  "digits": 3,
+  "columns": [
+    "time",
+    "open",
+    "high",
+    "low",
+    "close",
+    "tick_volume",
+    "real_volume",
+    "spread"
+  ],
+  "count": 12195,
+  "first_bar_time": 1794870000,
+  "last_bar_time": 1795996740,
+  "window_start_utc": 1794868560,
+  "window_end_utc": 1796078160,
+  "written_utc": 1796078260,
+  "note": "UTC seconds, bid prices, closed bars only; minutes with zero volume are dropped. tick_volume, real_volume and spread are 0 because this source does not give them."
+}

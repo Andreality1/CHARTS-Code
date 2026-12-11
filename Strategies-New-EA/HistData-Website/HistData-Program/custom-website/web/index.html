@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GOLD ORB on HistData</title>
+<style>
+  :root { --bg:#0b1220; --panel:#111a2b; --raised:#18233a; --line:#26344f; --text:#e5e7eb; --muted:#94a3b8;
+          --accent:#60a5fa; --buy:#22c55e; --sell:#ef4444; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui, "Segoe UI", Arial, sans-serif; }
+  header { padding:14px 20px; border-bottom:1px solid var(--line); }
+  header h1 { margin:0; font-size:20px; font-weight:650; }
+  header p { margin:4px 0 0; color:var(--muted); }
+  .layout { display:grid; grid-template-columns:300px minmax(0,1fr); gap:16px; padding:16px 20px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:14px; }
+  .card h2 { font-size:12px; margin:0 0 10px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; font-weight:650; }
+  .row { display:flex; flex-wrap:wrap; gap:6px; }
+  button { font:inherit; color:var(--text); background:var(--raised); border:1px solid var(--line); border-radius:6px; padding:6px 10px; cursor:pointer; }
+  button.on { border-color:var(--accent); color:var(--accent); }
+  button.primary { background:var(--accent); color:#06121f; border-color:var(--accent); font-weight:650; }
+  .form { display:grid; grid-template-columns:1fr 96px; gap:6px 10px; align-items:center; }
+  .form input[type=number] { width:96px; height:28px; background:var(--raised); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:0 6px; }
+  .checks { display:flex; flex-direction:column; gap:6px; margin-top:10px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; }
+  .stat { background:var(--raised); border:1px solid var(--line); border-radius:8px; padding:10px 12px; font-variant-numeric:tabular-nums; }
+  .stat .big { display:block; font-size:18px; font-weight:650; margin:2px 0 4px; }
+  .muted { color:var(--muted); }
+  .legend { display:flex; flex-wrap:wrap; gap:6px 14px; margin:0 0 8px; color:var(--muted); font-size:12px; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px; }
+  #chart { width:100%; height:460px; display:block; background:var(--panel); border-radius:8px; }
+  #tip { position:fixed; pointer-events:none; background:rgba(0,0,0,.85); color:#fff; padding:6px 8px; border-radius:6px;
+         font:12px/1.4 Consolas, monospace; display:none; white-space:pre; z-index:10; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:5px 6px; border-top:1px solid var(--line); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  th { color:var(--muted); font-weight:600; }
+  .scroll { max-height:340px; overflow:auto; border:1px solid var(--line); border-radius:8px; }
+  pre { white-space:pre-wrap; background:var(--raised); border:1px solid var(--line); border-radius:8px; padding:12px;
+        font:12.5px/1.45 Consolas, monospace; max-height:440px; overflow:auto; margin:0; }
+  .buy { color:var(--buy); } .sell { color:var(--sell); }
+  @media (max-width: 900px) { .layout { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>GOLD ORB on HistData XAU/USD</h1>
+  <p id="meta">Loading the HistData bars...</p>
+</header>
+<div class="layout">
+  <aside>
+    <div class="card">
+      <h2>Timeframe</h2>
+      <div class="row" id="tabs"></div>
+    </div>
+    <div class="card">
+      <h2>Period on the chart</h2>
+      <div class="row" id="presets"></div>
+    </div>
+    <div class="card">
+      <h2>Parameters</h2>
+      <div class="form" id="form"></div>
+      <div class="checks" id="checks"></div>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="run">Run</button>
+        <button id="reset">Back to defaults</button>
+      </div>
+      <p class="muted" style="margin:10px 0 0">Stop, target and trailing are in dollars per ounce. The rules are in gold_orb\strategy.py.</p>
+    </div>
+    <div class="card">
+      <h2>Assumptions</h2>
+      <p class="muted" style="margin:0">HistData gives bid prices only. Every bar has a spread of $0.20, the typical spread in the saved Exness data. Times are UTC, so the 01:00 session is 01:00 UTC.</p>
+    </div>
+  </aside>
+  <section>
+    <div class="card">
+      <div class="stats" id="stats"></div>
+      <p class="muted" id="status" style="margin:10px 0 0"></p>
+    </div>
+    <div class="card">
+      <div class="legend">
+        <span><i style="background:#cbd5e1"></i>up candle</span>
+        <span><i style="background:#475569"></i>down candle</span>
+        <span><i style="background:#6cb6ff"></i>session high</span>
+        <span><i style="background:#f0a03c"></i>session low</span>
+        <span><i style="background:#22c55e"></i>buy</span>
+        <span><i style="background:#ef4444"></i>sell</span>
+        <span><i style="background:#3b82f6"></i>exit in profit (R)</span>
+        <span><i style="background:#facc15"></i>exit at a loss (R)</span>
+      </div>
+      <canvas id="chart"></canvas>
+      <p class="muted" id="windowNote" style="margin:8px 0 0"></p>
+    </div>
+    <div class="card">
+      <h2>Trades in this period (newest first)</h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Side</th><th>Entry (UTC)</th><th>Entry</th><th>Exit (UTC)</th><th>Exit</th><th>Reason</th><th>R</th></tr></thead>
+          <tbody id="trades"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Checks behind these numbers (checks\run_checks.py)</h2>
+      <pre id="checksText">Loading...</pre>
+    </div>
+    <div class="card">
+      <h2>Validation report (saved run, all history)</h2>
+      <pre id="report">Loading...</pre>
+    </div>
+  </section>
+</div>
+<div id="tip"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const C = { up: '#cbd5e1', down: '#475569', high: '#6cb6ff', low: '#f0a03c', buy: '#22c55e', sell: '#ef4444',
+            win: '#3b82f6', loss: '#facc15', grid: '#26344f', text: '#94a3b8' };
+const PRESETS = [['1 week', 7], ['1 month', 31], ['3 months', 92], ['1 year', 366], ['Newest bars', 100000]];
+const BOOLS = [['trailing', 'Trailing stop on'], ['allow_long', 'Buys allowed'], ['allow_short', 'Sells allowed']];
+let info = null, tf = 'M5', days = 7, data = null, indexByTime = new Map();
+
+const fmt = (ms) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ');
+const signed = (v, d = 1) => (v >= 0 ? '+' : '') + Number(v).toFixed(d);
+
+async function getJSON(url, options) {
+  const r = await fetch(url, options);
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+function buildTabs() {
+  const box = $('tabs');
+  box.innerHTML = '';
+  const labels = { H1: 'Hourly', M15: '15-minute', M5: '5-minute' };
+  for (const name of Object.keys(info.timeframes)) {
+    const b = document.createElement('button');
+    b.textContent = labels[name] || name;
+    b.dataset.tf = name;
+    b.onclick = () => { tf = name; markTabs(); loadReport(); runBacktest(); };
+    box.appendChild(b);
+  }
+  markTabs();
+}
+function markTabs() {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tf === tf));
+}
+
+function buildPresets() {
+  const box = $('presets');
+  box.innerHTML = '';
+  for (const [label, n] of PRESETS) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.dataset.days = n;
+    b.onclick = () => { days = n; markPresets(); runBacktest(); };
+    box.appendChild(b);
+  }
+  markPresets();
+}
+function markPresets() {
+  document.querySelectorAll('#presets button').forEach(b => b.classList.toggle('on', Number(b.dataset.days) === days));
+}
+
+function buildForm() {
+  const form = $('form');
+  form.innerHTML = '';
+  for (const p of info.param_info) {
+    const label = document.createElement('label');
+    label.textContent = p.label;
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.id = 'p_' + p.key;
+    input.min = p.min;
+    input.max = p.max;
+    input.step = p.step;
+    input.value = info.defaults[p.key];
+    form.append(label, input);
+  }
+  const checks = $('checks');
+  checks.innerHTML = '';
+  for (const [key, text] of BOOLS) {
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.id = 'c_' + key;
+    box.checked = !!info.defaults[key];
+    label.append(box, ' ' + text);
+    checks.appendChild(label);
+  }
+}
+
+function readParams() {
+  const out = {};
+  for (const p of info.param_info) out[p.key] = Number($('p_' + p.key).value);
+  for (const [key] of BOOLS) out[key] = $('c_' + key).checked;
+  return out;
+}
+
+function resetParams() {
+  for (const p of info.param_info) $('p_' + p.key).value = info.defaults[p.key];
+  for (const [key] of BOOLS) $('c_' + key).checked = !!info.defaults[key];
+  runBacktest();
+}
+
+async function runBacktest() {
+  const t = info.timeframes[tf];
+  const end = t.last_ms;
+  const start = Math.max(t.first_ms, end - days * 86400000);
+  $('status').textContent = 'Running the strategy on the whole history...';
+  try {
+    data = await getJSON('/api/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tf: tf, params: readParams(), start_ms: start, end_ms: end }),
+    });
+    render();
+  } catch (e) {
+    $('status').textContent = 'Error: ' + e.message;
+  }
+}
+
+async function loadChecks() {
+  const r = await fetch('/api/checks');
+  $('checksText').textContent = await r.text();
+}
+
+async function loadReport() {
+  const r = await fetch('/api/report?tf=' + tf);
+  $('report').textContent = await r.text();
+}
+
+function statCard(title, st) {
+  const pf = st.pf === null ? 'no losses' : st.pf.toFixed(2);
+  return `<div class="stat"><span class="muted">${title}</span>
+    <span class="big">${st.trades} trades</span>
+    <span class="muted">Profit factor</span> ${pf}<br>
+    <span class="muted">Net</span> ${signed(st.net_r)} R (${st.net < 0 ? '-' : '+'}$${Math.abs(st.net).toFixed(2)})<br>
+    <span class="muted">Win rate</span> ${st.win.toFixed(1)}%</div>`;
+}
+
+function render() {
+  $('stats').innerHTML = statCard('All history (open trade at last price)', data.stats.all)
+    + statCard('Out-of-sample, from 1 Jan 2024', data.stats.oos)
+    + `<div class="stat"><span class="muted">Largest drop, 1% risk per trade</span>
+       <span class="big">${data.drop_r === null ? '-' : data.drop_r.toFixed(1) + ' R'}</span></div>`;
+  let status = 'Strategy status at the newest bar: ' + data.status + '.';
+  if (data.window.clipped) status += ' The chart shows the newest ' + info.max_bars + ' bars of the period.';
+  $('status').textContent = status;
+  $('windowNote').textContent = data.window.bars
+    ? `Chart from ${fmt(data.window.start_ms)} to ${fmt(data.window.end_ms)} UTC, ${data.window.bars} bars.`
+    : 'No bars in this period.';
+  indexByTime = new Map(data.bars.time.map((t, i) => [t, i]));
+  drawChart();
+  renderTrades();
+}
+
+function renderTrades() {
+  const rows = data.trades.slice().reverse().slice(0, 500).map(t => {
+    const cls = t.side > 0 ? 'buy' : 'sell';
+    return `<tr><td class="${cls}">${t.side > 0 ? 'Buy' : 'Sell'}</td><td>${fmt(t.entry_ms)}</td>
+      <td>${t.entry.toFixed(2)}</td><td>${fmt(t.exit_ms)}</td><td>${t.exit.toFixed(2)}</td>
+      <td>${t.reason}</td><td>${signed(t.r, 2)}</td></tr>`;
+  });
+  $('trades').innerHTML = rows.join('') || '<tr><td colspan="7" class="muted">No trades in this period.</td></tr>';
+}
+
+function drawChart() {
+  const canvas = $('chart');
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.font = '12px system-ui, Arial';
+  const b = data.bars, n = b.time.length;
+  if (!n) { ctx.fillStyle = C.text; ctx.fillText('No bars in this period.', 20, 30); return; }
+
+  const L = 66, R = 14, T = 14, Bm = 26;
+  const pw = W - L - R, ph = H - T - Bm;
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < n; i++) { lo = Math.min(lo, b.low[i]); hi = Math.max(hi, b.high[i]); }
+  for (const t of data.trades) { hi = Math.max(hi, t.entry, t.exit); lo = Math.min(lo, t.entry, t.exit); }
+  const pad = (hi - lo) * 0.05 || 1;
+  lo -= pad; hi += pad;
+  const X = (i) => L + (i + 0.5) * pw / n;
+  const Y = (p) => T + (hi - p) / (hi - lo) * ph;
+  const bw = Math.max(1, Math.min(10, pw / n * 0.7));
+
+  ctx.strokeStyle = C.grid; ctx.lineWidth = 1; ctx.fillStyle = C.text;
+  for (let k = 0; k <= 6; k++) {
+    const p = lo + (hi - lo) * k / 6, y = Y(p);
+    ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke();
+    ctx.fillText(p.toFixed(2), 6, y + 4);
+  }
+  for (let k = 0; k <= 5; k++) {
+    const i = Math.min(n - 1, Math.floor(k * (n - 1) / 5));
+    ctx.fillText(fmt(b.time[i]), Math.min(W - 110, Math.max(L, X(i) - 50)), H - 8);
+  }
+
+  const ln = data.lines;
+  for (const [values, color] of [[ln.high, C.high], [ln.low, C.low]]) {
+    ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.beginPath();
+    let started = false;
+    for (let k = 0; k < ln.ms.length; k++) {
+      const i = indexByTime.get(ln.ms[k]);
+      if (i === undefined) continue;
+      if (started) ctx.lineTo(X(i), Y(values[k])); else { ctx.moveTo(X(i), Y(values[k])); started = true; }
+    }
+    ctx.stroke();
+  }
+
+  ctx.lineWidth = 1;
+  for (let i = 0; i < n; i++) {
+    const up = b.close[i] >= b.open[i], col = up ? C.up : C.down, x = X(i);
+    ctx.strokeStyle = col; ctx.fillStyle = col;
+    ctx.beginPath(); ctx.moveTo(x, Y(b.high[i])); ctx.lineTo(x, Y(b.low[i])); ctx.stroke();
+    const top = Y(Math.max(b.open[i], b.close[i])), bottom = Y(Math.min(b.open[i], b.close[i]));
+    ctx.fillRect(x - bw / 2, top, bw, Math.max(1, bottom - top));
+  }
+
+  const arrow = (x0, y0, pointsUp, color) => {
+    const len = 14, s = pointsUp ? 1 : -1;
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x0, y0 + s * len); ctx.lineTo(x0, y0 + s * 6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 - 5, y0 + s * 8); ctx.lineTo(x0 + 5, y0 + s * 8);
+    ctx.closePath(); ctx.fill();
+  };
+  for (const t of data.trades) {
+    const ie = indexByTime.get(t.entry_ms);
+    if (ie !== undefined) {
+      if (t.side > 0) arrow(X(ie), Y(b.low[ie]) + 2, true, C.buy);
+      else arrow(X(ie), Y(b.high[ie]) - 2, false, C.sell);
+    }
+    const ix = indexByTime.get(t.exit_ms);
+    if (ix !== undefined) {
+      const y0 = Y(b.low[ix]) + 16;
+      ctx.fillStyle = t.r > 0 ? C.win : C.loss;
+      ctx.fillRect(X(ix) - 17, y0, 34, 15);
+      ctx.fillStyle = '#0b1220'; ctx.textAlign = 'center'; ctx.font = 'bold 10px Arial';
+      ctx.fillText(signed(t.r, 1) + 'R', X(ix), y0 + 11);
+      ctx.textAlign = 'left'; ctx.font = '12px system-ui, Arial';
+    }
+  }
+
+  const tip = $('tip');
+  canvas.onmousemove = (ev) => {
+    const rect = canvas.getBoundingClientRect();
+    const i = Math.floor((ev.clientX - rect.left - L) / pw * n);
+    if (i < 0 || i >= n) { tip.style.display = 'none'; return; }
+    tip.style.display = 'block';
+    tip.style.left = (ev.clientX + 14) + 'px';
+    tip.style.top = (ev.clientY + 14) + 'px';
+    tip.textContent = `${fmt(b.time[i])} UTC\nO ${b.open[i].toFixed(2)}  H ${b.high[i].toFixed(2)}\n` +
+                      `L ${b.low[i].toFixed(2)}  C ${b.close[i].toFixed(2)}`;
+  };
+  canvas.onmouseleave = () => { tip.style.display = 'none'; };
+}
+
+window.addEventListener('resize', () => { if (data) drawChart(); });
+$('run').onclick = runBacktest;
+$('reset').onclick = resetParams;
+
+async function start() {
+  info = await getJSON('/api/info');
+  const spans = Object.values(info.timeframes);
+  const first = Math.min(...spans.map(s => s.first_ms)), last = Math.max(...spans.map(s => s.last_ms));
+  $('meta').textContent = `${info.symbol}. Data from ${fmt(first)} to ${fmt(last)} UTC. ` +
+    `Spread $0.20 assumed on every bar. Times are UTC.`;
+  buildTabs();
+  buildPresets();
+  buildForm();
+  await loadReport();
+  await loadChecks();
+  await runBacktest();
+}
+start().catch(e => { $('meta').textContent = 'Could not load the data: ' + e.message; });
+</script>
+</body>
+</html>

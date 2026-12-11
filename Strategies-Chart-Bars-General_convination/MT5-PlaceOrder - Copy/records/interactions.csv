@@ -1,0 +1,11 @@
+utc,source,action,detail,result,message
+2026-12-02T09:23:19Z,ea,connection,{},not seen,
+2026-12-02T09:23:19Z,hub,start,"{""mapping"": ""Local\\GoldOrderBridgeV4"", ""port"": 8792}",ok,
+2026-12-02T09:23:20Z,ea,connection,{},connected,
+2026-12-02T09:24:03Z,chart,chart,"{""port"": 8785}",started,
+2026-12-02T09:24:20Z,page,order,"{""side"": ""buy"", ""stop_distance"": 10, ""take_distance"": 10, ""volume"": 0.01}",queued,order 339901
+2026-12-02T09:24:20Z,ea,outcome,"{""kind"": 1, ""side"": ""buy"", ""signal_id"": 339901, ""ticket"": 787598066}",placed,
+2026-12-02T09:26:04Z,page,close,"{""ticket"": 787598066}",queued,close 787598066
+2026-12-02T09:26:04Z,ea,outcome,"{""kind"": 2, ""side"": ""buy"", ""signal_id"": 339902, ""ticket"": 787598066}",closed,
+2026-12-02T09:26:05Z,page,close,"{""ticket"": 787598066}",queued,close 787598066
+2026-12-02T09:26:05Z,ea,outcome,"{""kind"": 2, ""side"": ""buy"", ""signal_id"": 339903, ""ticket"": 787598066}",refused,"that order is not open: it was already closed, or it is not one of this EA's orders"

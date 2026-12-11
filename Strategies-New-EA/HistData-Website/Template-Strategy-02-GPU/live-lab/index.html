@@ -1,0 +1,2997 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strategy test</title>
+<style>
+:root {
+  --bg: #0f1216; --panel: #171b21; --raised: #1f252d; --line: #2c333d;
+  --text: #e8ebef; --muted: #9aa4b1; --bid: #e3b341; --ask: #6cb6ff;
+  --gain: #3ecf8e; --loss: #ff6b6b;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+.wrap { max-width: 1700px; margin: 0 auto; padding: 16px; }
+header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+h1 { font-size: 19px; margin: 0 auto 0 0; font-weight: 650; }
+select, button { padding: 6px 10px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; font: 14px "Segoe UI", system-ui, sans-serif; cursor: pointer; }
+button.on { border-color: var(--bid); color: var(--bid); }
+.group { display: flex; gap: 4px; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; background: var(--raised); font-size: 13px; font-weight: 600; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.pill.live .dot { background: var(--gain); }
+.pill.bad .dot { background: var(--loss); }
+.tab { display: inline-flex; align-items: center; padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--text); text-decoration: none; font-size: 13px; white-space: nowrap; }
+.tab:hover { border-color: var(--bid); }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; }
+@media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
+/* The control block above the chart: a name column on the left, the controls on the right. */
+.controls { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 6px 12px; margin-bottom: 10px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.controls .row { display: contents; }
+/* The information subpanel: the chart's Time frame settings, under one title. */
+.subpanel { border-color: #3a4552; }
+.subpanel-title { grid-column: 1 / -1; padding-bottom: 6px; margin-bottom: 2px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 700; letter-spacing: 0.04em; color: var(--bid); }
+.row-name { align-self: start; min-height: 30px; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 650; color: var(--text); white-space: nowrap; }
+.controls label.row-name { color: var(--text); }
+.row-body { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-height: 30px; min-width: 0; }
+.controls button { height: 30px; padding: 0 10px; font-size: 13px; }
+.controls label, .field { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.controls label { cursor: pointer; }
+.controls .count { color: var(--muted); font-size: 13px; font-family: var(--mono); }
+.controls .error { color: var(--loss); white-space: normal; }
+.controls .error:empty { display: none; }
+.controls input[type=number], .controls input[type=text] { height: 30px; padding: 0 8px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; font: 13px var(--mono); }
+.controls input[type=number] { width: 68px; }
+.controls input[type=text] { width: 150px; }
+.frame-form { display: flex; align-items: center; gap: 4px; margin: 0; }
+.bars { width: 250px; }
+.pair { display: flex; align-items: center; gap: 12px; }
+.bars input[type=text] { flex: 1; width: auto; min-width: 0; }
+.chip { flex: 1; min-width: 0; height: 30px; display: flex; align-items: center; padding: 0 8px; border: 1px dashed var(--line); border-radius: 6px; color: var(--text); font: 13px var(--mono); white-space: nowrap; overflow: hidden; }
+@media (max-width: 640px) { .controls { grid-template-columns: 1fr; } }
+.panel-title { font-size: 15px; font-weight: 650; margin: 0 0 6px; }
+.chart { position: relative; height: min(72vh, 780px); min-height: 320px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+#grid, #labels { position: absolute; inset: 0; width: 100%; height: 100%; }
+#labels { pointer-events: none; }
+#gl { position: absolute; left: 0; top: 0; width: calc(100% - 76px); height: calc(100% - 26px); touch-action: none; cursor: grab; }
+#gl.dragging { cursor: grabbing; }
+#gl.drawing { cursor: crosshair; }
+.waiting { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 16px; pointer-events: none; }
+.waiting[hidden] { display: none; }
+.frame-bar { position: absolute; left: 0; right: 76px; top: 0; height: 30px; display: flex; align-items: center; justify-content: center; background: rgba(23, 27, 33, 0.88); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12.5px; cursor: crosshair; z-index: 2; user-select: none; }
+.status { color: var(--muted); font-size: 12.5px; margin-top: 6px; font-family: var(--mono); }
+#message { color: var(--loss); font-size: 13.5px; min-height: 1em; }
+aside { display: flex; flex-direction: column; gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.card h2 { font-size: 15px; margin: 0 0 8px; }
+.values { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: 13.5px; }
+.values span { color: var(--muted); }
+.values strong { font: 600 15px var(--mono); text-align: right; }
+.up { color: var(--gain); } .down { color: var(--loss); } .flat { color: var(--muted); }
+details summary { cursor: pointer; font-weight: 650; font-size: 15px; }
+.style { padding: 8px 0; border-top: 1px solid var(--line); }
+.style:first-of-type { border-top: 0; }
+.style-top { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.style-top input[type=color] { width: 30px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; cursor: pointer; }
+.style-top label { margin-left: auto; font-weight: 400; color: var(--muted); font-size: 12.5px; display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.slider { display: grid; grid-template-columns: 74px 1fr 42px; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.slider input { width: 100%; accent-color: var(--bid); }
+.slider output { font-family: var(--mono); text-align: right; color: var(--text); }
+.note { color: var(--muted); font-size: 12.5px; margin: 6px 0 0; }
+[hidden] { display: none !important; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+.tab { font: inherit; font-size: 13px; padding: 5px 12px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; text-decoration: none; }
+.tab.on { border-color: var(--bid); color: var(--bid); }
+#historyView .card { margin-bottom: 12px; }
+.hist-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 6px 0; }
+.hist-row button { font: inherit; font-size: 13px; padding: 5px 10px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.hist-row button.on { border-color: var(--bid); color: var(--bid); }
+.hist-canvas { display: block; width: 100%; height: 520px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; cursor: grab; }
+.hist-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+@media (max-width: 900px) { .hist-grid { grid-template-columns: 1fr; } }
+.hist-field { display: grid; grid-template-columns: 1fr 96px; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; color: var(--muted); }
+.hist-field input { width: 96px; height: 28px; padding: 0 6px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; font: 13px var(--mono); }
+.hist-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.hist-table th, .hist-table td { text-align: left; padding: 5px 6px; border-top: 1px solid var(--line); vertical-align: top; }
+.hist-table th { color: var(--muted); font-weight: 600; }
+.hist-ok { color: var(--gain); }
+.hist-bad { color: var(--loss); }
+.hist-main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; align-items: start; margin-bottom: 12px; }
+.hist-left { min-width: 0; }
+.hist-left .card { margin-bottom: 12px; }
+.hist-left .card:last-child { margin-bottom: 0; }
+.hist-side { position: sticky; top: 12px; }
+@media (max-width: 1000px) { .hist-main { grid-template-columns: 1fr; } .hist-side { position: static; } }
+.hist-scroll { max-height: 360px; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; }
+.hist-scroll thead th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
+.hist-mini { display: block; width: 100%; height: 120px; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; }
+.hist-dates { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 6px 0; font-size: 13px; color: var(--muted); }
+.hist-dates input { font: 13px var(--mono); color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+.hist-h3 { font-size: 12.5px; color: var(--muted); margin: 12px 0 6px; font-weight: 600; }
+#histMetrics td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+</style></head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="pageTitle">Strategy test</h1>
+    <a class="tab" href="/chart">Test chart</a>
+    <span class="pill" id="pill"><span class="dot"></span><span id="pillText">Connecting...</span></span>
+    <select id="symbol" aria-label="Symbol">
+      <option value="XAUUSDm">XAUUSDm</option>
+      <option value="XAUUSD247m">XAUUSD247m</option>
+    </select>
+    <div class="group" role="group" aria-label="Rows">
+      <button data-view="tick" class="on">Tick</button>
+      <button data-view="second">Second</button>
+      <button data-view="minute">Minute</button>
+      <button data-view="hour" class="main-only">Hour</button>
+    </div>
+    <div class="group" role="group" aria-label="Time shown">
+      <button data-span="60">1m</button>
+      <button data-span="300">5m</button>
+      <button data-span="900">15m</button>
+      <button data-span="1800">30m</button>
+      <button data-span="3600" class="on">1h</button>
+      <button data-span="86400">1d</button>
+      <button data-span="604800">Week</button>
+    </div>
+    <button id="live" class="on">Follow live</button>
+  </header>
+
+  <nav class="tabs" aria-label="Views">
+    <button class="tab on" data-view-tab="live">Live ticks (last 7 days)</button>
+    <button class="tab" id="histTab" data-view-tab="history" hidden>Days and hours: the strategy history</button>
+  </nav>
+
+  <section id="historyView" hidden>
+    <div class="hist-main">
+    <div class="hist-left">
+    <div class="card">
+      <div class="hist-row"><strong id="histTitle">Strategy history</strong><span class="note" id="histStatus">Loading the history from the HistData bars...</span></div>
+      <div class="hist-row">
+        <span class="note">Candles:</span>
+        <button id="histDays" class="on" title="Daily candles. The rules run on hourly bars.">Days</button>
+        <button id="histHours" title="Hourly candles. The rules run on hourly bars.">Hours</button>
+        <button id="histM15" title="15-minute candles. The rules run on 15-minute bars.">15 min</button>
+        <button id="histM5" title="5-minute candles. The rules run on 5-minute bars.">5 min</button>
+        <span class="note">Period:</span>
+        <button data-hist-span="30">1 month</button>
+        <button data-hist-span="90">3 months</button>
+        <button data-hist-span="365">1 year</button>
+        <button data-hist-span="1095" class="on">3 years</button>
+        <button data-hist-span="all">All history</button>
+      </div>
+      <canvas id="histCanvas" class="hist-canvas"></canvas>
+      <p class="note" id="histReadout">Move the mouse over the chart to read a candle. Drag to move along the history, and use the mouse wheel to zoom.</p>
+      <p class="note" id="histShown"></p>
+      <p class="note">Legend: candles are HistData bars of XAUUSDm, in UTC. Days and Hours show the hourly rules; 15 min and 5 min run the rules on their own bars. Green arrow on top of a candle: a buy opened on that candle, pointing up. Red arrow on top of a candle: a sell opened on that candle, pointing down. Box under a candle, as wide as the candle (at least 5 pixels): a trade closed on that candle. Blue is a profit, yellow is a loss. A trade closes on the first bar whose high or low reached its stop or its target. Each closed trade has one flat line, in the colour of its box (blue for a profit, yellow for a loss). It starts in the middle of the box and runs back through the column of the candle where the order was placed. A trade still open takes the result at the last bar. Its stop and target are in the trades table. Blue ring on a candle: an order was placed at that candle's close, at the price of the ring. The strategy's own lines use the colours of their shape styles. Hover over a candle to read the trades on it. At most a set number of orders, lines and squares is drawn at a time (the limit is set in app.py): the ones nearest the middle of the view, half on each side, or the first or last ones when the middle is near an end.</p>
+    </div>
+    <div class="card">
+      <h2>Trades entered in this period</h2>
+      <p class="note" id="histPeriodCount"></p>
+      <div class="hist-scroll">
+        <table class="hist-table">
+          <thead><tr><th>Placed (UTC)</th><th>Working (UTC)</th><th>Side</th><th>Entry</th><th>Stop</th><th>Target</th><th>Exit (UTC)</th><th>Exit</th><th>Why it ended</th><th>Points</th></tr></thead>
+          <tbody id="histPeriodRows"></tbody>
+        </table>
+      </div>
+    </div>
+    </div>
+    <aside class="card hist-side">
+      <h2>Results for the period</h2>
+      <div class="hist-dates">
+        <label>From <input type="date" id="histFrom"></label>
+        <label>To <input type="date" id="histTo"></label>
+      </div>
+      <p class="note">Pick a period with the buttons above the chart, with the dates here, or by moving the chart. These results change as the period changes.</p>
+      <table class="hist-table"><tbody id="histMetrics"></tbody></table>
+      <h3 class="hist-h3">Equity and drawdown, in points, bar by bar</h3>
+      <canvas id="histEquity" class="hist-mini"></canvas>
+      <h3 class="hist-h3">Trades entered per month: wins above the line, losses below</h3>
+      <canvas id="histMonths" class="hist-mini"></canvas>
+      <p class="note">Trades count on the day they were entered, as in the validation report. Points are dollars per ounce. The open trade is valued at the last closed bar.</p>
+    </aside>
+    </div>
+    <div class="hist-grid">
+      <div class="card">
+        <h2>Values you set</h2>
+        <div id="histFields"></div>
+        <div class="hist-row"><button id="histRun">Run with these values</button><button id="histReset">Back to defaults</button></div>
+        <p class="note">Each run rebuilds the trades from the HistData bars: hourly for Days and Hours, and its own bars for 15 min and 5 min. Nothing is sent to a broker.</p>
+      </div>
+      <div class="card">
+        <h2>This chart against the validation report</h2>
+        <table class="hist-table">
+          <thead><tr><th>Row</th><th>This chart</th><th id="histCompareFile">validation file</th><th>Result</th></tr></thead>
+          <tbody id="histCompare"></tbody>
+        </table>
+        <p class="note" id="histCompareNote"></p>
+      </div>
+      <div class="card">
+        <h2>Drawing against the trade records</h2>
+        <table class="hist-table">
+          <thead><tr><th>Check</th><th>Passed</th></tr></thead>
+          <tbody id="histChecks"></tbody>
+        </table>
+        <p class="note" id="histChecksNote"></p>
+      </div>
+    </div>
+  </section>
+
+  <div class="layout">
+    <section>
+      <div class="controls main-only" id="chartControls">
+        <div class="row">
+          <span class="row-name">Period</span>
+          <div class="row-body" id="periodBody">
+            <div class="group" role="group" aria-label="Ticks, seconds, minutes or hours per row" id="rowCounts"></div>
+          </div>
+        </div>
+        <div class="row">
+          <span class="row-name">Chart</span>
+          <div class="row-body" id="chartBody">
+            <div class="group" role="group" aria-label="Chart type">
+              <button data-chart="line" class="on">Line</button>
+              <button data-chart="candles">Candles</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="row">
+          <span class="row-name">Drawing</span>
+          <div class="row-body">
+            <div class="group" role="group" aria-label="Tool">
+              <button data-tool="move" class="on">&#9995; Move</button>
+              <button data-tool="line">&#128207; Line</button>
+            </div>
+            <label><input type="checkbox" id="magnet" checked> Magnet (stick to the price)</label>
+            <label><input type="checkbox" id="showBoxes" checked> Show measurement boxes</label>
+            <button id="deleteLine">Delete selected line</button>
+            <button id="clearLines">Clear all lines</button>
+            <span class="count" id="lineCount">0 lines</span>
+          </div>
+        </div>
+      </div>
+      <div class="controls subpanel" aria-labelledby="subpanelTitle">
+        <div class="subpanel-title" id="subpanelTitle">INFORMATION SUBPANEL CHART 1</div>
+        <div class="row" id="frameTools">
+          <span class="row-name">Time frame</span>
+          <div class="row-body">
+            <div class="group" role="group" aria-label="Time frame unit">
+              <button data-unit="seconds">Seconds</button>
+              <button data-unit="minutes" class="on">Minutes</button>
+              <button data-unit="hours">Hours</button>
+              <button data-unit="days">Days</button>
+            </div>
+            <form id="frameForm" class="frame-form" autocomplete="off">
+              <input type="text" id="frameInput" aria-label="Time frame length, typed" placeholder="e.g. 7, 90s, 2h, 1d" spellcheck="false">
+              <button type="submit">Set</button>
+            </form>
+            <div class="group" role="group" aria-label="Time frame presets" id="frameValues"></div>
+            <label title="Keeps the rectangle on the newest ticks, so it moves along as new ticks arrive. Placing or dragging the rectangle turns this off."><input type="checkbox" id="frameFollow" checked> Follow live</label>
+            <span class="count error" id="frameError" role="alert"></span>
+          </div>
+        </div>
+        <div class="row" id="vpTools">
+          <label class="row-name"><input type="checkbox" id="vpOn" checked> Volume profile</label>
+          <div class="row-body">
+            <label class="field">Row size $ <input type="number" id="vpRow" min="0.01" max="100" step="0.01" value="0.50"></label>
+            <label class="field">Value area % <input type="number" id="vpArea" min="1" max="100" step="1" value="70"></label>
+            <label class="field">Width % <input type="number" id="vpWidth" min="5" max="100" step="5" value="60"></label>
+            <div class="group" role="group" aria-label="Profile side">
+              <button type="button" data-vpside="left" class="on">Left</button>
+              <button type="button" data-vpside="right">Right</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="panel-title">GENERAL CHART PANEL</div>
+      <div class="chart" id="chart">
+        <canvas id="grid"></canvas>
+        <canvas id="gl"></canvas>
+        <canvas id="labels"></canvas>
+        <div class="waiting" id="waiting">HistData has no ticks, so this chart stays empty.</div>
+        <div class="frame-bar" id="frameBar">Click to place the time frame at the mouse position</div>
+      </div>
+      <div class="status" id="status"></div>
+      <div id="message"></div>
+      <p class="note">HistData has no ticks, so this chart stays empty. The strategy history is on the Days and hours tab. Nothing is saved, and nothing is sent to a broker.</p>
+      <p class="note">Line tool: press and drag from one point to another, and the line shows its price change, %, rows, time and rate. With Move: click a line to select it, drag its end dots to change it, Delete key removes it, Esc goes back to Move. Lines stay pinned to their time and price; they go when you clear them or close the page.</p>
+      <p class="note">Volume profile (Fixed Range): the ticks inside the time frame rectangle, counted per price row. Volume is the number of ticks, because the HistData bars have no traded volume for gold. A tick counts as buying when the bid went up from the tick before, selling when it went down, and keeps the last direction when the bid did not move. Green is buying, red is selling, and the brighter rows are the value area. POC (orange) is the row with the most ticks; VAH and VAL (blue) are the top and bottom of the value area, which grows from the POC two rows at a time on the side with more ticks until it holds the chosen share of all the ticks.</p>
+    </section>
+
+    <aside>
+      <div class="card">
+        <h2>Latest</h2>
+        <div class="values" id="latest"></div>
+      </div>
+      <div class="card">
+        <h2>Time frame</h2>
+        <div class="values" id="rangeValues"></div>
+      </div>
+      <div class="card">
+        <h2>Volume profile</h2>
+        <div class="values" id="vpValues"></div>
+      </div>
+      <div class="card">
+        <h2 id="opsTitle">Strategy operations</h2>
+        <p class="note" id="opsRules"></p>
+        <div class="values" id="opsNow"></div>
+        <div class="values" id="opsStats" style="margin-top:8px"></div>
+        <div class="values" id="opsLines" style="margin-top:8px"></div>
+        <div class="values" id="opsLast" style="margin-top:8px"></div>
+        <p class="note">Simulated on the chart, read only: nothing is sent to a broker. Points are dollars per ounce. PF (profit factor) is total wins divided by total losses: above 1 means it made money overall. "With open" values the open trade at the newest close.</p>
+      </div>
+      <div class="card">
+        <h2>Shape styles</h2>
+        <div id="styles"></div>
+        <p class="note" id="saved">Changes are saved on this PC in styles.json in this folder.</p>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const signed = (value, decimals = 3) => (value > 0 ? '+' : '') + value.toFixed(decimals);
+const tone = value => value > 0 ? 'up' : value < 0 ? 'down' : 'flat';
+const clock = time => new Date(time).toLocaleTimeString([], { hour12: false });
+const stamp = time => new Date(time).toLocaleString([], { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+const MAX_SPAN = 8 * 24 * 3600;  // the widest the chart zooms out, in seconds
+const PERIOD_MS = { tick: 0, second: 1000, minute: 60000, hour: 3600000 };
+// How many ticks, seconds, minutes or hours make one row (and one candle). Change these numbers to change the buttons.
+const ROW_COUNTS = { tick: [1, 2, 5, 10, 25, 50, 100], second: [1, 2, 5, 10, 15, 30, 60], minute: [1, 2, 5, 10, 15, 30, 60], hour: [1, 2, 5, 10, 15, 30, 60] };
+const rowCount = { tick: 1, second: 1, minute: 1, hour: 1 };  // the chosen number per unit
+let chartType = 'line';  // 'line' or 'candles' (candles: panel 1 only)
+
+// ---------------------------------------------------------------------------
+// Shape styles. kind: line (thickness), box (outline and fill), point (dot size).
+// ---------------------------------------------------------------------------
+const STYLE_DEFAULTS = {
+  'price-line':   { label: 'Price line',           kind: 'line',  color: '#e3b341', opacity: 0.9, width: 1.5, fill: 0, visible: true },
+  'last-price':   { label: 'Last price dot',       kind: 'point', color: '#e3b341', opacity: 1,   width: 7,   fill: 0, visible: true },
+  'ruler-line':   { label: 'Your lines',           kind: 'line',  color: '#b388ff', opacity: 1,   width: 2,   fill: 0, visible: true },
+  'ruler-end':    { label: 'Your lines: end dots', kind: 'point', color: '#b388ff', opacity: 1,   width: 7,   fill: 0, visible: true },
+  'candle-up':    { label: 'Candles: up (wick)',   kind: 'line',  color: '#3ecf8e', opacity: 1,   width: 1,   fill: 0, visible: true },
+  'candle-down':  { label: 'Candles: down (wick)', kind: 'line',  color: '#ff6b6b', opacity: 1,   width: 1,   fill: 0, visible: true },
+};
+// Strategy operations use these shape styles (change them in Shape styles).
+Object.assign(STYLE_DEFAULTS, {
+  'ind-1':    { label: 'Strategy line 1',    kind: 'line',  color: '#6cb6ff', opacity: 0.9, width: 1.5, fill: 0, visible: true },
+  'ind-2':    { label: 'Strategy line 2',    kind: 'line',  color: '#f0a03c', opacity: 0.9, width: 1.5, fill: 0, visible: true },
+  'ind-3':    { label: 'Strategy line 3',    kind: 'line',  color: '#b388ff', opacity: 0.9, width: 1.5, fill: 0, visible: true },
+  'op-win':   { label: 'Trade won',          kind: 'line',  color: '#3ecf8e', opacity: 0.9, width: 2,   fill: 0, visible: true },
+  'op-loss':  { label: 'Trade lost',         kind: 'line',  color: '#ff6b6b', opacity: 0.9, width: 2,   fill: 0, visible: true },
+  'op-stop':  { label: 'Stop level',         kind: 'line',  color: '#ff6b6b', opacity: 0.5, width: 1,   fill: 0, visible: true },
+  'op-entry': { label: 'Buy (entry)',        kind: 'point', color: '#e8ebef', opacity: 1,   width: 8,   fill: 0, visible: true },
+  'op-short': { label: 'Sell short (entry)', kind: 'point', color: '#ff8fd0', opacity: 1,   width: 8,   fill: 0, visible: true },
+  'op-exit':  { label: 'Exit',               kind: 'point', color: '#ffb454', opacity: 1,   width: 8,   fill: 0, visible: true },
+  'op-be':    { label: 'Break-even move',    kind: 'point', color: '#e3b341', opacity: 1,   width: 6,   fill: 0, visible: true },
+  'op-placed': { label: 'Order placed (on its signal candle)', kind: 'point', color: '#7dd3fc', opacity: 1, width: 6, fill: 0, visible: true },
+});
+const styles = {};
+for (const [name, style] of Object.entries(STYLE_DEFAULTS)) styles[name] = { ...style };
+
+// ---------------------------------------------------------------------------
+// WebGL drawing.
+// ---------------------------------------------------------------------------
+const glCanvas = $('gl');
+const gl = glCanvas.getContext('webgl', { antialias: true, premultipliedAlpha: true, alpha: true });
+
+function program(vertexSource, fragmentSource) {
+  const make = (type, source) => {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+    return shader;
+  };
+  const result = gl.createProgram();
+  gl.attachShader(result, make(gl.VERTEX_SHADER, vertexSource));
+  gl.attachShader(result, make(gl.FRAGMENT_SHADER, fragmentSource));
+  gl.linkProgram(result);
+  if (!gl.getProgramParameter(result, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(result));
+  const where = {};
+  for (let i = 0; i < gl.getProgramParameter(result, gl.ACTIVE_UNIFORMS); i += 1) { const name = gl.getActiveUniform(result, i).name; where[name] = gl.getUniformLocation(result, name); }
+  for (let i = 0; i < gl.getProgramParameter(result, gl.ACTIVE_ATTRIBUTES); i += 1) { const name = gl.getActiveAttrib(result, i).name; where[name] = gl.getAttribLocation(result, name); }
+  return { id: result, where };
+}
+
+const VIEW_CODE = `
+  uniform vec4 view;   // left time, right time, low price, high price (shifted values)
+  uniform vec2 pixels; // drawing size in pixels
+  vec2 toPixels(vec2 point) {
+    return vec2((point.x - view.x) / (view.y - view.x) * pixels.x, (point.y - view.z) / (view.w - view.z) * pixels.y);
+  }
+  vec4 toScreen(vec2 pixel) { return vec4(pixel / pixels * 2.0 - 1.0, 0.0, 1.0); }
+`;
+// Thick lines: every segment is two triangles, pushed out sideways by half the thickness.
+const lineProgram = gl && program(`
+  attribute vec2 a; attribute vec2 b; attribute float side;
+  uniform float width;
+  ${VIEW_CODE}
+  void main() {
+    vec2 from = toPixels(a), to = toPixels(b);
+    vec2 along = to - from;
+    float size = length(along);
+    vec2 across = size > 0.0001 ? vec2(-along.y, along.x) / size : vec2(0.0);
+    gl_Position = toScreen(from + across * side * width * 0.5);
+  }`, `
+  precision mediump float;
+  uniform vec4 color;
+  void main() { gl_FragColor = vec4(color.rgb * color.a, color.a); }`);
+// Dots: round points of a fixed size in pixels.
+const pointProgram = gl && program(`
+  attribute vec2 a;
+  uniform float width;
+  ${VIEW_CODE}
+  void main() { gl_Position = toScreen(toPixels(a)); gl_PointSize = width; }`, `
+  precision mediump float;
+  uniform vec4 color;
+  void main() {
+    vec2 offset = gl_PointCoord - 0.5;
+    if (dot(offset, offset) > 0.25) discard;
+    gl_FragColor = vec4(color.rgb * color.a, color.a);
+  }`);
+
+// ---------------------------------------------------------------------------
+// Live data: ticks from the app, and rows for the chosen view.
+// ---------------------------------------------------------------------------
+let ticks = [];          // { time, bid }, the previous week, oldest first
+let currentView = 'tick';
+let data = null;         // { rows: [{ time, bid }], origin: { time, bid } }
+let dataChanged = false;
+let priceGeometry = {};
+let bodyGeometry = {};   // candle bodies, drawn with their own width
+let bodyWidth = 1;
+let motionGeometry = {};
+let view = null;         // { left, right } in seconds from data.origin
+let spanSeconds = 3600;  // the last hour at first, so live ticks are easy to see
+let following = true;
+
+// Rows already built, so a few new live ticks only extend them instead of rebuilding them all.
+// Each row keeps its open, high and low too, for candles; bid is the row's last (closing) bid.
+let rowsMade = null;  // { list, key, count, rows, filled }
+function rowsFor(list) {
+  const per = rowCount[currentView];
+  const size = PERIOD_MS[currentView] * per;
+  if (currentView === 'tick' && per === 1) return list;
+  const key = `${currentView}:${per}`;
+  const reuse = rowsMade && rowsMade.list === list && rowsMade.key === key && rowsMade.count <= list.length;
+  const rows = reuse ? rowsMade.rows : [];
+  let filled = reuse ? rowsMade.filled : 0;  // ticks in the last row, for rows of N ticks
+  for (let i = reuse ? rowsMade.count : 0; i < list.length; i += 1) {
+    const tick = list[i];
+    const last = rows[rows.length - 1];
+    const start = size ? Math.floor(tick.time / size) * size : tick.time;
+    if (last && (size ? last.time === start : filled < per)) {
+      last.bid = tick.bid;
+      if (tick.bid > last.high) last.high = tick.bid;
+      if (tick.bid < last.low) last.low = tick.bid;
+      filled += 1;
+    } else {
+      rows.push({ time: start, open: tick.bid, high: tick.bid, low: tick.bid, bid: tick.bid });
+      filled = 1;
+    }
+  }
+  rowsMade = { list, key, count: list.length, rows, filled };
+  return rows;
+}
+
+// Times and prices are shifted to start near 0 so the graphics card keeps them exact.
+const shiftX = time => (time - data.origin.time) / 1000;
+const shiftY = price => price - data.origin.bid;
+
+function refreshRows() {
+  dataChanged = false;
+  if (!ticks.length) { data = null; return; }
+  const rows = rowsFor(ticks);
+  const origin = { time: rows[0].time, bid: rows[0].bid };
+  if (data && view) {  // keep the same time on screen when the oldest row changes
+    const moved = (origin.time - data.origin.time) / 1000;
+    view = { left: view.left - moved, right: view.right - moved };
+  }
+  data = { rows, origin };
+}
+
+// The first row at or after this many seconds from the first tick (rows are in time order).
+function indexAtSeconds(seconds) {
+  const rows = data.rows;
+  let low = 0, high = rows.length;
+  while (low < high) { const middle = (low + high) >> 1; if (shiftX(rows[middle].time) < seconds) low = middle + 1; else high = middle; }
+  return low;
+}
+
+// The points to draw for the view: every row when there are few, otherwise the highest and
+// lowest row in each pixel column, so a whole week draws as quickly as a few minutes.
+function visiblePoints(plotWidth) {
+  const rows = data.rows;
+  const first = Math.max(indexAtSeconds(view.left) - 1, 0);
+  const end = Math.min(indexAtSeconds(view.right) + 1, rows.length);
+  const points = [];
+  if (end - first <= plotWidth * 4) {
+    for (let i = first; i < end; i += 1) points.push([rows[i].time, rows[i].bid]);
+    return points;
+  }
+  const columns = Math.max(1, Math.floor(plotWidth));
+  const span = view.right - view.left;
+  let column = -1, low = -1, high = -1;
+  const add = index => {
+    if (!points.length || points[points.length - 1][0] !== rows[index].time) points.push([rows[index].time, rows[index].bid]);
+  };
+  const flush = () => {
+    if (low < 0) return;
+    if (low <= high) { add(low); add(high); } else { add(high); add(low); }
+  };
+  for (let i = first; i < end; i += 1) {
+    const place = Math.min(columns - 1, Math.max(0, Math.floor((shiftX(rows[i].time) - view.left) / span * columns)));
+    if (place !== column) { flush(); column = place; low = high = i; continue; }
+    if (rows[i].bid < rows[low].bid) low = i;
+    if (rows[i].bid > rows[high].bid) high = i;
+  }
+  flush();
+  return points;
+}
+
+// Candles in view: open, high, low and close of each row. When more are in view than fit
+// (3 px each), neighbouring candles merge into one, so a whole week still draws quickly.
+function visibleCandles(plotWidth) {
+  const rows = data.rows;
+  const first = Math.max(indexAtSeconds(view.left) - 1, 0);
+  const end = Math.min(indexAtSeconds(view.right) + 1, rows.length);
+  const candle = i => {
+    const row = rows[i];
+    const open = row.open !== undefined ? row.open : (i ? rows[i - 1].bid : row.bid);  // single ticks open at the tick before
+    return { time: row.time, open, high: Math.max(row.high !== undefined ? row.high : row.bid, open), low: Math.min(row.low !== undefined ? row.low : row.bid, open), close: row.bid };
+  };
+  const most = Math.max(1, Math.floor(plotWidth / 3));
+  const list = [];
+  if (end - first <= most) {
+    for (let i = first; i < end; i += 1) list.push(candle(i));
+    return list;
+  }
+  const span = view.right - view.left;
+  let column = null;
+  for (let i = first; i < end; i += 1) {
+    const next = candle(i);
+    const place = Math.floor((shiftX(next.time) - view.left) / span * most);
+    const last = list[list.length - 1];
+    if (last && place === column) {
+      if (next.high > last.high) last.high = next.high;
+      if (next.low < last.low) last.low = next.low;
+      last.close = next.close;
+    } else {
+      list.push(next);
+      column = place;
+    }
+  }
+  return list;
+}
+
+// Wicks (thin lines from low to high) and bodies (thick lines from open to close), green when
+// the close is at or above the open, red when below. The body width follows the candle spacing.
+function candleGeometry(candles, x, pricePerPixel) {
+  const gaps = [];
+  for (let i = 1; i < candles.length; i += 1) gaps.push(x(shiftX(candles[i].time)) - x(shiftX(candles[i - 1].time)));
+  gaps.sort((p, q) => p - q);
+  const spacing = gaps.length ? gaps[gaps.length >> 1] : 12;
+  const width = Math.min(Math.max(spacing * 0.7, 1), 30);
+  const wicks = [], bodies = [];
+  for (const c of candles) {
+    const style = c.close >= c.open ? 'candle-up' : 'candle-down';
+    wicks.push({ kind: 'line', style, a: [c.time, c.low], b: [c.time, c.high] });
+    let top = Math.max(c.open, c.close), bottom = Math.min(c.open, c.close);
+    if (top - bottom < pricePerPixel) { const middle = (top + bottom) / 2; top = middle + pricePerPixel / 2; bottom = middle - pricePerPixel / 2; }  // at least 1 px tall
+    bodies.push({ kind: 'line', style, a: [c.time, bottom], b: [c.time, top] });
+  }
+  return { wicks: buildGeometry(wicks), bodies: buildGeometry(bodies), width };
+}
+
+function freeGeometry(geometry) {
+  for (const parts of Object.values(geometry)) for (const part of Object.values(parts)) gl.deleteBuffer(part.buffer);
+}
+
+function buildGeometry(shapes) {
+  const lists = {};
+  const listFor = name => lists[name] || (lists[name] = { lines: [], fills: [], points: [] });
+  const segment = (list, a, b) => {
+    const [ax, ay, bx, by] = [shiftX(a[0]), shiftY(a[1]), shiftX(b[0]), shiftY(b[1])];
+    list.push(ax, ay, bx, by, 1, ax, ay, bx, by, -1, bx, by, ax, ay, -1,
+              ax, ay, bx, by, -1, bx, by, ax, ay, 1, bx, by, ax, ay, -1);
+  };
+  for (const shape of shapes) {
+    if (!styles[shape.style]) continue;
+    const list = listFor(shape.style);
+    if (shape.kind === 'path') {
+      for (let i = 1; i < shape.points.length; i += 1) segment(list.lines, shape.points[i - 1], shape.points[i]);
+    } else if (shape.kind === 'line') {
+      segment(list.lines, shape.a, shape.b);
+    } else if (shape.kind === 'point') {
+      list.points.push(shiftX(shape.a[0]), shiftY(shape.a[1]));
+    }
+  }
+  const geometry = {};
+  for (const [name, list] of Object.entries(lists)) {
+    geometry[name] = {};
+    for (const [part, values] of Object.entries(list)) {
+      if (!values.length) continue;
+      const buffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(values), gl.STATIC_DRAW);
+      geometry[name][part] = { buffer, count: values.length / (part === 'points' ? 2 : 5) };
+    }
+  }
+  return geometry;
+}
+
+// Shapes rebuilt each drawing: the last price dot and your lines.
+function motionShapes() {
+  const last = data.rows[data.rows.length - 1];
+  const shapes = [{ kind: 'point', style: 'last-price', a: [last.time, last.bid] }];
+  for (const line of lines) {
+    shapes.push({ kind: 'line', style: 'ruler-line', a: line.a, b: line.b });
+    shapes.push({ kind: 'point', style: 'ruler-end', a: line.a });
+    shapes.push({ kind: 'point', style: 'ruler-end', a: line.b });
+  }
+  return shapes;
+}
+
+function colorOf(style, alpha) {
+  const value = parseInt(style.color.slice(1), 16);
+  return [(value >> 16 & 255) / 255, (value >> 8 & 255) / 255, (value & 255) / 255, alpha];
+}
+
+// ---------------------------------------------------------------------------
+// Grid and scales (normal 2D drawing behind the WebGL layer), then the shapes.
+// ---------------------------------------------------------------------------
+const gridCanvas = $('grid');
+const pen = gridCanvas.getContext('2d');
+const labelCanvas = $('labels');
+const labelPen = labelCanvas.getContext('2d');
+const RIGHT = 76, BOTTOM = 26;
+
+function niceStep(range, count) {
+  const rough = range / count;
+  const power = Math.pow(10, Math.floor(Math.log10(rough)));
+  const scaled = rough / power;
+  return (scaled < 1.5 ? 1 : scaled < 3 ? 2 : scaled < 7 ? 5 : 10) * power;
+}
+
+function priceRange(points) {
+  let low = Infinity, high = -Infinity;
+  for (const [, bid] of points) { if (bid < low) low = bid; if (bid > high) high = bid; }
+  if (low === Infinity) { low = data.origin.bid - 1; high = data.origin.bid + 1; }
+  const padding = Math.max((high - low) * 0.08, 0.01);
+  return { low: low - padding, high: high + padding };
+}
+
+function drawGeometry(geometry, part, ratio, width) {  // width: pixels, instead of the style's
+  const shader = part === 'points' ? pointProgram : lineProgram;
+  const w = shader.where;
+  for (const [name, parts] of Object.entries(geometry)) {
+    const style = styles[name], piece = parts[part];
+    if (!piece || !style.visible) continue;
+    const alpha = part === 'fills' ? style.opacity * style.fill : style.opacity;
+    if (alpha <= 0) continue;
+    gl.uniform4fv(w.color, colorOf(style, alpha));
+    gl.uniform1f(w.width, (width === undefined ? style.width : width) * ratio);
+    gl.bindBuffer(gl.ARRAY_BUFFER, piece.buffer);
+    if (part === 'points') {
+      gl.enableVertexAttribArray(w.a);
+      gl.vertexAttribPointer(w.a, 2, gl.FLOAT, false, 8, 0);
+      gl.drawArrays(gl.POINTS, 0, piece.count);
+    } else {
+      gl.enableVertexAttribArray(w.a); gl.vertexAttribPointer(w.a, 2, gl.FLOAT, false, 20, 0);
+      gl.enableVertexAttribArray(w.b); gl.vertexAttribPointer(w.b, 2, gl.FLOAT, false, 20, 8);
+      gl.enableVertexAttribArray(w.side); gl.vertexAttribPointer(w.side, 1, gl.FLOAT, false, 20, 16);
+      gl.drawArrays(gl.TRIANGLES, 0, piece.count);
+      gl.disableVertexAttribArray(w.b); gl.disableVertexAttribArray(w.side);
+    }
+  }
+}
+
+function followLive() {
+  if (!following || !data) return;
+  const newest = shiftX(data.rows[data.rows.length - 1].time);
+  const margin = spanSeconds * 0.04;
+  view = { left: newest + margin - spanSeconds, right: newest + margin };
+}
+
+// ---------------------------------------------------------------------------
+// Time frame: a window of a set length that slides through the loaded data, with
+// the highest and lowest bid inside it.
+// ---------------------------------------------------------------------------
+// presets: the quick buttons. Change these numbers to change the buttons.
+const RANGE_UNITS = {
+  seconds: { label: 'Seconds', size: 1, presets: [5, 10, 15, 30, 45] },
+  minutes: { label: 'Minutes', size: 60, presets: [1, 2, 3, 5, 10, 15, 30, 45] },
+  hours: { label: 'Hours', size: 3600, presets: [1, 2, 3, 5, 10, 15, 30, 45] },
+  days: { label: 'Days', size: 86400, presets: [1, 2, 3, 5] },
+};
+// Words that can follow a typed number, such as 90s, 7 min or 2 hours.
+const UNIT_WORDS = {
+  seconds: ['s', 'sec', 'secs', 'second', 'seconds'],
+  minutes: ['m', 'min', 'mins', 'minute', 'minutes'],
+  hours: ['h', 'hr', 'hrs', 'hour', 'hours'],
+  days: ['d', 'day', 'days'],
+};
+const rangeAmount = { seconds: 5, minutes: 5, hours: 1, days: 1 };  // the typed or chosen amount per unit
+let rangeUnit = 'minutes';
+let frameStart = null;   // seconds from the first loaded row where the rectangle starts (null = the newest end)
+let frameHit = null;     // the rectangle's pixel edges and start, from the last drawing
+let rangeCache = null;   // the last scan, so an unchanged rectangle is not scanned again
+
+function frameText(unitName, value) {  // "5 minutes", "1 hour"
+  const unit = RANGE_UNITS[unitName];
+  return `${value} ${value === 1 ? unit.label.slice(0, -1).toLowerCase() : unit.label.toLowerCase()}`;
+}
+
+function frameName() {
+  return frameText(rangeUnit, rangeAmount[rangeUnit]);
+}
+
+function frameLength() {  // the window length in seconds
+  return rangeAmount[rangeUnit] * RANGE_UNITS[rangeUnit].size;
+}
+
+// Reads a typed time frame: "7" (in the unit shown), or "90s", "7 min", "2 hours", "1d".
+// Returns { unit, amount } when it is valid, otherwise { error }.
+function readFrame(text, defaultUnit = rangeUnit) {
+  const match = /^\s*(\d+)\s*([a-z]*)\s*$/i.exec(text);
+  if (!match) return { error: 'Type a whole number, optionally with s, min, h or d: 7, 90s, 2h or 1d.' };
+  const amount = Number(match[1]);
+  const word = match[2].toLowerCase();
+  const unit = word ? Object.keys(UNIT_WORDS).find(name => UNIT_WORDS[name].includes(word)) : defaultUnit;
+  if (!unit) return { error: `"${match[2]}" is not a unit. Use s, min, h or d.` };
+  const seconds = amount * RANGE_UNITS[unit].size;
+  if (seconds < 1 || seconds > MAX_SPAN) return { error: 'The time frame must be from 1 second to 8 days.' };
+  return { unit, amount };
+}
+
+// Sets the time frame from the box, then redraws. A wrong entry leaves the chart as it was.
+function applyTypedFrame() {
+  const result = readFrame($('frameInput').value);
+  if (result.error) { $('frameError').textContent = result.error; return; }
+  rangeUnit = result.unit;
+  rangeAmount[result.unit] = result.amount;
+  syncRangeControls();
+  needsDraw = true;
+}
+
+// Scans the rows inside the window and keeps the highest and the lowest.
+function timeFrameRange() {
+  if (!data) return null;
+  const rows = data.rows;
+  const length = frameLength();
+  const total = shiftX(rows[rows.length - 1].time);
+  const latest = Math.max(0, total - length);
+  const start = frameStart === null ? latest : Math.min(Math.max(frameStart, 0), latest);
+  const end = Math.min(total, start + length);
+  if (rangeCache && rangeCache.data === data && rangeCache.start === start && rangeCache.end === end && rangeCache.length === length) return rangeCache;
+  let high = null, low = null, count = 0;
+  for (let i = indexAtSeconds(start); i < rows.length && shiftX(rows[i].time) <= end; i += 1) {
+    count += 1;
+    if (!high || rows[i].bid > high.bid) high = rows[i];
+    if (!low || rows[i].bid < low.bid) low = rows[i];
+  }
+  rangeCache = { data, start, end, length, high, low, count };
+  return rangeCache;
+}
+
+// Draws the window as a shaded band, with the highest and lowest bid as lines.
+function drawTimeFrame(range, x, y, plotWidth, plotHeight) {
+  if (!range) { frameHit = null; return; }
+  const left = x(range.start), right = x(range.end);
+  // The grab area is at least 12 px wide, so a short frame can still be caught when zoomed out.
+  const middle = (left + right) / 2;
+  frameHit = { left: Math.min(left, middle - 6), right: Math.max(right, middle + 6), start: range.start };
+  pen.fillStyle = 'rgba(108, 182, 255, 0.10)';
+  pen.fillRect(Math.max(0, left), 0, Math.min(plotWidth, right) - Math.max(0, left), plotHeight);
+  pen.strokeStyle = 'rgba(108, 182, 255, 0.55)';
+  pen.lineWidth = 1;
+  pen.setLineDash([]);
+  pen.strokeRect(left + 0.5, 0.5, right - left - 1, plotHeight - 1);
+  pen.font = '600 12px ui-monospace, Consolas, monospace';
+  pen.lineWidth = 1;
+  pen.setLineDash([5, 4]);
+  for (const [row, color, baseline, label] of [[range.high, '#3ecf8e', 'bottom', 'High'], [range.low, '#ff6b6b', 'top', 'Low']]) {
+    if (!row) continue;
+    const py = Math.round(y(row.bid)) + 0.5;
+    if (py < 0 || py > plotHeight) continue;
+    pen.strokeStyle = color; pen.fillStyle = color;
+    pen.beginPath(); pen.moveTo(left, py); pen.lineTo(right, py); pen.stroke();
+    pen.textAlign = 'right'; pen.textBaseline = baseline;
+    pen.fillText(`${label} ${row.bid.toFixed(3)}`, right - 6, py + (baseline === 'bottom' ? -3 : 3));
+  }
+  pen.setLineDash([]);
+  pen.textBaseline = 'middle';
+}
+
+// The highest and lowest bid in the window, with their times, under the chart.
+function showTimeFrame(range) {
+  const box = $('rangeValues');
+  box.replaceChildren();
+  const add = (label, text, cls) => {
+    const name = document.createElement('span'); name.textContent = label;
+    const value = document.createElement('strong'); value.textContent = text; if (cls) value.className = cls;
+    box.append(name, value);
+  };
+  const at = seconds => {
+    const time = data.origin.time + seconds * 1000;
+    return range.length >= 86400 ? stamp(time) : clock(time);
+  };
+  add('Window', frameName());
+  add('Follows', frameStart === null ? 'Newest ticks (live)' : 'Fixed', frameStart === null ? 'up' : 'flat');
+  if (!range || !range.high) { add('Highest', '-'); add('Lowest', '-'); return; }
+  add('From', at(range.start));
+  add('To', at(range.end));
+  add('Highest', range.high.bid.toFixed(3), 'up');
+  add('Highest at', at(shiftX(range.high.time)));
+  add('Lowest', range.low.bid.toFixed(3), 'down');
+  add('Lowest at', at(shiftX(range.low.time)));
+  add('Range', (range.high.bid - range.low.bid).toFixed(3));
+  add('Rows in window', String(range.count));
+}
+
+const UNIT_SHORT = { seconds: 's', minutes: 'min', hours: 'h', days: 'd' };
+
+// The time frame controls at the top: the unit, the typed length and the preset lengths.
+function syncRangeControls() {
+  document.querySelectorAll('[data-unit]').forEach(button => button.classList.toggle('on', button.dataset.unit === rangeUnit));
+  $('frameInput').value = frameName();
+  $('frameError').textContent = '';
+  const group = $('frameValues');
+  group.replaceChildren();
+  RANGE_UNITS[rangeUnit].presets.forEach(value => {
+    const button = document.createElement('button');
+    button.textContent = `${value} ${UNIT_SHORT[rangeUnit]}`;
+    button.classList.toggle('on', value === rangeAmount[rangeUnit]);
+    button.addEventListener('click', () => { rangeAmount[rangeUnit] = value; syncRangeControls(); needsDraw = true; });
+    group.append(button);
+  });
+}
+
+document.querySelectorAll('[data-unit]').forEach(button => button.addEventListener('click', () => {
+  rangeUnit = button.dataset.unit;
+  syncRangeControls();
+  needsDraw = true;
+}));
+$('frameForm').addEventListener('submit', event => { event.preventDefault(); applyTypedFrame(); });
+
+// The top bar: centre the time frame rectangle on the mouse position when clicked.
+$('frameBar').addEventListener('click', event => {
+  if (!data || !frame || !view) return;
+  const px = Math.min(Math.max(event.clientX - glCanvas.getBoundingClientRect().left, 0), frame.plotWidth);
+  const at = view.left + px / frame.plotWidth * (view.right - view.left);
+  const length = frameLength();
+  const total = shiftX(data.rows[data.rows.length - 1].time);
+  frameStart = Math.min(Math.max(at - length / 2, 0), Math.max(0, total - length));
+  $('frameFollow').checked = false;  // placed by hand: it stays where it was put
+  needsDraw = true;
+});
+
+// Follow live: the rectangle sits on the newest ticks (frameStart = null) and moves along with them.
+$('frameFollow').addEventListener('change', () => {
+  if ($('frameFollow').checked) frameStart = null;
+  else if (data) frameStart = timeFrameRange().start;  // stop where it is now
+  needsDraw = true;
+});
+
+// ---------------------------------------------------------------------------
+// Fixed Range Volume Profile: the ticks inside the time frame rectangle, counted per price row.
+// - Volume is the number of ticks (MT5 has no traded volume for gold).
+// - Rows are fixed price steps of the chosen row size, lined up on round prices.
+// - Buy/sell (tick rule): a tick is buying when the bid went up from the tick before it, selling
+//   when it went down, and keeps the last direction when it did not move. Until the first move it
+//   counts half and half. The tick just before the range sets the first tick's direction.
+// - POC: the row with the most ticks (a tie goes to the row nearest the middle of the profile).
+// - Value area: starts at the POC and adds the next two rows above or the next two rows below,
+//   whichever pair has more ticks (above wins a tie), until it holds the chosen share of all ticks.
+// ---------------------------------------------------------------------------
+const vpSettings = { on: true, rowSize: 0.5, valueArea: 70, width: 60, side: 'left' };
+const VP_MAX_ROWS = 2000;  // a row size too small for the range is doubled until the rows fit
+const VP_SCALE = 1000;     // prices are counted in thousandths, so every row edge is exact
+let vpCache = null;
+
+// list: ticks oldest first ({ time, bid }). Counts the ticks from index `from` up to, not including, `to`.
+function volumeProfile(list, from, to, settings) {
+  if (to <= from) return null;
+  let size = Math.max(1, Math.round(settings.rowSize * VP_SCALE));
+  let lowest = Infinity, highest = -Infinity;
+  for (let i = from; i < to; i += 1) {
+    const price = Math.round(list[i].bid * VP_SCALE);
+    if (price < lowest) lowest = price;
+    if (price > highest) highest = price;
+  }
+  let widened = false;
+  while (Math.floor(highest / size) - Math.floor(lowest / size) + 1 > VP_MAX_ROWS) { size *= 2; widened = true; }
+  const base = Math.floor(lowest / size);
+  const count = Math.floor(highest / size) - base + 1;
+  const buy = new Float64Array(count), sell = new Float64Array(count);
+  let previous = from > 0 ? list[from - 1].bid : null, direction = 0;
+  for (let i = from; i < to; i += 1) {
+    const bid = list[i].bid;
+    if (previous !== null && bid > previous) direction = 1;
+    else if (previous !== null && bid < previous) direction = -1;
+    previous = bid;
+    const row = Math.floor(Math.round(bid * VP_SCALE) / size) - base;
+    if (direction > 0) buy[row] += 1;
+    else if (direction < 0) sell[row] += 1;
+    else { buy[row] += 0.5; sell[row] += 0.5; }
+  }
+  const volume = row => buy[row] + sell[row];
+  const total = to - from;
+  let buys = 0, sells = 0, most = 0;
+  for (let row = 0; row < count; row += 1) { buys += buy[row]; sells += sell[row]; most = Math.max(most, volume(row)); }
+  // Point of Control.
+  const middle = (count - 1) / 2;
+  let poc = 0;
+  for (let row = 1; row < count; row += 1) {
+    if (volume(row) > volume(poc) || (volume(row) === volume(poc) && Math.abs(row - middle) < Math.abs(poc - middle))) poc = row;
+  }
+  // Value area, two rows at a time.
+  const target = total * settings.valueArea / 100;
+  let vaLow = poc, vaHigh = poc, inside = volume(poc);
+  while (inside < target && (vaLow > 0 || vaHigh < count - 1)) {
+    const upRows = Math.min(2, count - 1 - vaHigh), downRows = Math.min(2, vaLow);
+    let up = 0, down = 0;
+    for (let k = 1; k <= upRows; k += 1) up += volume(vaHigh + k);
+    for (let k = 1; k <= downRows; k += 1) down += volume(vaLow - k);
+    if (upRows && (!downRows || up >= down)) { vaHigh += upRows; inside += up; } else { vaLow -= downRows; inside += down; }
+  }
+  const rowPrice = row => (base + row) * size / VP_SCALE;  // the bottom edge of a row
+  return {
+    size: size / VP_SCALE, widened, count, buy, sell, total, buys, sells, most, poc, vaLow, vaHigh, inside, rowPrice,
+    pocPrice: rowPrice(poc) + size / VP_SCALE / 2, vah: rowPrice(vaHigh + 1), val: rowPrice(vaLow),
+  };
+}
+
+// The first tick at or after `time` (after = true: the first tick after it).
+function tickIndex(time, after) {
+  let low = 0, high = ticks.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (after ? ticks[middle].time <= time : ticks[middle].time < time) low = middle + 1; else high = middle;
+  }
+  return low;
+}
+
+// The profile of the ticks inside the time frame. It is only counted again when the ticks inside or the settings change.
+function frameProfile(range) {
+  if (!vpSettings.on || !range || !data) return null;
+  const from = tickIndex(data.origin.time + range.start * 1000, false);
+  const atNewest = range.end >= shiftX(data.rows[data.rows.length - 1].time);
+  const to = atNewest ? ticks.length : tickIndex(data.origin.time + range.end * 1000, true);
+  const key = `${from}:${to}:${vpSettings.rowSize}:${vpSettings.valueArea}`;
+  if (vpCache && vpCache.list === ticks && vpCache.key === key) return vpCache.profile;
+  const profile = volumeProfile(ticks, from, to, vpSettings);
+  vpCache = { list: ticks, key, profile };
+  return profile;
+}
+
+// The rows as bars from one side of the time frame (buying, then selling), and the POC, VAH and VAL lines.
+function drawProfile(profile, range, x, y, plotWidth, plotHeight) {
+  if (!profile || !range) return;
+  const left = Math.max(0, x(range.start)), right = Math.min(plotWidth, x(range.end));
+  if (right - left < 4) return;
+  const longest = (right - left) * vpSettings.width / 100;
+  const fromRight = vpSettings.side === 'right';
+  for (let row = 0; row < profile.count; row += 1) {
+    const buyWidth = profile.buy[row] / profile.most * longest, sellWidth = profile.sell[row] / profile.most * longest;
+    if (!buyWidth && !sellWidth) continue;
+    const top = y(profile.rowPrice(row) + profile.size), bottom = y(profile.rowPrice(row));
+    if (bottom < 0 || top > plotHeight) continue;
+    const height = Math.max(1, bottom - top - (bottom - top > 3 ? 1 : 0));  // a 1 px gap between rows when there is room
+    const alpha = row >= profile.vaLow && row <= profile.vaHigh ? 0.7 : 0.28;
+    pen.fillStyle = `rgba(62, 207, 142, ${alpha})`;
+    pen.fillRect(fromRight ? right - buyWidth : left, top, buyWidth, height);
+    pen.fillStyle = `rgba(255, 107, 107, ${alpha})`;
+    pen.fillRect(fromRight ? right - buyWidth - sellWidth : left + buyWidth, top, sellWidth, height);
+  }
+  pen.font = '600 11px ui-monospace, Consolas, monospace';
+  pen.textBaseline = 'middle';
+  for (const [price, color, label, dash, lineWidth] of [
+    [profile.pocPrice, '#f0a03c', 'POC', [], 2], [profile.vah, '#6cb6ff', 'VAH', [4, 3], 1], [profile.val, '#6cb6ff', 'VAL', [4, 3], 1]]) {
+    const py = Math.round(y(price)) + 0.5;
+    if (py < 0 || py > plotHeight) continue;
+    pen.setLineDash(dash); pen.strokeStyle = color; pen.lineWidth = lineWidth;
+    pen.beginPath(); pen.moveTo(left, py); pen.lineTo(right, py); pen.stroke();
+    // The label sits just outside the rectangle on the left, or inside it when there is no room,
+    // on a dark box so it stays readable over the bars.
+    const text = `${label} ${price.toFixed(3)}`;
+    const textWidth = pen.measureText(text).width;
+    const textLeft = left >= textWidth + 12 ? left - 6 - textWidth : left + 6;
+    pen.fillStyle = 'rgba(15, 18, 22, 0.85)';
+    pen.fillRect(textLeft - 3, py - 8, textWidth + 6, 16);
+    pen.fillStyle = color; pen.textAlign = 'left';
+    pen.fillText(text, textLeft, py);
+  }
+  pen.setLineDash([]);
+  pen.lineWidth = 1;
+}
+
+function showProfile(profile) {
+  const box = $('vpValues');
+  box.replaceChildren();
+  const add = (label, text, cls) => {
+    const name = document.createElement('span'); name.textContent = label;
+    const value = document.createElement('strong'); value.textContent = text; if (cls) value.className = cls;
+    box.append(name, value);
+  };
+  const ticksText = value => Number.isInteger(value) ? String(value) : value.toFixed(1);
+  if (!vpSettings.on) { add('Status', 'Off'); return; }
+  if (!profile) { add('Status', data ? 'No ticks in the time frame' : 'Waiting for ticks'); return; }
+  const share = value => `${(100 * value / profile.total).toFixed(1)}%`;
+  add('Ticks', String(profile.total));
+  add('Buying', `${ticksText(profile.buys)} (${share(profile.buys)})`, 'up');
+  add('Selling', `${ticksText(profile.sells)} (${share(profile.sells)})`, 'down');
+  const delta = profile.buys - profile.sells;
+  add('Delta', `${delta > 0 ? '+' : ''}${ticksText(delta)}`, tone(delta));
+  add('POC', profile.pocPrice.toFixed(3));
+  add('POC ticks', ticksText(profile.buy[profile.poc] + profile.sell[profile.poc]));
+  add('Value area high', profile.vah.toFixed(3));
+  add('Value area low', profile.val.toFixed(3));
+  add('Value area holds', share(profile.inside));
+  add('Rows', `${profile.count} × $${profile.size.toFixed(2)}${profile.widened ? ' (widened to fit)' : ''}`);
+}
+
+function readProfileSettings() {
+  const number = (id, low, high, fallback) => { const value = Number($(id).value); return Number.isFinite(value) && value >= low && value <= high ? value : fallback; };
+  vpSettings.on = $('vpOn').checked;
+  vpSettings.rowSize = number('vpRow', 0.01, 100, 0.5);
+  vpSettings.valueArea = number('vpArea', 1, 100, 70);
+  vpSettings.width = number('vpWidth', 5, 100, 60);
+  needsDraw = true;
+}
+for (const id of ['vpOn', 'vpRow', 'vpArea', 'vpWidth']) {
+  $(id).addEventListener('input', readProfileSettings);
+  $(id).addEventListener('change', readProfileSettings);
+}
+document.querySelectorAll('[data-vpside]').forEach(button => button.addEventListener('click', () => {
+  vpSettings.side = button.dataset.vpside;
+  document.querySelectorAll('[data-vpside]').forEach(other => other.classList.toggle('on', other === button));
+  needsDraw = true;
+}));
+
+/* ---------- strategy operations: simulated on the chart, read only ---------- */
+let operations = null;  // from /api/operations: strategy, closed trades, open trade, lines, marks, statistics
+let opsGeometry = {};
+// The most orders, lines and squares drawn at a time. The server sends the value (entity_limit); this is the fallback.
+const ENTITY_LIMIT_DEFAULT = 500;
+// Picks the entities to draw: at most `limit` of the `count` entities, which are in time order (keyAt(k) is the time of
+// entity k). Only the entities from `from` up to `to` count; pass -Infinity as `from` to count every one up to `to`.
+// They are the ones nearest `middle` (the middle of [from, to] by default), half the limit on each side of it. If that
+// would run past the first or last entity in view, the range starts or ends there and takes the whole limit from that end.
+// Returns [first, end): draw the entities from first up to end.
+function pickWindow(count, keyAt, from, to, limit, middle = (from + to) / 2) {
+  const bound = (value, after) => {
+    let lo = 0, hi = count;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (after ? keyAt(mid) <= value : keyAt(mid) < value) lo = mid + 1; else hi = mid;
+    }
+    return lo;
+  };
+  const first = bound(from, false), end = bound(to, true);
+  if (end - first <= limit) return [first, end];
+  const centre = bound(middle, false);
+  const start = Math.min(Math.max(centre - Math.floor(limit / 2), first), end - limit);
+  return [start, start + limit];
+}
+
+function opsShapes() {
+  const shapes = [];
+  if (!operations || !operations.ready || !data) return shapes;
+  const from = data.origin.time, to = data.rows[data.rows.length - 1].time;
+  for (const line of operations.lines) {
+    const points = [];
+    for (let i = 0; i < line.ms.length; i += 1) if (line.ms[i] >= from - 3600000) points.push([line.ms[i], line.values[i]]);
+    if (points.length > 1) shapes.push({ kind: 'path', style: line.style, points });
+  }
+  // The orders on screen, at most the limit, nearest the middle of the view (see pickWindow).
+  const limit = operations.entity_limit || ENTITY_LIMIT_DEFAULT;
+  const viewFrom = data.origin.time + view.left * 1000, viewTo = data.origin.time + view.right * 1000;
+  const onScreen = operations.trades.filter(tr => tr[0] <= viewTo && tr[3] >= viewFrom);
+  const [first, end] = pickWindow(onScreen.length, k => onScreen[k][0], viewFrom, viewTo, limit);
+  for (const [entryMs, entry, stop, exitMs, exit, , side] of onScreen.slice(first, end)) {
+    const won = side * (exit - entry) > 0;
+    shapes.push({ kind: 'line', style: won ? 'op-win' : 'op-loss', a: [entryMs, entry], b: [exitMs, exit] });
+    shapes.push({ kind: 'line', style: 'op-stop', a: [entryMs, stop], b: [exitMs, stop] });
+    shapes.push({ kind: 'point', style: side > 0 ? 'op-entry' : 'op-short', a: [entryMs, entry] });
+    shapes.push({ kind: 'point', style: 'op-exit', a: [exitMs, exit] });
+  }
+  const marks = operations.marks;
+  const [m0, m1] = pickWindow(marks.length, k => marks[k].ms, viewFrom, viewTo, limit);
+  for (let k = m0; k < m1; k += 1) shapes.push({ kind: 'point', style: marks[k].style, a: [marks[k].ms, marks[k].price] });
+  if (operations.open) {
+    const o = operations.open;
+    shapes.push({ kind: 'line', style: 'op-stop', a: [o.entry_ms, o.stop], b: [to, o.stop] });
+    shapes.push({ kind: 'point', style: o.side > 0 ? 'op-entry' : 'op-short', a: [o.entry_ms, o.entry] });
+  }
+  return shapes;
+}
+async function loadOperations() {
+  try {
+    const response = await fetch('/api/operations');
+    if (!response.ok) return;
+    operations = await response.json();
+    if (operations.trades) operations.trades.sort((a, b) => a[0] - b[0]);   // in time order, for the entity limit
+    if (operations.strategy) { $('pageTitle').textContent = operations.strategy.name; document.title = operations.strategy.name; }
+    needsDraw = true;
+    showOperations();
+  } catch { /* the next check will try again */ }
+}
+function showOperations() {
+  const boxes = { now: $('opsNow'), stats: $('opsStats'), lines: $('opsLines'), last: $('opsLast') };
+  for (const box of Object.values(boxes)) box.replaceChildren();
+  const add = (box, label, text, cls) => {
+    const name = document.createElement('span'); name.textContent = label;
+    const value = document.createElement('strong'); value.textContent = text; if (cls) value.className = cls;
+    box.append(name, value);
+  };
+  if (!operations || !operations.ready) { add(boxes.now, 'Status', 'Reading the HistData bars...'); return; }
+  $('opsTitle').textContent = operations.strategy.name;
+  $('opsRules').textContent = operations.strategy.rules;
+  const o = operations.open;
+  add(boxes.now, 'Symbol', operations.symbol);
+  add(boxes.now, 'Position', o ? `${o.side > 0 ? 'Long' : 'Short'} from ${o.entry.toFixed(3)}` : 'Flat, none open', o ? (o.side > 0 ? 'up' : 'down') : 'flat');
+  add(boxes.now, 'Stop', o ? o.stop.toFixed(3) : '-', o ? 'down' : '');
+  add(boxes.now, 'Break-even', o ? (o.be ? 'set' : 'not yet') : '-');
+  const pend = operations.pending;
+  const lastOrder = operations.orders && operations.orders.length ? operations.orders[operations.orders.length - 1] : null;
+  const who = side => (side > 0 ? 'Buy' : 'Sell short');
+  add(boxes.now, 'Order placed', pend ? `${who(pend.side)} at ${pend.placed_price.toFixed(3)} on the close, ${stamp(pend.placed_ms)}` : (lastOrder ? `${who(lastOrder.side)} at ${lastOrder.placed_price.toFixed(3)} on the close, ${stamp(lastOrder.placed_ms)}` : 'No order yet'));
+  add(boxes.now, 'Order working', pend ? `from the next open, ${stamp(pend.placed_ms)}` : (o ? `${o.side > 0 ? 'Long' : 'Short'} from ${stamp(o.entry_ms)} at ${o.entry.toFixed(3)}` : (lastOrder ? `none now; the last one worked from ${stamp(lastOrder.working_ms)}` : 'Nothing working')));
+  add(boxes.now, 'Status', operations.status);
+  add(boxes.now, 'Largest drop', `${operations.drop.toFixed(1)} points`, operations.drop < 0 ? 'down' : '');
+  add(boxes.now, 'Last closed hour', stamp(operations.last_bar_ms));
+  const row = (label, s) => {
+    const text = s.trades ? `${s.trades} trades · win ${s.win_rate}% · PF ${s.profit_factor ?? 'no losses'} · net ${s.net > 0 ? '+' : ''}${s.net}` : 'none';
+    add(boxes.stats, label, text, s.net > 0 ? 'up' : s.net < 0 ? 'down' : '');
+  };
+  row('All, closed only', operations.stats.all_closed);
+  row('All, with open trade', operations.stats.all_with_open);
+  row('In-sample, before 2024', operations.stats.in_sample);
+  row('Out-of-sample, closed', operations.stats.out_of_sample_closed);
+  row('Out-of-sample, with open', operations.stats.out_of_sample_with_open);
+  for (const line of operations.lines) {
+    const name = document.createElement('span'); name.textContent = line.name;
+    const value = document.createElement('strong'); value.textContent = 'line';
+    value.style.color = styles[line.style] ? styles[line.style].color : '';
+    boxes.lines.append(name, value);
+  }
+  const recent = operations.trades.slice(-5).reverse();
+  if (!recent.length) add(boxes.last, 'Closed trades', 'none yet');
+  for (const [entryMs, entry, stop, exitMs, exit, reason, side] of recent) {
+    const pnl = side * (exit - entry);
+    add(boxes.last, `${side > 0 ? 'Long' : 'Short'} ${stamp(entryMs)} to ${stamp(exitMs)}`, `${pnl > 0 ? '+' : ''}${pnl.toFixed(2)} ${reason}`, pnl > 0 ? 'up' : 'down');
+  }
+}
+let needsDraw = true;
+let frame = null;  // price range and plot size of the last drawing, for mouse positions
+function draw() {
+  needsDraw = false;
+  if (dataChanged) refreshRows();
+  const ratio = window.devicePixelRatio || 1;
+  const width = gridCanvas.clientWidth, height = gridCanvas.clientHeight;
+  pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+  pen.clearRect(0, 0, width, height);
+  labelPen.setTransform(ratio, 0, 0, ratio, 0, 0);
+  labelPen.clearRect(0, 0, width, height);
+  gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  $('waiting').hidden = Boolean(data);
+  if (!data) { frame = null; showTimeFrame(null); showProfile(null); showLatest(); return; }
+  if (!view) view = { left: 0, right: spanSeconds };
+  followLive();
+
+  const started = performance.now();
+  const plotWidth = width - RIGHT, plotHeight = height - BOTTOM;
+  const candles = chartType === 'candles' ? visibleCandles(plotWidth) : null;
+  const points = candles ? [] : visiblePoints(plotWidth);
+  const { low, high } = priceRange(candles ? candles.flatMap(c => [[c.time, c.high], [c.time, c.low]]) : points);
+  const x = seconds => (seconds - view.left) / (view.right - view.left) * plotWidth;
+  const y = price => (high - price) / (high - low) * plotHeight;
+  frame = { low, high, plotWidth, plotHeight };
+  pen.font = '12px ui-monospace, Consolas, monospace';
+  pen.textBaseline = 'middle';
+  const step = niceStep(high - low, 7);
+  const decimals = Math.max(0, Math.min(4, Math.ceil(-Math.log10(step))));
+  for (let price = Math.ceil(low / step) * step; price <= high; price += step) {
+    pen.strokeStyle = '#232a33'; pen.lineWidth = 1;
+    pen.beginPath(); pen.moveTo(0, Math.round(y(price)) + 0.5); pen.lineTo(plotWidth, Math.round(y(price)) + 0.5); pen.stroke();
+    pen.fillStyle = '#9aa4b1'; pen.textAlign = 'left';
+    pen.fillText(price.toFixed(decimals), plotWidth + 6, y(price));
+  }
+  const span = view.right - view.left;
+  const timeStep = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 21600, 43200, 86400, 172800, 604800].find(s => span / s <= 10) || 604800;
+  pen.textAlign = 'center';
+  const firstSecond = data.origin.time / 1000;
+  for (let s = Math.ceil((firstSecond + view.left) / timeStep) * timeStep; s <= firstSecond + view.right; s += timeStep) {
+    const px = Math.round(x(s - firstSecond)) + 0.5;
+    pen.strokeStyle = '#232a33';
+    pen.beginPath(); pen.moveTo(px, 0); pen.lineTo(px, plotHeight); pen.stroke();
+    pen.fillStyle = '#9aa4b1';
+    pen.fillText(span > 86400 ? stamp(s * 1000) : clock(s * 1000), px, height - 12);
+  }
+  // The time frame: the band and the highest and lowest bid inside it.
+  const frameRange = timeFrameRange();
+  drawTimeFrame(frameRange, x, y, plotWidth, plotHeight);
+  showTimeFrame(frameRange);
+  // The fixed range volume profile of the ticks inside the time frame.
+  const profile = frameProfile(frameRange);
+  drawProfile(profile, frameRange, x, y, plotWidth, plotHeight);
+  showProfile(profile);
+  // The last price on the price scale.
+  const last = data.rows[data.rows.length - 1];
+  const lastY = y(last.bid);
+  if (lastY >= 0 && lastY <= plotHeight) {
+    pen.fillStyle = '#e3b341';
+    pen.fillRect(plotWidth + 1, lastY - 9, RIGHT - 2, 18);
+    pen.fillStyle = '#0f1216'; pen.textAlign = 'left';
+    pen.fillText(last.bid.toFixed(3), plotWidth + 6, lastY);
+  }
+
+  freeGeometry(priceGeometry);
+  freeGeometry(bodyGeometry);
+  bodyGeometry = {};
+  if (candles) {
+    const made = candleGeometry(candles, x, (high - low) / plotHeight);
+    priceGeometry = made.wicks; bodyGeometry = made.bodies; bodyWidth = made.width;
+  } else {
+    priceGeometry = buildGeometry([{ kind: 'path', style: 'price-line', points }]);
+  }
+  freeGeometry(motionGeometry);
+  motionGeometry = buildGeometry(motionShapes());
+  freeGeometry(opsGeometry);
+  opsGeometry = buildGeometry(opsShapes());
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  const shifted = [view.left, view.right, shiftY(low), shiftY(high)];
+  for (const part of ['lines', 'points']) {
+    const shader = part === 'points' ? pointProgram : lineProgram;
+    gl.useProgram(shader.id);
+    gl.uniform4fv(shader.where.view, shifted);
+    gl.uniform2f(shader.where.pixels, glCanvas.width, glCanvas.height);
+    drawGeometry(priceGeometry, part, ratio);
+    drawGeometry(bodyGeometry, part, ratio, bodyWidth);
+    drawGeometry(motionGeometry, part, ratio);
+    drawGeometry(opsGeometry, part, ratio);
+  }
+  drawLineLabels();
+  showLatest();
+  $('status').textContent =
+    `${data.rows.length} rows (${ticks.length} ticks), ${candles ? `${candles.length} candles` : `${points.length} points`} drawn, from ${stamp(data.rows[0].time)} to ${stamp(last.time)}  |  ${(performance.now() - started).toFixed(1)} ms`;
+}
+
+function showLatest() {
+  const box = $('latest');
+  box.replaceChildren();
+  const add = (label, text, cls) => {
+    const name = document.createElement('span'); name.textContent = label;
+    const value = document.createElement('strong'); value.textContent = text; if (cls) value.className = cls;
+    box.append(name, value);
+  };
+  if (!ticks.length) { add('Bid', '-'); return; }
+  const last = ticks[ticks.length - 1];
+  add('Bid', last.bid.toFixed(3), '');
+  add('Tick time', clock(last.time), '');
+  const change = (seconds) => {
+    const since = last.time - seconds * 1000;
+    let i = ticks.length - 1;
+    while (i > 0 && ticks[i - 1].time >= since) i -= 1;
+    return last.bid - ticks[Math.max(i - 1, 0)].bid;
+  };
+  for (const [label, seconds] of [['Change 10 s', 10], ['Change 1 min', 60], ['Change 5 min', 300]]) {
+    const move = change(seconds);
+    add(label, signed(move), tone(move));
+  }
+  let recent = 0;
+  for (let i = ticks.length - 1; i >= 0 && ticks[i].time > last.time - 10000; i -= 1) recent += 1;
+  add('Ticks last 10 s', String(recent), '');
+}
+
+function loop() {
+  if (needsDraw || dataChanged) draw();
+  requestAnimationFrame(loop);
+}
+
+// ---------------------------------------------------------------------------
+// The live connection.
+// ---------------------------------------------------------------------------
+let stream = null;
+let loadToken = 0;  // changes whenever the symbol changes, so a slow reply for the old symbol is ignored
+function connect() {
+  if (stream) stream.close();
+  stream = new EventSource('/stream');
+  stream.onmessage = event => {
+    const message = JSON.parse(event.data);
+    if (message.type === 'status') { showPill(message); return; }
+    $('symbol').value = message.symbol;  // show the symbol the app is reading
+    if (message.type === 'reset') { clearWeek(); return; }
+    if (message.type === 'snapshot') loadWeek(message.symbol);
+    if (message.type === 'ticks') addTicks(message);
+  };
+  stream.onerror = () => showPill({ connected: false, closed: true });
+}
+
+function clearWeek() {
+  loadToken += 1;
+  pendingTicks = null;
+  ticks = []; data = null; view = null; lines.length = 0; selected = -1; dataChanged = true;
+  $('waiting').textContent = 'Loading the ticks...';
+  $('waiting').hidden = false;
+}
+
+// Live ticks: { start, times, bids }, where start is the position of the first one in the
+// app's list. Ticks that arrive while the history is loading wait, then only the ones the
+// history did not already have are added.
+let pendingTicks = null;
+function addTicks(message) {
+  if (pendingTicks) { pendingTicks.push(message); return; }
+  if (message.symbol !== $('symbol').value) return;
+  const have = ticks.length;
+  if (message.start > have) { loadWeek(message.symbol); return; }  // some were missed: load everything again
+  for (let i = have - message.start; i < message.times.length; i += 1) ticks.push({ time: message.times[i], bid: message.bids[i] });
+  if (ticks.length > have) dataChanged = true;
+}
+
+// Every tick so far, as sent by /api/week: an 8-byte count, every time, then every bid.
+async function loadWeek(symbol) {
+  const token = ++loadToken;
+  pendingTicks = [];
+  $('waiting').textContent = 'Loading the ticks...';
+  $('waiting').hidden = false;
+  try {
+    const response = await fetch(`/api/week?symbol=${encodeURIComponent(symbol)}`);
+    if (!response.ok) throw new Error((await response.json()).error);
+    const buffer = await response.arrayBuffer();
+    if (token !== loadToken) return;  // the symbol changed while this was loading
+    const count = Number(new DataView(buffer).getBigUint64(0, true));
+    const times = new Float64Array(buffer, 8, count);
+    const bids = new Float64Array(buffer, 8 + count * 8, count);
+    const week = new Array(count);
+    for (let i = 0; i < count; i += 1) week[i] = { time: times[i], bid: bids[i] };
+    ticks = week;
+    data = null; view = null; dataChanged = true;
+    $('message').textContent = count ? '' : 'HistData has no ticks, so there is nothing to draw here.';
+    if (!count) $('waiting').textContent = 'HistData has no ticks, so this chart stays empty.';
+    const waiting = pendingTicks || [];
+    pendingTicks = null;
+    waiting.forEach(addTicks);
+  } catch (error) {
+    if (token === loadToken) { pendingTicks = null; $('message').textContent = error.message || 'Could not load the ticks.'; }
+  }
+}
+
+function showPill(status) {
+  const pill = $('pill');
+  if (status.closed) {
+    pill.className = 'pill bad';
+    $('pillText').textContent = 'Live Lab app not running';
+    $('message').textContent = 'Lost the connection to the Live Lab window. If you closed it, start it again with start_chart.bat in the live-lab folder.';
+    return;
+  }
+  $('message').textContent = '';
+  pill.className = status.connected ? 'pill live' : 'pill';
+  $('pillText').textContent = status.connected
+    ? `Live${status.ping_ms !== null ? `, ping ${status.ping_ms} ms` : ''}`
+    : 'HistData bars, no broker';
+}
+
+$('symbol').addEventListener('change', async () => {
+  pendingTicks = null;
+  ticks = []; data = null; view = null; lines.length = 0; selected = -1; dataChanged = true;
+  try {
+    const response = await fetch('/api/symbol', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbol: $('symbol').value }) });
+    if (!response.ok) throw new Error((await response.json()).error);
+    connect();  // a fresh connection loads the new symbol's week
+  } catch (error) {
+    $('message').textContent = error.message || 'Could not change the symbol.';
+  }
+});
+document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => {
+  currentView = button.dataset.view;
+  document.querySelectorAll('[data-view]').forEach(other => other.classList.toggle('on', other === button));
+  syncRowCounts();
+  dataChanged = true;
+}));
+
+// How many ticks, seconds, minutes or hours per row: the number buttons next to the unit (panel 1 only).
+const UNIT_NAMES = { tick: ['tick', 'ticks'], second: ['second', 'seconds'], minute: ['minute', 'minutes'], hour: ['hour', 'hours'] };
+function syncRowCounts() {
+  const group = $('rowCounts');
+  group.replaceChildren();
+  for (const value of ROW_COUNTS[currentView]) {
+    const button = document.createElement('button');
+    button.textContent = String(value);
+    button.title = `${value} ${UNIT_NAMES[currentView][value === 1 ? 0 : 1]} per ${chartType === 'candles' ? 'candle' : 'row'}`;
+    button.classList.toggle('on', value === rowCount[currentView]);
+    button.addEventListener('click', () => { rowCount[currentView] = value; syncRowCounts(); dataChanged = true; });
+    group.append(button);
+  }
+}
+document.querySelectorAll('[data-chart]').forEach(button => button.addEventListener('click', () => {
+  chartType = button.dataset.chart;
+  document.querySelectorAll('[data-chart]').forEach(other => other.classList.toggle('on', other === button));
+  syncRowCounts();
+  needsDraw = true;
+}));
+
+// The row and time buttons move from the page header to the Period and Chart rows above Drawing.
+{
+  const units = document.querySelector('[data-view]').parentElement;
+  const UNIT_LABELS = { tick: 'Tick', second: 'Seconds', minute: 'Minutes', hour: 'Hours' };
+  units.querySelectorAll('[data-view]').forEach(button => { button.textContent = UNIT_LABELS[button.dataset.view]; });
+  $('periodBody').prepend(units);
+  const shown = document.createElement('span');
+  shown.className = 'count';
+  shown.textContent = 'Time shown';
+  $('chartBody').append(shown, document.querySelector('[data-span]').parentElement, $('live'));
+}
+syncRowCounts();
+
+function setFollowing(on) {
+  following = on;
+  $('live').classList.toggle('on', on);
+  needsDraw = true;
+}
+$('live').addEventListener('click', () => setFollowing(true));
+document.querySelectorAll('[data-span]').forEach(button => button.addEventListener('click', () => {
+  spanSeconds = Number(button.dataset.span);
+  document.querySelectorAll('[data-span]').forEach(other => other.classList.toggle('on', other === button));
+  setFollowing(true);
+}));
+
+// ---------------------------------------------------------------------------
+// Zoom and move with the mouse.
+// ---------------------------------------------------------------------------
+new ResizeObserver(() => {
+  const ratio = window.devicePixelRatio || 1;
+  for (const canvas of [gridCanvas, glCanvas, labelCanvas]) {
+    canvas.width = Math.round(canvas.clientWidth * ratio);
+    canvas.height = Math.round(canvas.clientHeight * ratio);
+  }
+  needsDraw = true;
+}).observe($('chart'));
+
+glCanvas.addEventListener('wheel', event => {
+  if (!view || !data) return;
+  event.preventDefault();
+  setFollowing(false);
+  const rect = glCanvas.getBoundingClientRect();
+  const share = (event.clientX - rect.left) / rect.width;
+  const at = view.left + share * (view.right - view.left);
+  const span = Math.min(Math.max((view.right - view.left) * Math.exp(event.deltaY * 0.0015), 0.5), MAX_SPAN * 1.2);
+  view = { left: at - share * span, right: at - share * span + span };
+}, { passive: false });
+
+// ---------------------------------------------------------------------------
+// Line tool: lines you draw, pinned to time and price, with their measurements.
+// ---------------------------------------------------------------------------
+const lines = [];      // { a: [time, price], b: [time, price] }
+let selected = -1;     // index of the selected line, or -1
+let tool = 'move';
+
+function nearestRow(time) {
+  const rows = data.rows;
+  let low = 0, high = rows.length - 1;
+  while (high - low > 1) { const middle = (low + high) >> 1; if (rows[middle].time <= time) low = middle; else high = middle; }
+  return Math.abs(rows[high].time - time) < Math.abs(rows[low].time - time) ? high : low;
+}
+
+function toPixel(point) {
+  const span = view.right - view.left;
+  return [(shiftX(point[0]) - view.left) / span * frame.plotWidth, (frame.high - point[1]) / (frame.high - frame.low) * frame.plotHeight];
+}
+
+// The time and price under the mouse. With Magnet on, it sticks to the nearest row's time and bid.
+function pointAt(event) {
+  const [px, py] = mousePixel(event);
+  const time = data.origin.time + (view.left + px / frame.plotWidth * (view.right - view.left)) * 1000;
+  const price = frame.high - py / frame.plotHeight * (frame.high - frame.low);
+  if (!$('magnet').checked) return [time, price];
+  const row = data.rows[nearestRow(time)];
+  return [row.time, row.bid];
+}
+
+function mousePixel(event) {
+  const rect = glCanvas.getBoundingClientRect();
+  return [event.clientX - rect.left, event.clientY - rect.top];
+}
+
+// What a line measures: move, %, rows between its ends, time and rates.
+function measure(line) {
+  const [first, last] = line.a[0] <= line.b[0] ? [line.a, line.b] : [line.b, line.a];
+  const move = last[1] - first[1];
+  const seconds = (last[0] - first[0]) / 1000;
+  const rows = Math.abs(nearestRow(last[0]) - nearestRow(first[0]));
+  return { move, percent: move / first[1] * 100, seconds, rows, perRow: rows ? move / rows : null, perSecond: seconds > 0 ? move / seconds : null };
+}
+
+function duration(seconds) {
+  if (seconds < 60) return `${seconds.toFixed(seconds < 10 ? 3 : 1)} s`;
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}:${String(Math.round(seconds - minutes * 60)).padStart(2, '0')} min`;
+}
+
+function drawLineLabels() {
+  // Lines that end before the first row loaded go away with their prices.
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    if (Math.max(lines[i].a[0], lines[i].b[0]) < data.rows[0].time) { lines.splice(i, 1); if (selected === i) selected = -1; else if (selected > i) selected -= 1; }
+  }
+  $('lineCount').textContent = `${lines.length} line${lines.length === 1 ? '' : 's'}`;
+  labelPen.font = '600 12px ui-monospace, Consolas, monospace';
+  labelPen.textBaseline = 'top';
+  labelPen.textAlign = 'left';
+  const showBoxes = $('showBoxes').checked;
+  lines.forEach((line, index) => {
+    const [ax, ay] = toPixel(line.a), [bx, by] = toPixel(line.b);
+    if (index === selected) {
+      for (const [hx, hy] of [[ax, ay], [bx, by]]) {
+        labelPen.beginPath(); labelPen.arc(hx, hy, 7, 0, Math.PI * 2);
+        labelPen.strokeStyle = '#ffffff'; labelPen.lineWidth = 2; labelPen.stroke();
+      }
+    }
+    if (!showBoxes) return;
+    const m = measure(line);
+    const texts = [
+      `${signed(m.move)}  (${signed(m.percent, 3)}%)`,
+      `${m.rows} rows  ·  ${duration(m.seconds)}`,
+      `${m.perRow === null ? '-' : signed(m.perRow, 4)} per row  ·  ${m.perSecond === null ? '-' : signed(m.perSecond, 4)} per s`,
+    ];
+    const boxWidth = Math.max(...texts.map(text => labelPen.measureText(text).width)) + 16, boxHeight = texts.length * 16 + 10;
+    let left = bx + 10, top = by - boxHeight / 2;
+    left = Math.min(Math.max(left, 4), frame.plotWidth - boxWidth - 4);
+    top = Math.min(Math.max(top, 4), frame.plotHeight - boxHeight - 4);
+    labelPen.fillStyle = 'rgba(15, 18, 22, 0.88)';
+    labelPen.strokeStyle = m.move > 0 ? '#3ecf8e' : m.move < 0 ? '#ff6b6b' : '#9aa4b1';
+    labelPen.lineWidth = index === selected ? 2 : 1;
+    labelPen.beginPath(); labelPen.roundRect(left, top, boxWidth, boxHeight, 6); labelPen.fill(); labelPen.stroke();
+    texts.forEach((text, row) => {
+      labelPen.fillStyle = row === 0 ? labelPen.strokeStyle : '#e8ebef';
+      labelPen.fillText(text, left + 8, top + 6 + row * 16);
+    });
+  });
+}
+
+// Which line end (or line) is under the mouse, within a few pixels.
+function hitTest(px, py) {
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    for (const end of ['a', 'b']) {
+      const [hx, hy] = toPixel(lines[i][end]);
+      if (Math.hypot(px - hx, py - hy) <= 9) return { index: i, end };
+    }
+  }
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const [ax, ay] = toPixel(lines[i].a), [bx, by] = toPixel(lines[i].b);
+    const length = (bx - ax) ** 2 + (by - ay) ** 2;
+    const share = length ? Math.min(Math.max(((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / length, 0), 1) : 0;
+    if (Math.hypot(px - (ax + share * (bx - ax)), py - (ay + share * (by - ay))) <= 6) return { index: i, end: null };
+  }
+  return null;
+}
+
+function setTool(name) {
+  tool = name;
+  document.querySelectorAll('[data-tool]').forEach(button => button.classList.toggle('on', button.dataset.tool === name));
+  glCanvas.classList.toggle('drawing', name === 'line');
+}
+document.querySelectorAll('[data-tool]').forEach(button => button.addEventListener('click', () => setTool(button.dataset.tool)));
+
+function deleteSelected() {
+  if (selected < 0) return;
+  lines.splice(selected, 1);
+  selected = -1;
+  needsDraw = true;
+}
+$('deleteLine').addEventListener('click', deleteSelected);
+$('showBoxes').addEventListener('change', () => { needsDraw = true; });
+$('clearLines').addEventListener('click', () => { lines.length = 0; selected = -1; needsDraw = true; });
+document.addEventListener('keydown', event => {
+  if (event.target.closest?.('input, select, textarea')) return;
+  if (event.key === 'Delete' || event.key === 'Backspace') { deleteSelected(); event.preventDefault(); }
+  if (event.key === 'Escape') { setTool('move'); selected = -1; needsDraw = true; }
+});
+
+let drag = null;
+glCanvas.addEventListener('pointerdown', event => {
+  if (!view || !frame) return;
+  glCanvas.setPointerCapture(event.pointerId);
+  if (tool === 'line') {
+    const point = pointAt(event);
+    lines.push({ a: point, b: point });
+    selected = lines.length - 1;
+    drag = { kind: 'end', index: selected, end: 'b', start: mousePixel(event) };
+    needsDraw = true;
+    return;
+  }
+  const hit = hitTest(...mousePixel(event));
+  if (hit) {
+    selected = hit.index;
+    drag = hit.end ? { kind: 'end', index: hit.index, end: hit.end } : null;
+    needsDraw = true;
+    return;
+  }
+  const [pixelX] = mousePixel(event);
+  if (tool === 'move' && frameHit && pixelX >= frameHit.left && pixelX <= frameHit.right) {
+    // Inside the time frame rectangle: drag the rectangle along the chart.
+    selected = -1;
+    drag = { kind: 'frame', x: event.clientX, start: frameHit.start };
+    glCanvas.classList.add('dragging');
+    needsDraw = true;
+    return;
+  }
+  selected = -1;
+  drag = { kind: 'pan', x: event.clientX, left: view.left, right: view.right };
+  glCanvas.classList.add('dragging');
+  needsDraw = true;
+});
+glCanvas.addEventListener('pointermove', event => {
+  if (!drag) return;
+  if (drag.kind === 'end') {
+    lines[drag.index][drag.end] = pointAt(event);
+  } else if (drag.kind === 'frame') {
+    const moved = (event.clientX - drag.x) / frame.plotWidth * (view.right - view.left);
+    const total = shiftX(data.rows[data.rows.length - 1].time);
+    if (moved) {
+      frameStart = Math.min(Math.max(drag.start + moved, 0), Math.max(0, total - frameLength()));
+      $('frameFollow').checked = false;  // dragged by hand: it stays where it was put
+    }
+  } else {
+    const moved = (event.clientX - drag.x) / glCanvas.getBoundingClientRect().width * (drag.right - drag.left);
+    if (moved) setFollowing(false);
+    view = { left: drag.left - moved, right: drag.right - moved };
+  }
+  needsDraw = true;
+});
+const stopDrag = event => {
+  // A click without dragging in Line mode makes no line.
+  if (drag && drag.start && event && Math.hypot(...mousePixel(event).map((value, i) => value - drag.start[i])) < 4) {
+    lines.splice(drag.index, 1);
+    selected = -1;
+    needsDraw = true;
+  }
+  drag = null;
+  glCanvas.classList.remove('dragging');
+};
+glCanvas.addEventListener('pointerup', stopDrag);
+glCanvas.addEventListener('pointercancel', stopDrag);
+glCanvas.addEventListener('dblclick', () => setFollowing(true));
+
+// ---------------------------------------------------------------------------
+// Shape styles (saved in styles.json).
+// ---------------------------------------------------------------------------
+let saveTimer = null;
+function saveStyles() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    const payload = {};
+    for (const [name, style] of Object.entries(styles)) {
+      payload[name] = { color: style.color, opacity: style.opacity, width: style.width, fill: style.fill, visible: style.visible };
+    }
+    try {
+      const response = await fetch('/api/styles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (!response.ok) throw new Error();
+      $('saved').textContent = 'Changes are saved on this PC in styles.json in this folder.';
+    } catch {
+      $('saved').textContent = 'The styles could not be saved. Is the Live Lab window still open?';
+    }
+  }, 400);
+}
+
+function slider(label, min, max, step, value, decimals, change) {
+  const row = document.createElement('div');
+  row.className = 'slider';
+  const name = document.createElement('span'); name.textContent = label;
+  const input = document.createElement('input');
+  Object.assign(input, { type: 'range', min, max, step, value });
+  const output = document.createElement('output'); output.textContent = Number(value).toFixed(decimals);
+  input.addEventListener('input', () => { output.textContent = Number(input.value).toFixed(decimals); change(Number(input.value)); });
+  row.append(name, input, output);
+  return row;
+}
+
+function showStyles() {
+  const box = $('styles');
+  box.replaceChildren();
+  for (const style of Object.values(styles)) {
+    const changed = () => { needsDraw = true; saveStyles(); };
+    const row = document.createElement('div');
+    row.className = 'style';
+    const top = document.createElement('div');
+    top.className = 'style-top';
+    const color = document.createElement('input');
+    color.type = 'color'; color.value = style.color; color.setAttribute('aria-label', `${style.label} colour`);
+    color.addEventListener('input', () => { style.color = color.value; changed(); });
+    const title = document.createElement('span'); title.textContent = style.label;
+    const showLabel = document.createElement('label');
+    const show = document.createElement('input');
+    show.type = 'checkbox'; show.checked = style.visible;
+    show.addEventListener('change', () => { style.visible = show.checked; changed(); });
+    showLabel.append(show, 'Show');
+    top.append(color, title, showLabel);
+    row.append(top);
+    row.append(slider('Opacity', 0, 1, 0.05, style.opacity, 2, value => { style.opacity = value; changed(); }));
+    if (style.kind === 'point') row.append(slider('Dot size', 1, 40, 0.5, style.width, 1, value => { style.width = value; changed(); }));
+    else row.append(slider('Thickness', 0.5, 20, 0.5, style.width, 1, value => { style.width = value; changed(); }));
+    box.append(row);
+  }
+}
+
+async function start() {
+  if (!gl) { $('waiting').textContent = 'This browser cannot use WebGL, so Live Lab cannot draw.'; return; }
+  try {
+    const saved = await (await fetch('/api/styles')).json();
+    for (const [name, style] of Object.entries(saved)) if (styles[name]) Object.assign(styles[name], style);
+  } catch { /* defaults stay */ }
+  showStyles();
+  syncRangeControls();
+  // The page follows whatever symbol the app is reading.
+  connect();
+  requestAnimationFrame(loop);
+  loadOperations();
+  setInterval(loadOperations, 20000);
+}
+start();
+</script>
+<script>
+// The Days and hours tab: this strategy's history drawn on our own canvas, from the MT5 bars that /api/test returns.
+// It draws only what the test returns, and it checks the drawing against the trade records. Read only.
+(function () {
+  'use strict';
+  const DAY = 86400, HOUR = 3600;
+  const SPANS = { '30': 30, '90': 90, '365': 365, '1095': 1095, 'all': null };
+  // The colours of the history chart. Change them here only.
+  const COLOR = {
+    buy: '#22c55e',       // arrow on top of the candle where a buy opened (points up)
+    sell: '#ef4444',      // arrow on top of the candle where a sell opened (points down)
+    profit: '#3b82f6',    // box under the candle where a trade closed in profit
+    loss: '#facc15',      // box under the candle where a trade closed at a loss
+    placed: '#7dd3fc',    // ring on the candle where an order was placed, at the close it was placed at
+  };
+  const LINE_COLOR = { 'ind-1': '#6cb6ff', 'ind-2': '#f0a03c', 'ind-3': '#b388ff' };  // the strategy's lines, by style
+  const H = { body: null, kind: 'd1', run: 'H1', span: 1095, from: 0, to: 0, drag: null, paths: new Map(),
+    params: {}, bodies: {}, wanted: null };  // run: the timeframe on the page; bodies: the last run of each timeframe
+  // Days and Hours show the hourly run. 15 min and 5 min run the rules on their own bars.
+  const RUN_OF = { d1: 'H1', h1: 'H1', m15: 'M15', m5: 'M5' };
+  const LABEL = { H1: 'hourly', M15: '15-minute', M5: '5-minute' };
+  const STEP = { d1: DAY, h1: HOUR, m15: 900, m5: 300 };
+  const q = id => document.getElementById(id);
+  const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const utc = s => new Date(s * 1000).toISOString().slice(0, 16).replace('T', ' ');
+  const utcMs = ms => utc(ms / 1000);
+  const f3 = v => Number(v).toFixed(3);
+  const sign2 = v => (v >= 0 ? '+' : '') + Number(v).toFixed(2);
+  const pfText = v => (v === null || v === undefined ? 'no losses' : Number(v).toFixed(2));
+
+  function lowerBound(arr, v) { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < v) lo = m + 1; else hi = m; } return lo; }
+  function upperBound(arr, v) { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] <= v) lo = m + 1; else hi = m; } return lo; }
+  // The candle that holds a time: the last candle that opens at or before it (times in seconds).
+  function candleAt(times, t) { return Math.max(0, Math.min(times.length - 1, upperBound(times, t) - 1)); }
+  const bars = () => (H.kind === 'd1' ? H.body.d1 : H.body.bars);
+  const firstBar = () => H.body.bars.time[0];
+  const lastBar = () => H.body.bars.time[H.body.bars.time.length - 1];
+  const stepSeconds = () => STEP[H.kind];
+
+  function fitRange() {
+    H.to = lastBar();
+    H.from = H.span === null ? firstBar() : Math.max(firstBar(), H.to - H.span * DAY);
+  }
+  function clampRange() {
+    const span = H.to - H.from, all = lastBar() - firstBar();
+    if (span >= all) { H.from = firstBar(); H.to = lastBar(); return; }
+    if (H.from < firstBar()) { H.from = firstBar(); H.to = H.from + span; }
+    if (H.to > lastBar()) { H.to = lastBar(); H.from = H.to - span; }
+  }
+
+  // Every trade, closed or still open, with its stop path and its target.
+  function tradeList() {
+    const list = [];
+    for (const [entryMs, entry, stop0, exitMs, exit, reason, side] of H.body.trades) {
+      const pm = H.paths.get(entryMs);
+      list.push({ entryMs, entry, stop0, exitMs, exit, reason, side, open: false,
+        target: pm ? pm.target : (side > 0 ? entry + H.body.params.target : entry - H.body.params.target),
+        path: pm ? pm.path : [[entryMs, stop0]] });
+    }
+    for (const p of openRecords()) {
+      list.push({ entryMs: p.entry_ms, entry: p.entry, stop0: p.initial, exitMs: null, exit: null,
+        reason: 'still open', side: p.side, open: true, target: p.target, path: p.path });
+    }
+    return list;
+  }
+  // The trades on screen: entered before the right edge and not closed before the left edge. Their indexes into
+  // H.trades are written to H.visBuf, in entry order. Returns how many there are.
+  function visibleTrades() {
+    const end = upperBound(H.entrySec, H.to), buf = H.visBuf;
+    let count = 0;
+    for (let k = 0; k < end; k += 1) if (H.exitSec[k] >= H.from) buf[count++] = k;
+    return count;
+  }
+  // The trades drawn this frame: at most the limit, nearest the middle of the view. Every trade on screen counts, including
+  // one entered before the view starts, so it keeps its box and lines when the left edge of the view cuts through its life.
+  function tradeWindow(from, to, onScreen) {
+    return pickWindow(onScreen, k => H.entrySec[H.visBuf[k]], -Infinity, to, H.limit, (from + to) / 2);
+  }
+  // The orders drawn this frame: at most the limit, nearest the middle of the view. An order counts from one bar before the
+  // view, so the connector that runs into the view from its ring is kept.
+  function orderWindow(from, to) {
+    return pickWindow(H.orders.length, k => H.orderSec[k], from - stepSeconds(), to, H.limit, (from + to) / 2);
+  }
+
+  // ---------------------------------------------------------------------------
+  // The history chart, painted on the GPU with WebGPU compute shaders. The CPU keeps the lists, works out what is in
+  // view and sends small arrays; the GPU paints the pixels. Times are whole seconds and prices are whole points
+  // (1 point = 0.001), so positions are exact. Nothing is read back from the GPU while the chart is drawn.
+  // Passes, in order: columns (the bars in each pixel column), base (background and grid), lines (the strategy's
+  // averages), candles, trades and orders (their ink goes to a priority buffer, one key per pixel), resolve (that ink
+  // to the image), labels (text from an atlas), then present (copy to the canvas).
+  // ---------------------------------------------------------------------------
+  const GLYPHS = ' 0123456789.-:+';   // the characters the labels use, in atlas order
+  const PARAM_BYTES = 128;            // the Params block: 31 values of 4 bytes, padded to 128
+  const BU = { MAP_READ: 0x1, COPY_SRC: 0x4, COPY_DST: 0x8, UNIFORM: 0x40, STORAGE: 0x80 };   // GPUBufferUsage values
+  const TU = { COPY_SRC: 0x1, COPY_DST: 0x2, TEXTURE_BINDING: 0x4, STORAGE_BINDING: 0x8 };     // GPUTextureUsage values
+  const STORE = BU.STORAGE | BU.COPY_DST;
+  const GPU_CODE = `
+struct Params {
+  w: f32, h: f32, padL: f32, padT: f32, plotW: f32, plotH: f32, scale: f32,
+  fromInt: i32, fromFrac: f32, span: f32, lo: f32, hi: f32, barPx: f32, bodyW: f32,
+  bodies: u32, vi0: u32, vi1: u32,
+  aA0: u32, aA1: u32, aB0: u32, aB1: u32, aCol: u32, bCol: u32,
+  tw: u32, o0: u32, o1: u32, pendingOn: u32, pendingIdx: u32,
+  glyphN: u32, cellW: u32, cellH: u32,
+};
+struct Palette { c: array<vec4<f32>, 16> };
+struct Bar { t: u32, o: i32, h: i32, l: i32, c: i32 };
+struct ColIdx { bound: u32, near: u32 };
+struct ColRec { has: u32, o: i32, h: i32, l: i32, c: i32 };
+struct LinePt { t: u32, v: i32 };
+struct Trade { entryBar: u32, exitBar: u32, side: i32, profit: u32, targetPts: i32, arrowStack: u32, squareStack: u32, pathStart: u32, pathCount: u32, isOpen: u32, pad0: u32, pad1: u32 };
+struct PathStep { bar: u32, pts: i32 };
+struct Order { sigBar: u32, workBar: u32, hasWork: u32, placedPts: i32 };
+struct Glyph { x: f32, y: f32, idx: u32, col: u32 };
+
+@group(0) @binding(0) var<uniform> P: Params;
+@group(0) @binding(1) var<uniform> pal: Palette;
+@group(0) @binding(2) var<storage, read> bars: array<Bar>;
+@group(0) @binding(3) var<storage, read> colIdx: array<ColIdx>;
+@group(0) @binding(4) var<storage, read_write> colRec: array<ColRec>;
+@group(0) @binding(5) var<storage, read> linePts: array<LinePt>;
+@group(0) @binding(6) var<storage, read> trades: array<Trade>;
+@group(0) @binding(7) var<storage, read> tradeWin: array<u32>;
+@group(0) @binding(8) var<storage, read> pathSteps: array<PathStep>;
+@group(0) @binding(9) var<storage, read> orders: array<Order>;
+@group(0) @binding(10) var<storage, read> glyphs: array<Glyph>;
+@group(0) @binding(11) var atlas: texture_2d<f32>;
+@group(0) @binding(12) var out: texture_storage_2d<rgba8unorm, write>;
+@group(0) @binding(13) var src: texture_2d<f32>;
+@group(0) @binding(14) var<storage, read_write> trPix: array<atomic<u32>>;
+
+fn xOfT(t: u32) -> f32 {
+  return P.padL + (f32(i32(t) - P.fromInt) - P.fromFrac) / P.span * P.plotW;
+}
+fn yOfP(p: f32) -> f32 {
+  return P.padT + (P.hi - p) / (P.hi - P.lo) * P.plotH;
+}
+fn inPlot(x: i32, y: i32) -> bool {
+  let fx = f32(x); let fy = f32(y);
+  return fx >= P.padL && fx < P.padL + P.plotW && fy >= P.padT && fy < P.padT + P.plotH;
+}
+fn inCanvas(x: i32, y: i32) -> bool {
+  return x >= 0 && y >= 0 && f32(x) < P.w && f32(y) < P.h;
+}
+fn segment(x0: f32, y0: f32, x1: f32, y1: f32, c: vec4<f32>) {
+  let dx = x1 - x0; let dy = y1 - y0;
+  let n = max(1, i32(ceil(max(abs(dx), abs(dy)))));
+  for (var s = 0; s <= n; s = s + 1) {
+    let f = f32(s) / f32(n);
+    let x = i32(round(x0 + dx * f)); let y = i32(round(y0 + dy * f));
+    if (inPlot(x, y)) { textureStore(out, vec2<i32>(x, y), c); }
+  }
+}
+// Trade and order ink does not go straight to the image. Each pixel keeps one key, and the highest key wins, so a pixel
+// shows the same item whatever order the GPU runs the threads in. The key: the layer in bits 24 and 25 (0 lines,
+// 1 arrows, 2 boxes, 3 orders), then the item's place in its pass in bits 8 to 23 (later ones on top), then the palette
+// index in bits 0 to 7.
+fn tradeInk(x: i32, y: i32, key: u32) {
+  if (inCanvas(x, y)) { atomicMax(&trPix[u32(y) * u32(P.w) + u32(x)], key); }
+}
+fn hLine(row: f32, xa: f32, xb: f32, key: u32) {
+  let y = i32(round(row));
+  let x0 = max(i32(floor(min(xa, xb))), i32(P.padL));
+  let x1 = min(i32(ceil(max(xa, xb))), i32(P.padL + P.plotW));
+  for (var x = x0; x <= x1; x = x + 1) {
+    if (inPlot(x, y)) { tradeInk(x, y, key); }
+  }
+}
+fn fillRect(x0: f32, y0: f32, x1: f32, y1: f32, key: u32) {
+  for (var y = i32(floor(y0)); y < i32(ceil(y1)); y = y + 1) {
+    for (var x = i32(floor(x0)); x < i32(ceil(x1)); x = x + 1) {
+      let px = f32(x) + 0.5; let py = f32(y) + 0.5;
+      if (px >= x0 && px < x1 && py >= y0 && py < y1) { tradeInk(x, y, key); }
+    }
+  }
+}
+fn edgeF(a: vec2<f32>, b: vec2<f32>, p: vec2<f32>) -> f32 {
+  return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+}
+fn fillTri(a: vec2<f32>, b: vec2<f32>, c: vec2<f32>, key: u32) {
+  let x0 = i32(floor(min(a.x, min(b.x, c.x)))); let x1 = i32(ceil(max(a.x, max(b.x, c.x))));
+  let y0 = i32(floor(min(a.y, min(b.y, c.y)))); let y1 = i32(ceil(max(a.y, max(b.y, c.y))));
+  for (var y = y0; y <= y1; y = y + 1) {
+    for (var x = x0; x <= x1; x = x + 1) {
+      let p = vec2<f32>(f32(x) + 0.5, f32(y) + 0.5);
+      let e1 = edgeF(a, b, p); let e2 = edgeF(b, c, p); let e3 = edgeF(c, a, p);
+      let inside = (e1 >= 0.0 && e2 >= 0.0 && e3 >= 0.0) || (e1 <= 0.0 && e2 <= 0.0 && e3 <= 0.0);
+      if (inside) { tradeInk(x, y, key); }
+    }
+  }
+}
+fn ring(cx: f32, cy: f32, rIn: f32, rOut: f32, key: u32) {
+  let r = i32(ceil(rOut)) + 1;
+  let ix = i32(round(cx)); let iy = i32(round(cy));
+  for (var y = iy - r; y <= iy + r; y = y + 1) {
+    for (var x = ix - r; x <= ix + r; x = x + 1) {
+      let dx = f32(x) + 0.5 - cx; let dy = f32(y) + 0.5 - cy;
+      let d = sqrt(dx * dx + dy * dy);
+      if (d >= rIn && d <= rOut) { tradeInk(x, y, key); }
+    }
+  }
+}
+
+@compute @workgroup_size(64)
+fn columns(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let c = gid.x;
+  if (f32(c) >= P.plotW) { return; }
+  let i0 = colIdx[c].bound;
+  let i1 = colIdx[c + 1u].bound;
+  if (i1 <= i0) { colRec[c] = ColRec(0u, 0, 0, 0, 0); return; }
+  var hiV = bars[i0].h;
+  var loV = bars[i0].l;
+  for (var i = i0 + 1u; i < i1; i = i + 1u) {
+    hiV = max(hiV, bars[i].h);
+    loV = min(loV, bars[i].l);
+  }
+  colRec[c] = ColRec(1u, bars[i0].o, hiV, loV, bars[i1 - 1u].c);
+}
+
+@compute @workgroup_size(8, 8)
+fn base(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let x = i32(gid.x); let y = i32(gid.y);
+  if (!inCanvas(x, y)) { return; }
+  var c = vec4<f32>(0.0, 0.0, 0.0, 0.0);
+  if (inPlot(x, y)) {
+    for (var k = 0u; k <= 5u; k = k + 1u) {
+      if (f32(y) == round(P.padT + P.plotH * f32(5u - k) / 5.0)) { c = pal.c[0]; }
+    }
+  }
+  textureStore(out, vec2<i32>(x, y), c);
+}
+
+@compute @workgroup_size(64)
+fn lines(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let n = gid.x;
+  let nA = P.aA1 - P.aA0;
+  let nB = P.aB1 - P.aB0;
+  var k = 0u;
+  var col = 0u;
+  if (n < nA) { k = P.aA0 + n; col = P.aCol; }
+  else if (n < nA + nB) { k = P.aB0 + (n - nA); col = P.bCol; }
+  else { return; }
+  if (k == 0u) { return; }
+  let p0 = linePts[k - 1u];
+  let p1 = linePts[k];
+  if (p1.t < p0.t || p1.t - p0.t > 7200u) { return; }
+  segment(xOfT(p0.t), yOfP(f32(p0.v)), xOfT(p1.t), yOfP(f32(p1.v)), pal.c[col]);
+}
+
+@compute @workgroup_size(8, 8)
+fn candles(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let x = i32(gid.x); let y = i32(gid.y);
+  if (!inPlot(x, y)) { return; }
+  let fx = f32(x); let fy = f32(y);
+  let c = u32(x) - u32(P.padL);
+  let rec = colRec[c];
+  var ink = false;
+  var up = false;
+  if (rec.has == 1u) {
+    let yHi = yOfP(f32(rec.h)); let yLo = yOfP(f32(rec.l));
+    if (fy + 0.5 >= yHi && fy + 0.5 <= yLo) { ink = true; up = rec.c >= rec.o; }
+  }
+  if (!ink && P.bodies == 1u) {
+    let b = bars[colIdx[c].near];
+    let xb = xOfT(b.t);
+    if (abs(xb - (fx + 0.5)) <= P.bodyW * 0.5) {
+      let top = yOfP(f32(max(b.o, b.c)));
+      let bottom = yOfP(f32(min(b.o, b.c)));
+      let h2 = max(1.0, bottom - top);
+      if (fy + 0.5 >= top && fy + 0.5 < top + h2) { ink = true; up = b.c >= b.o; }
+    }
+  }
+  if (ink) {
+    var col = pal.c[2];
+    if (up) { col = pal.c[1]; }
+    textureStore(out, vec2<i32>(x, y), col);
+  }
+}
+
+@compute @workgroup_size(64)
+fn trades_pass(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let i = gid.x;
+  if (i >= P.tw) { return; }
+  let t = trades[tradeWin[i]];
+  let sc = P.scale;
+  let prio = min(i, 65535u) << 8u;
+  let sx = xOfT(bars[t.entryBar].t);
+  var ex = P.padL + P.plotW;
+  if (t.isOpen == 0u) { ex = xOfT(bars[t.exitBar].t); }
+  // One flat line per closed trade, from the middle of its box back through the column of the candle where the order
+  // was placed. Blue for a profit, yellow for a loss, the same colour as the box. No other line is drawn for a trade.
+  if (t.isOpen == 0u && t.exitBar >= P.vi0 && t.exitBar <= P.vi1) {
+    let colour = select(8u, 7u, t.profit == 1u);
+    let boxTop = yOfP(f32(bars[t.exitBar].l)) + (4.0 + f32(t.squareStack) * 9.0) * sc;
+    hLine(boxTop + 3.0 * sc, sx - P.barPx * 0.5, ex, prio | colour);
+  }
+  if (t.entryBar >= P.vi0 && t.entryBar <= P.vi1) {
+    // The entry arrow: buy (palette 5) or sell (palette 6), above the high of its candle.
+    let edge = yOfP(f32(bars[t.entryBar].h)) - (3.0 + f32(t.arrowStack) * 16.0) * sc;
+    let arrowKey = (1u << 24u) | prio | select(6u, 5u, t.side > 0);
+    if (t.side > 0) {
+      fillRect(sx - sc, edge - 8.0 * sc, sx + sc, edge, arrowKey);
+      fillTri(vec2<f32>(sx, edge - 13.0 * sc), vec2<f32>(sx + 4.5 * sc, edge - 8.0 * sc), vec2<f32>(sx - 4.5 * sc, edge - 8.0 * sc), arrowKey);
+    } else {
+      fillRect(sx - sc, edge - 13.0 * sc, sx + sc, edge - 5.0 * sc, arrowKey);
+      fillTri(vec2<f32>(sx, edge), vec2<f32>(sx + 4.5 * sc, edge - 5.0 * sc), vec2<f32>(sx - 4.5 * sc, edge - 5.0 * sc), arrowKey);
+    }
+  }
+  if (t.isOpen == 0u && t.exitBar >= P.vi0 && t.exitBar <= P.vi1) {
+    // The exit box: blue (palette 7) for a profit, yellow (palette 8) for a loss. It is drawn above the lines and arrows.
+    let sw = max(5.0 * sc, P.barPx * 0.7);
+    let top = yOfP(f32(bars[t.exitBar].l)) + (4.0 + f32(t.squareStack) * 9.0) * sc;
+    let boxKey = (2u << 24u) | prio | select(8u, 7u, t.profit == 1u);
+    fillRect(ex - sw * 0.5, top, ex + sw * 0.5, top + 6.0 * sc, boxKey);
+  }
+}
+
+@compute @workgroup_size(8, 8)
+fn resolve(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let x = i32(gid.x); let y = i32(gid.y);
+  if (!inCanvas(x, y)) { return; }
+  let key = atomicLoad(&trPix[u32(y) * u32(P.w) + u32(x)]);
+  if (key != 0u) { textureStore(out, vec2<i32>(x, y), pal.c[key & 0xFFu]); }
+}
+
+@compute @workgroup_size(64)
+fn orders_pass(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let n = gid.x;
+  let cnt = P.o1 - P.o0;
+  var idx = 0u;
+  if (n < cnt) { idx = P.o0 + n; }
+  else if (P.pendingOn == 1u && n == cnt) { idx = P.pendingIdx; }
+  else { return; }
+  let o = orders[idx];
+  let sc = P.scale;
+  let cx = xOfT(bars[o.sigBar].t);
+  let cy = yOfP(f32(o.placedPts));
+  let key = (3u << 24u) | (min(n, 65535u) << 8u) | 9u;
+  ring(cx, cy, 2.75 * sc, 4.25 * sc, key);
+}
+
+@compute @workgroup_size(64)
+fn labels(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let g = gid.x;
+  if (g >= P.glyphN) { return; }
+  let gl = glyphs[g];
+  let ox = i32(round(gl.x)); let oy = i32(round(gl.y));
+  for (var py = 0u; py < P.cellH; py = py + 1u) {
+    for (var px = 0u; px < P.cellW; px = px + 1u) {
+      let a = textureLoad(atlas, vec2<i32>(i32(gl.idx * P.cellW + px), i32(py)), 0).a;
+      if (a >= 0.5) {
+        let x = ox + i32(px); let y = oy + i32(py);
+        if (inCanvas(x, y)) { textureStore(out, vec2<i32>(x, y), pal.c[gl.col]); }
+      }
+    }
+  }
+}
+
+@vertex
+fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+  var corners = array<vec2<f32>, 3>(vec2<f32>(-1.0, -1.0), vec2<f32>(3.0, -1.0), vec2<f32>(-1.0, 3.0));
+  return vec4<f32>(corners[i], 0.0, 1.0);
+}
+@fragment
+fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
+  return textureLoad(src, vec2<i32>(i32(at.x), i32(at.y)), 0);
+}
+`;
+  const gpu = { promise: null, ready: false, error: null, device: null, format: null, context: null, layout: null,
+    pipes: null, present: null, uniform: null, palette: null, atlas: null, atlasDpr: 0, out: null, outW: 0, outH: 0,
+    buf: {}, bodyRef: null, barsRef: null, minT: null, maxT: null, nBars: 0, lines: [], nOrders: 0, hasPending: false,
+    lastFrame: null };
+  const rgbOf = (() => {
+    const probe = document.createElement('canvas');
+    probe.width = 1; probe.height = 1;
+    const pc = probe.getContext('2d', { willReadFrequently: true });
+    return s => {
+      pc.clearRect(0, 0, 1, 1); pc.fillStyle = s; pc.fillRect(0, 0, 1, 1);
+      const d = pc.getImageData(0, 0, 1, 1).data;
+      return [d[0] / 255, d[1] / 255, d[2] / 255];
+    };
+  })();
+  async function gpuInit() {
+    if (!navigator.gpu) throw new Error('This browser has no WebGPU, so the history chart cannot draw. Use a current Chrome or Edge.');
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) throw new Error('WebGPU found no graphics adapter, so the history chart cannot draw.');
+    const device = await adapter.requestDevice({
+      requiredLimits: { maxStorageBuffersPerShaderStage: Math.min(adapter.limits.maxStorageBuffersPerShaderStage, 16) },
+    });
+    device.lost.then(info => { gpu.error = `The GPU device was lost: ${info.message}`; });
+    const module = device.createShaderModule({ code: GPU_CODE });
+    const compiled = await module.getCompilationInfo();
+    const errors = compiled.messages.filter(m => m.type === 'error');
+    if (errors.length) throw new Error(`Shader error: ${errors.map(m => `line ${m.lineNum}: ${m.message}`).join('; ')}`);
+    const COMPUTE = 0x4;
+    gpu.layout = device.createBindGroupLayout({ entries: [
+      { binding: 0, visibility: COMPUTE, buffer: { type: 'uniform' } },
+      { binding: 1, visibility: COMPUTE, buffer: { type: 'uniform' } },
+      { binding: 2, visibility: COMPUTE, buffer: { type: 'read-only-storage' } },
+      { binding: 3, visibility: COMPUTE, buffer: { type: 'read-only-storage' } },
+      { binding: 4, visibility: COMPUTE, buffer: { type: 'storage' } },
+      { binding: 5, visibility: COMPUTE, buffer: { type: 'read-only-storage' } },
+      { binding: 6, visibility: COMPUTE, buffer: { type: 'read-only-storage' } },
+      { binding: 7, visibility: COMPUTE, buffer: { type: 'read-only-storage' } },
+      { binding: 8, visibility: COMPUTE, buffer: { type: 'read-only-storage' } },
+      { binding: 9, visibility: COMPUTE, buffer: { type: 'read-only-storage' } },
+      { binding: 10, visibility: COMPUTE, buffer: { type: 'read-only-storage' } },
+      { binding: 11, visibility: COMPUTE, texture: { sampleType: 'float' } },
+      { binding: 12, visibility: COMPUTE, storageTexture: { access: 'write-only', format: 'rgba8unorm' } },
+      { binding: 14, visibility: COMPUTE, buffer: { type: 'storage' } },
+    ] });
+    const pipeLayout = device.createPipelineLayout({ bindGroupLayouts: [gpu.layout] });
+    const compute = entryPoint => device.createComputePipeline({ layout: pipeLayout, compute: { module, entryPoint } });
+    gpu.pipes = {
+      columns: compute('columns'), base: compute('base'), lines: compute('lines'), candles: compute('candles'),
+      trades: compute('trades_pass'), resolve: compute('resolve'), orders: compute('orders_pass'), labels: compute('labels'),
+    };
+    gpu.format = navigator.gpu.getPreferredCanvasFormat();
+    gpu.present = device.createRenderPipeline({
+      layout: 'auto',
+      vertex: { module, entryPoint: 'vs' },
+      fragment: { module, entryPoint: 'fs', targets: [{ format: gpu.format }] },
+      primitive: { topology: 'triangle-list' },
+    });
+    gpu.uniform = device.createBuffer({ size: PARAM_BYTES, usage: BU.UNIFORM | BU.COPY_DST });
+    gpu.palette = device.createBuffer({ size: 256, usage: BU.UNIFORM | BU.COPY_DST });
+    gpu.device = device;
+  }
+  function gpuStart() {
+    if (!gpu.promise) {
+      gpu.promise = gpuInit()
+        .then(() => { gpu.ready = true; if (H.body) drawHist(); })
+        .catch(error => {
+          gpu.error = error.message || String(error);
+          q('histStatus').textContent = gpu.error;
+        });
+    }
+    return gpu.promise;
+  }
+  function gpuBuffer(name, bytes, usage) {
+    const need = Math.ceil(Math.max(16, bytes) / 16) * 16;
+    const old = gpu.buf[name];
+    if (old && old.size >= need && old.usage === usage) return old;
+    if (old) old.destroy();
+    gpu.buf[name] = gpu.device.createBuffer({ size: need, usage });
+    return gpu.buf[name];
+  }
+  // Range minimum and maximum over bars, for the price scale: a segment tree built once per bars array.
+  function buildRangeTree(bs) {
+    const n = bs.low.length;
+    gpu.nBars = n;
+    gpu.minT = new Int32Array(2 * n);
+    gpu.maxT = new Int32Array(2 * n);
+    for (let i = 0; i < n; i += 1) {
+      gpu.minT[n + i] = Math.round(bs.low[i] * 1000);
+      gpu.maxT[n + i] = Math.round(bs.high[i] * 1000);
+    }
+    for (let i = n - 1; i >= 1; i -= 1) {
+      gpu.minT[i] = Math.min(gpu.minT[2 * i], gpu.minT[2 * i + 1]);
+      gpu.maxT[i] = Math.max(gpu.maxT[2 * i], gpu.maxT[2 * i + 1]);
+    }
+  }
+  function barRange(i0, i1) {   // [lowest low, highest high] in points over bars i0 up to i1 (exclusive)
+    let lo = Infinity, hi = -Infinity;
+    const n = gpu.nBars;
+    for (let l = i0 + n, r = i1 + n; l < r; l >>= 1, r >>= 1) {
+      if (l & 1) { lo = Math.min(lo, gpu.minT[l]); hi = Math.max(hi, gpu.maxT[l]); l += 1; }
+      if (r & 1) { r -= 1; lo = Math.min(lo, gpu.minT[r]); hi = Math.max(hi, gpu.maxT[r]); }
+    }
+    return [lo, hi];
+  }
+  function gpuMakeAtlas(dpr) {
+    const px = Math.round(12 * dpr);
+    const probe = document.createElement('canvas').getContext('2d');
+    probe.font = `${px}px ${css('--mono') || 'monospace'}`;
+    const adv = probe.measureText('0').width;
+    const cw = Math.ceil(adv) + 2, ch = Math.ceil(px * 1.5), base = Math.round(ch * 0.8);
+    const cv = document.createElement('canvas');
+    cv.width = cw * GLYPHS.length; cv.height = ch;
+    const g = cv.getContext('2d');
+    g.font = probe.font; g.fillStyle = '#ffffff'; g.textBaseline = 'alphabetic';
+    for (let i = 0; i < GLYPHS.length; i += 1) g.fillText(GLYPHS[i], i * cw + 1, base);
+    const pixels = g.getImageData(0, 0, cv.width, cv.height).data;
+    const tex = gpu.device.createTexture({ size: [cv.width, cv.height], format: 'rgba8unorm', usage: TU.TEXTURE_BINDING | TU.COPY_DST });
+    gpu.device.queue.writeTexture({ texture: tex }, pixels, { bytesPerRow: cv.width * 4, rowsPerImage: cv.height }, [cv.width, cv.height]);
+    if (gpu.atlas && gpu.atlas.tex) gpu.atlas.tex.destroy();
+    return { tex, view: tex.createView(), cw, ch, base, adv };
+  }
+  // The bars, the strategy's lines, the trades and the orders of the current run. Uploaded once per run and per bars array.
+  function gpuUploadData(bs) {
+    const d = gpu.device, n = bs.time.length;
+    const barData = new ArrayBuffer(Math.max(1, n) * 20);
+    const bu = new Uint32Array(barData), bi = new Int32Array(barData);
+    for (let i = 0; i < n; i += 1) {
+      bu[i * 5] = bs.time[i];
+      bi[i * 5 + 1] = Math.round(bs.open[i] * 1000);
+      bi[i * 5 + 2] = Math.round(bs.high[i] * 1000);
+      bi[i * 5 + 3] = Math.round(bs.low[i] * 1000);
+      bi[i * 5 + 4] = Math.round(bs.close[i] * 1000);
+    }
+    d.queue.writeBuffer(gpuBuffer('bars', barData.byteLength, STORE), 0, barData);
+    buildRangeTree(bs);
+    // The strategy's lines (at most two) in one list of (time, value in points); each line starts at its own offset.
+    const lines = H.body.lines.slice(0, 2);
+    let total = 0;
+    for (const line of lines) total += line.time.length;
+    const lineData = new ArrayBuffer(Math.max(1, total) * 8);
+    const lu = new Uint32Array(lineData), li = new Int32Array(lineData);
+    gpu.lines = [];
+    let off = 0;
+    for (const line of lines) {
+      for (let k = 0; k < line.time.length; k += 1) {
+        lu[(off + k) * 2] = line.time[k];
+        li[(off + k) * 2 + 1] = Math.round(line.values[k] * 1000);
+      }
+      gpu.lines.push({ off, n: line.time.length, style: line.style, time: line.time });
+      off += line.time.length;
+    }
+    d.queue.writeBuffer(gpuBuffer('linePts', lineData.byteLength, STORE), 0, lineData);
+    // Trades, in entry order (the same order as H.trades). Each one keeps its bar indexes, its stacking slot, and its
+    // stop path as (bar, stop) steps. Stacking slots are fixed per run, so they do not move when the view changes.
+    const T = H.trades, nT = T.length;
+    const lastClose = n ? bs.close[n - 1] : 0;
+    const trData = new ArrayBuffer(Math.max(1, nT) * 48);
+    const tu = new Uint32Array(trData), ti = new Int32Array(trData);
+    const steps = [];
+    const arrowAt = new Map(), squareAt = new Map();
+    for (let k = 0; k < nT; k += 1) {
+      const tr = T[k];
+      const eb = candleAt(bs.time, tr.entryMs / 1000);
+      const xb = tr.open ? 0 : candleAt(bs.time, tr.exitMs / 1000);
+      const arrow = arrowAt.get(eb) || 0;
+      arrowAt.set(eb, arrow + 1);
+      let square = 0;
+      if (!tr.open) { square = squareAt.get(xb) || 0; squareAt.set(xb, square + 1); }
+      const b = k * 12;
+      tu[b] = eb; tu[b + 1] = xb; ti[b + 2] = tr.side;
+      tu[b + 3] = (tr.open ? tr.side * (lastClose - tr.entry) : tr.side * (tr.exit - tr.entry)) > 0 ? 1 : 0;
+      ti[b + 4] = Math.round(tr.target * 1000);
+      tu[b + 5] = arrow; tu[b + 6] = square;
+      tu[b + 7] = steps.length / 2; tu[b + 8] = tr.path.length; tu[b + 9] = tr.open ? 1 : 0;
+      for (let s = 0; s < tr.path.length; s += 1) {
+        steps.push(s === 0 ? eb : candleAt(bs.time, tr.path[s][0] / 1000), Math.round(tr.path[s][1] * 1000));
+      }
+    }
+    const nS = steps.length / 2;
+    const psData = new ArrayBuffer(Math.max(1, nS) * 8);
+    const pu = new Uint32Array(psData), pi = new Int32Array(psData);
+    for (let s = 0; s < nS; s += 1) { pu[s * 2] = steps[s * 2]; pi[s * 2 + 1] = steps[s * 2 + 1]; }
+    d.queue.writeBuffer(gpuBuffer('trades', trData.byteLength, STORE), 0, trData);
+    d.queue.writeBuffer(gpuBuffer('pathSteps', psData.byteLength, STORE), 0, psData);
+    // Orders, in placement order, then the pending signal (if any) as the last entry.
+    const O = H.orders, nO = O.length, pend = H.body.pending;
+    const nOrd = nO + (pend ? 1 : 0);
+    const orData = new ArrayBuffer(Math.max(1, nOrd) * 16);
+    const ou = new Uint32Array(orData), oi = new Int32Array(orData);
+    for (let k = 0; k < nO; k += 1) {
+      ou[k * 4] = candleAt(bs.time, O[k].signal_ms / 1000);
+      ou[k * 4 + 1] = candleAt(bs.time, O[k].working_ms / 1000);
+      ou[k * 4 + 2] = 1;
+      oi[k * 4 + 3] = Math.round(O[k].placed_price * 1000);
+    }
+    if (pend) {
+      ou[nO * 4] = candleAt(bs.time, pend.signal_ms / 1000);
+      ou[nO * 4 + 1] = 0; ou[nO * 4 + 2] = 0;
+      oi[nO * 4 + 3] = Math.round(pend.placed_price * 1000);
+    }
+    d.queue.writeBuffer(gpuBuffer('orders', orData.byteLength, STORE), 0, orData);
+    gpu.bodyRef = H.body; gpu.barsRef = bs;
+    gpu.nOrders = nO; gpu.hasPending = Boolean(pend);
+  }
+  // One frame: the CPU works out the view, the windows and the labels; the GPU paints.
+  function gpuDraw() {
+    if (!gpu.ready || gpu.error || !H.body) return;
+    const cv = q('histCanvas');
+    const cssW = cv.clientWidth, cssH = cv.clientHeight;
+    if (!cssW || !cssH) return;
+    const dpr = window.devicePixelRatio || 1;
+    const W = Math.round(cssW * dpr), HH = Math.round(cssH * dpr);
+    if (cv.width !== W || cv.height !== HH) { cv.width = W; cv.height = HH; }
+    const d = gpu.device;
+    if (!gpu.context) {
+      gpu.context = cv.getContext('webgpu');
+      gpu.context.configure({ device: d, format: gpu.format, alphaMode: 'premultiplied' });
+    }
+    if (!gpu.atlas || gpu.atlasDpr !== dpr) { gpu.atlas = gpuMakeAtlas(dpr); gpu.atlasDpr = dpr; }
+    if (!gpu.out || gpu.outW !== W || gpu.outH !== HH) {
+      if (gpu.out) gpu.out.destroy();
+      gpu.out = d.createTexture({ size: [W, HH], format: 'rgba8unorm', usage: TU.STORAGE_BINDING | TU.TEXTURE_BINDING | TU.COPY_SRC });
+      gpu.outW = W; gpu.outH = HH;
+    }
+    const padL = Math.round(8 * dpr), padR = Math.round(78 * dpr), padT = Math.round(10 * dpr), padB = Math.round(24 * dpr);
+    const plotW = W - padL - padR, plotH = HH - padT - padB;
+    if (plotW < 2 || plotH < 2) return;
+    const bs = bars();
+    if (gpu.bodyRef !== H.body || gpu.barsRef !== bs) gpuUploadData(bs);
+    const from = H.from, to = H.to, span = to - from;
+    const fromInt = Math.floor(from), fromFrac = from - fromInt;
+    const xOf = t => padL + (t - from) / span * plotW;          // device pixels
+    const timeAt = x => from + (x - padL) / plotW * span;        // device pixels to seconds
+    const n = bs.time.length;
+    const i0 = Math.max(0, lowerBound(bs.time, from) - 1);
+    const i1 = Math.min(n - 1, upperBound(bs.time, to));
+    const haveBars = i1 >= i0;
+    // The price scale: the visible bars, and the targets and first stops of the trades on screen, with a 7 percent margin.
+    let [lo, hi] = haveBars ? barRange(i0, i1 + 1) : [Infinity, -Infinity];
+    const onScreen = visibleTrades();
+    for (let k = 0; k < onScreen; k += 1) {
+      const tr = H.trades[H.visBuf[k]];
+      const a = Math.round(tr.target * 1000), b = Math.round(tr.path[0][1] * 1000);
+      lo = Math.min(lo, a, b); hi = Math.max(hi, a, b);
+    }
+    if (!isFinite(lo) || !isFinite(hi)) { lo = 0; hi = 1000; }
+    const margin = (hi - lo) * 0.07 || 1000;
+    lo -= margin; hi += margin;
+    // What is drawn: at most the limit of trades and of orders, nearest the middle of the view.
+    const [t0, t1] = tradeWindow(from, to, onScreen);
+    const tw = t1 - t0;
+    const tradeIdx = new Uint32Array(Math.max(1, tw));
+    for (let k = 0; k < tw; k += 1) tradeIdx[k] = H.visBuf[t0 + k];
+    // Drawn from the bottom of the chart to the top (lowest entry price first), so where two trades share a pixel the higher one is kept.
+    tradeIdx.set(Array.from(tradeIdx.subarray(0, tw)).sort((a, b) => H.trades[a].entry - H.trades[b].entry));
+    d.queue.writeBuffer(gpuBuffer('tradeWin', tradeIdx.byteLength, STORE), 0, tradeIdx);
+    const [o0, o1] = orderWindow(from, to);
+    // The strategy's lines: the points from a day before the view to a day after it.
+    const lineWin = gpu.lines.map(line => {
+      const k0 = Math.min(line.n, Math.max(1, lowerBound(line.time, from - DAY)));
+      const k1 = Math.max(k0, Math.min(line.n, upperBound(line.time, to + DAY)));
+      return [line.off + k0, line.off + k1];
+    });
+    const [aA0, aA1] = lineWin[0] || [0, 0], [aB0, aB1] = lineWin[1] || [0, 0];
+    const nLines = (aA1 - aA0) + (aB1 - aB0);
+    // Columns: the bars that fall in each pixel column (from the bar index at each column edge), and the nearest bar
+    // to each column centre, for the candle bodies where the bars are far enough apart to show them.
+    const stepSec = stepSeconds();
+    const barPx = plotW * stepSec / span;
+    const bodies = haveBars && barPx >= 2.5 * dpr ? 1 : 0;
+    const colData = new Uint32Array((plotW + 1) * 2);
+    for (let c = 0; c <= plotW; c += 1) colData[2 * c] = lowerBound(bs.time, timeAt(padL + c));
+    if (bodies) {
+      for (let c = 0; c < plotW; c += 1) {
+        const tm = timeAt(padL + c + 0.5);
+        const k = lowerBound(bs.time, tm);
+        let best = Math.min(k, n - 1);
+        if (k > 0 && tm - bs.time[k - 1] <= bs.time[best] - tm) best = k - 1;
+        colData[2 * c + 1] = best;
+      }
+    }
+    d.queue.writeBuffer(gpuBuffer('colIdx', colData.byteLength, STORE), 0, colData);
+    gpuBuffer('colRec', plotW * 20, STORE);
+    gpuBuffer('trPix', W * HH * 4, STORE);   // one priority key per device pixel (see tradeInk)
+    // Labels: the price scale and the time scale, as glyph positions for the atlas.
+    const glyphs = [];
+    const addText = (text, x, base, col) => {
+      for (let i = 0; i < text.length; i += 1) {
+        glyphs.push([x + i * gpu.atlas.adv - 1, base - gpu.atlas.base, Math.max(0, GLYPHS.indexOf(text[i])), col]);
+      }
+    };
+    const yDev = p => padT + (hi - p) / (hi - lo) * plotH;
+    for (let k = 0; k <= 5; k += 1) {
+      const pts = lo + (hi - lo) * k / 5;
+      addText((pts / 1000).toFixed(2), W - padR + 6 * dpr, (Math.round(yDev(pts) / dpr) + 4.5) * dpr, 10);
+    }
+    const labelLen = span > 90 * DAY ? 7 : 10;
+    for (let k = 0; k <= 6; k += 1) {
+      const t = from + span * k / 6;
+      const x = Math.min(W - padR - 60 * dpr, Math.max(padL, xOf(t) - 30 * dpr));
+      addText(utc(t).slice(0, labelLen), x, HH - 6 * dpr, 10);
+    }
+    const glyphData = new ArrayBuffer(Math.max(1, glyphs.length) * 16);
+    const gf = new Float32Array(glyphData), gu = new Uint32Array(glyphData);
+    glyphs.forEach((g, k) => { gf[k * 4] = g[0]; gf[k * 4 + 1] = g[1]; gu[k * 4 + 2] = g[2]; gu[k * 4 + 3] = g[3]; });
+    d.queue.writeBuffer(gpuBuffer('glyphs', glyphData.byteLength, STORE), 0, glyphData);
+    // Colours: the palette the shader indexes (see the constants in GPU_CODE).
+    const pal = new Float32Array(64);
+    const put = (i, s) => { const c = rgbOf(s); pal.set([c[0], c[1], c[2], 1], i * 4); };
+    put(0, css('--line')); put(1, css('--gain')); put(2, css('--loss'));
+    put(3, COLOR.profit); put(4, COLOR.loss); put(5, COLOR.buy); put(6, COLOR.sell);
+    put(7, COLOR.profit); put(8, COLOR.loss); put(9, COLOR.placed); put(10, css('--muted'));
+    put(11, LINE_COLOR[gpu.lines[0] ? gpu.lines[0].style : 'ind-2'] || LINE_COLOR['ind-1']);
+    put(12, LINE_COLOR[gpu.lines[1] ? gpu.lines[1].style : 'ind-3'] || LINE_COLOR['ind-1']);
+    d.queue.writeBuffer(gpu.palette, 0, pal);
+    // The parameter block (31 values, in the order of struct Params in GPU_CODE).
+    const pb = new DataView(new ArrayBuffer(PARAM_BYTES));
+    const F = (i, v) => pb.setFloat32(i * 4, v, true);
+    const I = (i, v) => pb.setInt32(i * 4, v, true);
+    const U = (i, v) => pb.setUint32(i * 4, v, true);
+    F(0, W); F(1, HH); F(2, padL); F(3, padT); F(4, plotW); F(5, plotH); F(6, dpr);
+    I(7, fromInt); F(8, fromFrac); F(9, span); F(10, lo); F(11, hi); F(12, barPx); F(13, Math.max(dpr, barPx * 0.7));
+    U(14, bodies); U(15, haveBars ? i0 : 1); U(16, haveBars ? i1 : 0);
+    U(17, aA0); U(18, aA1); U(19, aB0); U(20, aB1); U(21, 11); U(22, 12);
+    U(23, tw); U(24, o0); U(25, o1); U(26, gpu.hasPending ? 1 : 0); U(27, gpu.nOrders); U(28, glyphs.length);
+    U(29, gpu.atlas.cw); U(30, gpu.atlas.ch);
+    d.queue.writeBuffer(gpu.uniform, 0, pb);
+    // The bind group, the passes, and the present pass that copies the image to the canvas.
+    const group = d.createBindGroup({ layout: gpu.layout, entries: [
+      { binding: 0, resource: { buffer: gpu.uniform } }, { binding: 1, resource: { buffer: gpu.palette } },
+      { binding: 2, resource: { buffer: gpu.buf.bars } }, { binding: 3, resource: { buffer: gpu.buf.colIdx } },
+      { binding: 4, resource: { buffer: gpu.buf.colRec } }, { binding: 5, resource: { buffer: gpu.buf.linePts } },
+      { binding: 6, resource: { buffer: gpu.buf.trades } }, { binding: 7, resource: { buffer: gpu.buf.tradeWin } },
+      { binding: 8, resource: { buffer: gpu.buf.pathSteps } }, { binding: 9, resource: { buffer: gpu.buf.orders } },
+      { binding: 10, resource: { buffer: gpu.buf.glyphs } }, { binding: 11, resource: gpu.atlas.view },
+      { binding: 12, resource: gpu.out.createView() },
+      { binding: 14, resource: { buffer: gpu.buf.trPix } },
+    ] });
+    const enc = d.createCommandEncoder();
+    const run = (pipe, x, y = 1) => {
+      const p = enc.beginComputePass();
+      p.setPipeline(pipe); p.setBindGroup(0, group); p.dispatchWorkgroups(x, y); p.end();
+    };
+    run(gpu.pipes.columns, Math.ceil(plotW / 64));
+    run(gpu.pipes.base, Math.ceil(W / 8), Math.ceil(HH / 8));
+    if (nLines) run(gpu.pipes.lines, Math.ceil(nLines / 64));
+    run(gpu.pipes.candles, Math.ceil(W / 8), Math.ceil(HH / 8));
+    // Trades and orders put their ink into the priority buffer, which is cleared first. resolve writes the winners to the image.
+    const nOrd = (o1 - o0) + (gpu.hasPending ? 1 : 0);
+    if (tw || nOrd) {
+      enc.clearBuffer(gpu.buf.trPix, 0, W * HH * 4);
+      if (tw) run(gpu.pipes.trades, Math.ceil(tw / 64));
+      if (nOrd) run(gpu.pipes.orders, Math.ceil(nOrd / 64));
+      run(gpu.pipes.resolve, Math.ceil(W / 8), Math.ceil(HH / 8));
+    }
+    if (glyphs.length) run(gpu.pipes.labels, Math.ceil(glyphs.length / 64));
+    const rp = enc.beginRenderPass({ colorAttachments: [{
+      view: gpu.context.getCurrentTexture().createView(),
+      clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: 'clear', storeOp: 'store',
+    }] });
+    rp.setPipeline(gpu.present);
+    rp.setBindGroup(0, d.createBindGroup({ layout: gpu.present.getBindGroupLayout(0), entries: [{ binding: 13, resource: gpu.out.createView() }] }));
+    rp.draw(3);
+    rp.end();
+    d.queue.submit([enc.finish()]);
+    gpu.lastFrame = { W, HH, tw, orders: nOrd, glyphs: glyphs.length, lines: nLines, bodies };
+  }
+  // The chart is painted by gpuDraw. This keeps the page text that says what is in view.
+  function drawHist() {
+    if (!H.body) return;
+    schedulePeriod();   // the side panels follow once the chart stops moving
+    gpuDraw();
+    const from = H.from, to = H.to;
+    const onScreen = visibleTrades();
+    const [t0, t1] = tradeWindow(from, to, onScreen);
+    const [o0, o1] = orderWindow(from, to);
+    const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+    // What the view holds, counted over every trade and order on screen. Only the nearest ones (at most the limit) are drawn.
+    let buys = 0, sells = 0, profits = 0, losses = 0, stillOpen = 0;
+    for (let k = 0; k < onScreen; k += 1) {
+      const tr = H.trades[H.visBuf[k]];
+      if (tr.side > 0) buys += 1; else sells += 1;
+      if (tr.open) stillOpen += 1;
+      else if (tr.side * (tr.exit - tr.entry) > 0) profits += 1; else losses += 1;
+    }
+    const ordersInView = upperBound(H.orderSec, to) - lowerBound(H.orderSec, from);
+    q('histShown').textContent = `In this view: ${plural(buys, 'buy arrow')} (green) and ${plural(sells, 'sell arrow')} (red), ${plural(ordersInView, 'order')} placed (blue ring). ${plural(profits, 'trade')} closed in profit (blue box) and ${plural(losses, 'trade')} at a loss (yellow box). ${stillOpen} still open. Drawn: the ${t1 - t0} trades and ${o1 - o0} orders nearest the middle of the view, at most ${H.limit} of each.`;
+  }
+
+  function readout(ev) {
+    const cv = q('histCanvas'), rect = cv.getBoundingClientRect();
+    const pw = rect.width - 86;
+    const t = H.from + (ev.clientX - rect.left - 8) / pw * (H.to - H.from);
+    const bs = bars();
+    const i = candleAt(bs.time, t);
+    const bar = bs.time[i], step = stepSeconds();
+    const parts = [`${utc(bar)} UTC`, `open ${f3(bs.open[i])}`, `high ${f3(bs.high[i])}`, `low ${f3(bs.low[i])}`, `close ${f3(bs.close[i])}`];
+    for (const line of H.body.lines) {
+      const k = upperBound(line.time, bar + step - 1) - 1;
+      if (k >= 0 && line.time[k] >= bar) parts.push(`${line.name} ${f3(line.values[k])}`);
+    }
+    // The trades that opened or closed on this candle, with the bar they came from. Found by their times, not by a scan.
+    const side = s => (s > 0 ? 'buy' : 'sell');
+    const openFrom = lowerBound(H.entrySec, bar), openTo = lowerBound(H.entrySec, bar + step);
+    for (let k = openFrom; k < openTo; k += 1) {
+      const tr = H.trades[k];
+      parts.push(tr.open
+        ? `${side(tr.side)} still open, opened in the ${utcMs(tr.entryMs)} UTC bar at ${f3(tr.entry)}`
+        : `${side(tr.side)} opened in the ${utcMs(tr.entryMs)} UTC bar at ${f3(tr.entry)}`);
+    }
+    const exitFrom = lowerBound(H.exitSorted, bar), exitTo = lowerBound(H.exitSorted, bar + step);
+    for (let k = exitFrom; k < exitTo; k += 1) {
+      const tr = H.trades[H.byExit[k]];
+      parts.push(`${side(tr.side)} closed in the ${utcMs(tr.exitMs)} UTC bar at ${f3(tr.exit)} (${tr.reason}), ${sign2(tr.side * (tr.exit - tr.entry))} points`);
+    }
+    q('histReadout').textContent = parts.join('  ·  ');
+  }
+
+  function bindCanvas() {
+    const cv = q('histCanvas');
+    cv.addEventListener('wheel', ev => {
+      if (!H.body) return;
+      ev.preventDefault();
+      const rect = cv.getBoundingClientRect();
+      const pw = rect.width - 86, mx = ev.clientX - rect.left - 8;
+      const span = H.to - H.from;
+      const center = H.from + mx / pw * span;
+      const next = Math.min(lastBar() - firstBar(), Math.max(10 * stepSeconds(), span * (ev.deltaY > 0 ? 1.25 : 0.8)));
+      const k = span > 0 ? (center - H.from) / span : 0.5;
+      H.from = center - k * next;
+      H.to = H.from + next;
+      clampRange();
+      H.span = next / DAY;
+      drawHist();
+    }, { passive: false });
+    cv.addEventListener('mousedown', ev => { if (H.body) H.drag = { x: ev.clientX, from: H.from, to: H.to }; });
+    window.addEventListener('mouseup', () => { if (H.drag) { H.drag = null; updatePeriod(); } });
+    cv.addEventListener('mousemove', ev => {
+      if (!H.body) return;
+      if (H.drag) {
+        const rect = cv.getBoundingClientRect(), pw = rect.width - 86;
+        const dt = -(ev.clientX - H.drag.x) / pw * (H.drag.to - H.drag.from);
+        H.from = H.drag.from + dt;
+        H.to = H.drag.to + dt;
+        clampRange();
+        drawHist();
+      }
+      readout(ev);
+    });
+    window.addEventListener('resize', () => { if (!q('historyView').hidden) drawHist(); });
+  }
+
+  function setSpan(key) {
+    H.span = key === 'all' ? null : SPANS[key];
+    for (const b of document.querySelectorAll('[data-hist-span]')) b.classList.toggle('on', b.dataset.histSpan === key);
+    if (H.body) { fitRange(); drawHist(); }
+  }
+
+  function setKind(kind) {
+    H.kind = kind;
+    for (const [id, k] of [['histDays', 'd1'], ['histHours', 'h1'], ['histM15', 'm15'], ['histM5', 'm5']]) {
+      q(id).classList.toggle('on', k === kind);
+    }
+    const run = RUN_OF[kind];
+    if (H.body && H.run === run) { drawHist(); return; }   // the same run: only the candles change
+    showRun(run, H.params, true);
+  }
+
+  // The run of one timeframe with these settings: the one kept from before when the settings are the same.
+  function showRun(run, params, keepRange) {
+    const key = JSON.stringify(params || {});
+    H.wanted = { run, key };
+    const kept = H.bodies[run];
+    if (kept && kept.key === key) applyRun(run, kept.data, params || {}, keepRange);
+    else loadHist(params || {}, run, keepRange);
+  }
+
+  function buildFields() {
+    const box = q('histFields');
+    box.innerHTML = '';
+    for (const p of H.body.params_info) {
+      const label = document.createElement('label');
+      label.className = 'hist-field';
+      const name = document.createElement('span');
+      name.textContent = `${p.label} (${p.min} to ${p.max})`;
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.id = 'histp_' + p.key;
+      input.min = p.min; input.max = p.max; input.step = p.step;
+      input.value = H.body.params[p.key];
+      label.append(name, input);
+      box.append(label);
+    }
+  }
+
+  function fieldValues() {
+    const values = {};
+    for (const p of H.body.params_info) values[p.key] = Number(q('histp_' + p.key).value);
+    return values;
+  }
+
+  // The chart's numbers against the rows of validation-results.txt (the same rows, read by the server).
+  function renderCompare() {
+    const rows = H.body.validation_rows || {}, s = H.body.stats;
+    const pairs = [['All, closed only', s.all_closed], ['All, open at last price', s.all_with_open], ['In-sample', s.in_sample],
+      ['Out-of-sample, closed', s.out_of_sample_closed], ['Out-of-sample, with open', s.out_of_sample_with_open]];
+    const sameSettings = H.body.params_info.every(p => H.body.params[p.key] === H.body.defaults[p.key]);
+    q('histCompare').innerHTML = pairs.map(([label, c]) => {
+      const v = rows[label];
+      const chart = `${c.trades} trades, win ${Number(c.win_rate).toFixed(1)}%, PF ${pfText(c.profit_factor)}, net ${sign2(c.net)}`;
+      if (!v) return `<tr><td>${label}</td><td>${chart}</td><td>not in the file</td><td></td></tr>`;
+      const file = `${v.trades} trades, win ${v.win.toFixed(1)}%, PF ${pfText(v.pf)}, net ${sign2(v.net)}`;
+      const same = c.trades === v.trades && Math.abs(c.win_rate - v.win) < 0.06 &&
+        (c.profit_factor === null ? v.pf === null : v.pf !== null && Math.abs(c.profit_factor - v.pf) < 0.006) &&
+        Math.abs(c.net - v.net) < 0.006;
+      return `<tr><td>${label}</td><td>${chart}</td><td>${file}</td><td class="${same ? 'hist-ok' : 'hist-bad'}">${same ? 'same' : 'different'}</td></tr>`;
+    }).join('');
+    q('histCompareNote').textContent = sameSettings
+      ? `The settings are the defaults, which ${H.body.validation_file} was written with, so each row should be the same.`
+      : 'The settings differ from the defaults, so the file does not apply. Back to defaults to compare again.';
+  }
+
+  // Each drawn level is checked against the trade record and the settings.
+  function renderChecks() {
+    const P = H.body.params, pt = H.body.point, h = H.body.bars;
+    const at = new Map();
+    h.time.forEach((t, i) => at.set(t, i));
+    const tol = 0.002;
+    const rows = { entry: [0, 0], stop: [0, 0], target: [0, 0], path: [0, 0], exitBar: [0, 0], reason: [0, 0], exitFirst: [0, 0] };
+    const bad = [];
+    const count = (key, ok, id) => { rows[key][1] += 1; if (ok) rows[key][0] += 1; else if (bad.length < 12) bad.push(`${id} (${key})`); };
+    for (const tr of tradeList()) {
+      const id = utcMs(tr.entryMs), side = tr.side;
+      const i = at.get(tr.entryMs / 1000);
+      if (i === undefined) { count('entry', false, id); continue; }
+      count('entry', Math.abs(tr.entry - (side > 0 ? h.open[i] + h.spread[i] * pt : h.open[i])) <= tol, id);
+      count('stop', Math.abs(tr.stop0 - (side > 0 ? tr.entry - P.stop : tr.entry + P.stop)) <= tol, id);
+      count('target', Math.abs(tr.target - (side > 0 ? tr.entry + P.target : tr.entry - P.target)) <= tol, id);
+      let mono = true;
+      for (let k = 1; k < tr.path.length; k += 1) if ((tr.path[k][1] - tr.path[k - 1][1]) * side < -1e-9) mono = false;
+      count('path', mono, id);
+      if (tr.open) continue;
+      const j = at.get(tr.exitMs / 1000);
+      if (j === undefined) { count('exitBar', false, id); count('reason', false, id); continue; }
+      const shift = side < 0 ? h.spread[j] * pt : 0;
+      const lowJ = h.low[j] + shift, highJ = h.high[j] + shift, openJ = h.open[j] + shift;
+      count('exitBar', tr.exit >= lowJ - tol && tr.exit <= highJ + tol, id);
+      const last = tr.path[tr.path.length - 1][1];
+      let fill = null;
+      if (tr.reason === 'target') fill = side > 0 ? Math.max(tr.target, openJ) : Math.min(tr.target, openJ);
+      else if (tr.reason === 'stop') fill = side > 0 ? Math.min(tr.stop0, openJ) : Math.max(tr.stop0, openJ);
+      else if (tr.reason === 'trailing stop') fill = side > 0 ? Math.min(last, openJ) : Math.max(last, openJ);
+      count('reason', fill !== null && Math.abs(tr.exit - fill) <= tol, id);
+      // The exit is the first bar whose high or low reached the stop or the target, and the reason matches that bar.
+      // The stop that applies on a bar is the last move recorded on an earlier bar (the stop path).
+      let firstOk = true;
+      for (let k = i; k <= j; k += 1) {
+        const shiftK = side < 0 ? h.spread[k] * pt : 0;
+        const hiK = h.high[k] + shiftK, loK = h.low[k] + shiftK;
+        let stopK = tr.stop0;
+        for (const [ms, stop] of tr.path) { if (ms < h.time[k] * 1000) stopK = stop; else break; }
+        const hitStop = side > 0 ? loK <= stopK : hiK >= stopK;
+        const hitTarget = side > 0 ? hiK >= tr.target : loK <= tr.target;
+        if (k < j) { if (hitStop || hitTarget) firstOk = false; }
+        else if (tr.reason === 'target') { if (!hitTarget || hitStop) firstOk = false; }
+        else if (!hitStop) firstOk = false;
+      }
+      count('exitFirst', firstOk, id);
+    }
+    const labels = {
+      entry: 'Entry = next bar open plus the spread (buys), or the open (sells)',
+      stop: 'Initial stop = entry minus (sells: plus) the stop value',
+      target: 'Target = entry plus (sells: minus) the target value',
+      path: 'The stop only moves in the trade\'s favour',
+      exitBar: 'Exit price lies inside the exit bar',
+      reason: 'Exit price matches its reason (target, stop or trailing stop)',
+      exitFirst: 'Exit is the first bar that reached the stop or the target, and the reason matches it',
+    };
+    q('histChecks').innerHTML = Object.keys(rows).map(k =>
+      `<tr><td>${labels[k]}</td><td class="${rows[k][0] === rows[k][1] ? 'hist-ok' : 'hist-bad'}">${rows[k][0]} of ${rows[k][1]}</td></tr>`).join('');
+    q('histChecksNote').textContent = bad.length
+      ? 'Failing: ' + bad.join('; ')
+      : 'Every check passed. The tolerance is 0.002, because the prices are kept to 3 decimals.';
+  }
+
+  // ----- The period panel: its results, the equity and drawdown, the wins and losses per month, and its trades -----
+  // A trade belongs to the period when it was entered inside it, as in validation-results.txt.
+  const isoDay = s => new Date(s * 1000).toISOString().slice(0, 10);
+
+  // The trades still open in the run, from the stop-path records (closed_ms is null while a trade is open).
+  function openRecords() { return (H.body.paths || []).filter(p => p.closed_ms === null || p.closed_ms === undefined); }
+
+  // The canvas sized for the screen, with its drawing context; null while the panel is hidden.
+  function canvasFor(id) {
+    const cv = q(id), dpr = window.devicePixelRatio || 1;
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return null;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    const g = cv.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    return { g, w, h };
+  }
+
+  // The results of the selected period. The equity is, bar by bar, the profit of the trades that have ended plus
+  // the profit of the trades still open at that bar's close. The drawdown is the largest fall from a peak of that equity.
+  function periodResults() {
+    const bs = H.body.bars;
+    const r = { n: 0, buys: 0, sells: 0, wins: 0, losses: 0, gp: 0, gl: 0, net: 0,
+      reasons: { target: 0, stop: 0, 'trailing stop': 0 }, months: new Map(), list: [],
+      curve: [], dd: 0, ddFrom: null, ddTo: null, equityEnd: 0, first: null, last: null, high: null, low: null, openValue: 0 };
+    for (const tr of H.body.trades) {
+      const s = tr[0] / 1000;
+      if (s < H.from || s > H.to) continue;
+      const pts = tr[6] * (tr[4] - tr[1]);
+      const pm = H.paths.get(tr[0]);
+      r.n += 1; r.net += pts;
+      if (pts > 0) { r.wins += 1; r.gp += pts; } else { r.losses += 1; r.gl -= pts; }
+      if (tr[6] > 0) r.buys += 1; else r.sells += 1;
+      r.reasons[tr[5]] = (r.reasons[tr[5]] || 0) + 1;
+      const d = new Date(s * 1000), key = d.getUTCFullYear() * 100 + d.getUTCMonth() + 1;
+      const m = r.months.get(key) || { w: 0, l: 0 };
+      if (pts > 0) m.w += 1; else m.l += 1;
+      r.months.set(key, m);
+      r.list.push({ entryMs: tr[0], entry: tr[1], stop0: tr[2], exitMs: tr[3], exit: tr[4], reason: tr[5], side: tr[6],
+        pts, open: false, target: pm ? pm.target : undefined });
+    }
+    for (const p of openRecords()) {
+      const s = p.entry_ms / 1000;
+      if (s < H.from || s > H.to) continue;
+      if (p.side > 0) r.buys += 1; else r.sells += 1;
+      r.list.push({ entryMs: p.entry_ms, entry: p.entry, stop0: p.initial, exitMs: null, exit: null, reason: 'still open',
+        side: p.side, pts: null, open: true, target: p.target });
+    }
+    r.list.sort((a, b) => a.entryMs - b.entryMs);
+    const i0 = lowerBound(bs.time, H.from), i1 = upperBound(bs.time, H.to) - 1;
+    if (i1 < i0) return r;
+    r.first = bs.open[i0]; r.last = bs.close[i1];
+    r.high = -Infinity; r.low = Infinity;
+    for (let i = i0; i <= i1; i += 1) { if (bs.high[i] > r.high) r.high = bs.high[i]; if (bs.low[i] < r.low) r.low = bs.low[i]; }
+    const events = r.list.map(x => ({ s: x.entryMs / 1000, e: x.open ? Infinity : x.exitMs / 1000, entry: x.entry, side: x.side, pts: x.pts }));
+    events.sort((a, b) => a.s - b.s);
+    const active = [];
+    let realized = 0, peak = 0, worst = 0, peakAt = bs.time[i0], nxt = 0;   // equity starts at 0 on the first bar
+    for (let i = i0; i <= i1; i += 1) {
+      const t = bs.time[i];
+      while (nxt < events.length && events[nxt].s <= t) active.push(events[nxt++]);   // added first: a trade that enters and exits on one bar is realized on that bar
+      for (let a = active.length - 1; a >= 0; a -= 1) if (active[a].e <= t) { realized += active[a].pts; active.splice(a, 1); }
+      let floating = 0;
+      for (const x of active) floating += x.side * (bs.close[i] - x.entry);
+      const equity = realized + floating;
+      if (equity > peak) { peak = equity; peakAt = t; }
+      if (equity - peak < worst) { worst = equity - peak; r.ddFrom = peakAt; r.ddTo = t; }
+      r.curve.push([t, equity, peak]);
+    }
+    r.dd = worst;
+    r.equityEnd = r.curve[r.curve.length - 1][1];
+    for (const x of r.list) if (x.open) r.openValue += x.side * (bs.close[i1] - x.entry);
+    return r;
+  }
+
+  function syncDates() {
+    const a = q('histFrom'), b = q('histTo');
+    if (document.activeElement !== a) a.value = isoDay(H.from);
+    if (document.activeElement !== b) b.value = isoDay(H.to);
+  }
+
+  // A period button is lit only while the chart shows exactly that period (wheel, drag and dates can move it off).
+  function markPreset() {
+    for (const b of document.querySelectorAll('[data-hist-span]')) {
+      const days = SPANS[b.dataset.histSpan];
+      const start = H.to !== lastBar() ? null : (days === null ? firstBar() : Math.max(firstBar(), lastBar() - days * DAY));
+      b.classList.toggle('on', start !== null && H.from === start);
+    }
+  }
+
+  // A period typed in the date boxes: the chart moves to it, and the results follow.
+  function setPeriodFromInputs() {
+    if (!H.body) return;
+    const from = Date.parse(q('histFrom').value + 'T00:00:00Z') / 1000;
+    const to = Date.parse(q('histTo').value + 'T23:59:59Z') / 1000;
+    if (!isFinite(from) || !isFinite(to) || to <= from) return;
+    H.from = Math.max(firstBar(), from);
+    H.to = Math.min(lastBar(), to);
+    H.span = (H.to - H.from) / DAY;
+    drawHist();
+  }
+
+  // At most one point per pixel column: a long history has more points than the screen has columns.
+  function thin(points, x) {
+    const out = [];
+    let last = -Infinity;
+    points.forEach((pt, k) => {
+      const px = x(pt[0]);
+      if (k === 0 || k === points.length - 1 || px - last >= 1) { out.push(pt); last = px; }
+    });
+    return out;
+  }
+
+  function drawEquity(r) {
+    const c = canvasFor('histEquity');
+    if (!c) return;
+    const { g, w, h } = c;
+    g.font = '11px ' + css('--mono');
+    if (!r.curve.length) { g.fillStyle = css('--muted'); g.fillText('No bars in this period.', 8, h / 2); return; }
+    const pad = { l: 6, r: 40, t: 8, b: 14 };
+    const t0 = r.curve[0][0], t1 = r.curve[r.curve.length - 1][0];
+    let lo = 0, hi = 0;
+    for (const [, e, p] of r.curve) { if (e < lo) lo = e; if (e > hi) hi = e; if (p > hi) hi = p; }
+    const span = (hi - lo) || 1;
+    const x = t => pad.l + (t - t0) / ((t1 - t0) || 1) * (w - pad.l - pad.r);
+    const y = v => pad.t + (hi - v) / span * (h - pad.t - pad.b);
+    g.strokeStyle = css('--line'); g.lineWidth = 1;
+    g.beginPath(); g.moveTo(pad.l, y(0) + 0.5); g.lineTo(w - pad.r, y(0) + 0.5); g.stroke();
+    g.setLineDash([3, 3]); g.strokeStyle = css('--muted'); g.beginPath();
+    thin(r.curve, x).forEach(([t, , p], k) => (k ? g.lineTo(x(t), y(p)) : g.moveTo(x(t), y(p))));
+    g.stroke(); g.setLineDash([]);
+    g.strokeStyle = r.equityEnd >= 0 ? css('--gain') : css('--loss'); g.lineWidth = 1.5;
+    g.beginPath();
+    thin(r.curve, x).forEach(([t, e], k) => (k ? g.lineTo(x(t), y(e)) : g.moveTo(x(t), y(e))));
+    g.stroke();
+    g.fillStyle = css('--muted');
+    g.fillText(hi.toFixed(0), w - pad.r + 4, pad.t + 9);
+    g.fillText(lo.toFixed(0), w - pad.r + 4, h - pad.b);
+  }
+
+  function drawMonths(r) {
+    const c = canvasFor('histMonths');
+    if (!c) return;
+    const { g, w, h } = c;
+    g.font = '11px ' + css('--mono');
+    const keys = [...r.months.keys()].sort((a, b) => a - b);
+    if (!keys.length) { g.fillStyle = css('--muted'); g.fillText('No trade was entered in this period.', 8, h / 2); return; }
+    const pad = { l: 6, r: 6, t: 6, b: 16 };
+    let most = 1;
+    for (const k of keys) most = Math.max(most, r.months.get(k).w, r.months.get(k).l);
+    const mid = pad.t + (h - pad.t - pad.b) / 2, half = (h - pad.t - pad.b) / 2;
+    const slot = (w - pad.l - pad.r) / keys.length, bw = Math.max(1, slot * 0.7);
+    keys.forEach((k, idx) => {
+      const m = r.months.get(k), x = pad.l + idx * slot + (slot - bw) / 2;
+      g.fillStyle = css('--gain'); g.fillRect(x, mid - m.w / most * half, bw, m.w / most * half);
+      g.fillStyle = css('--loss'); g.fillRect(x, mid, bw, m.l / most * half);
+    });
+    g.strokeStyle = css('--line'); g.beginPath(); g.moveTo(pad.l, mid + 0.5); g.lineTo(w - pad.r, mid + 0.5); g.stroke();
+    const label = k => `${Math.floor(k / 100)}-${String(k % 100).padStart(2, '0')}`;
+    g.fillStyle = css('--muted');
+    g.fillText(label(keys[0]), pad.l, h - 3);
+    g.fillText(label(keys[keys.length - 1]), w - pad.r - 40, h - 3);
+    g.fillText('most: ' + most, w - pad.r - 44, pad.t + 9);
+  }
+
+  function renderPeriodList(r) {
+    const openCount = r.list.length - r.n;
+    const [p0, p1] = pickWindow(r.list.length, k => r.list[k].entryMs / 1000, H.from, H.to, H.limit);   // the rows shown: at most the limit, nearest the middle
+    q('histPeriodCount').textContent = r.list.length
+      ? `${r.list.length} trade${r.list.length === 1 ? '' : 's'} entered in this period (${r.n} closed, ${openCount} open). The table shows ${p1 - p0} of them, the ones nearest the middle of the period.`
+      : 'No trade was entered in this period.';
+    q('histPeriodRows').innerHTML = r.list.slice(p0, p1).map(tr => {
+      const pts = tr.open ? null : tr.pts;
+      const placedAt = H.placedBy.get(tr.entryMs);
+      return `<tr><td>${placedAt === undefined ? '' : utcMs(placedAt)}</td><td>${utcMs(tr.entryMs)}</td><td>${tr.side > 0 ? 'buy' : 'sell'}</td><td>${f3(tr.entry)}</td><td>${f3(tr.stop0)}</td>` +
+        `<td>${tr.target === undefined ? '' : f3(tr.target)}</td><td>${tr.open ? '' : utcMs(tr.exitMs)}</td><td>${tr.open ? '' : f3(tr.exit)}</td>` +
+        `<td>${tr.reason}</td><td class="${pts === null ? '' : (pts > 0 ? 'hist-ok' : 'hist-bad')}">${pts === null ? 'open' : sign2(pts)}</td></tr>`;
+    }).join('');
+  }
+
+  // The side panels (results, table, equity and months) are rebuilt once the chart has stopped moving, so each wheel or
+  // drag step only redraws the chart. The mouse-up also rebuilds them.
+  let periodTimer = null;
+  function schedulePeriod() {
+    clearTimeout(periodTimer);
+    periodTimer = setTimeout(() => { periodTimer = null; if (!H.drag) updatePeriod(); }, 150);
+  }
+
+  function updatePeriod() {
+    if (!H.body) return;
+    const r = periodResults();
+    syncDates();
+    markPreset();
+    const openCount = r.list.length - r.n;
+    const pf = r.gl > 0 ? (r.gp / r.gl).toFixed(2) : (r.n ? 'no losses' : '–');
+    const rows = [
+      ['Period (UTC)', `${isoDay(H.from)} to ${isoDay(H.to)}`],
+      ['Trades entered', `${r.list.length} (buys ${r.buys}, sells ${r.sells})`],
+      ['Won / lost (closed)', `${r.wins} / ${r.losses}`],
+      ['Win rate (closed)', r.n ? `${(100 * r.wins / r.n).toFixed(1)}%` : '–'],
+      ['Profit factor (closed)', pf],
+      ['Net points (closed)', r.n ? sign2(r.net) : '–'],
+      ['Gross profit / gross loss', `+${r.gp.toFixed(2)} / -${r.gl.toFixed(2)}`],
+      ['Average per closed trade', r.n ? sign2(r.net / r.n) : '–'],
+      ['Exits', `target ${r.reasons.target}, stop ${r.reasons.stop}, trailing stop ${r.reasons['trailing stop']}`],
+      ['Max drawdown (bar by bar)', r.ddTo === null ? 'none' : `${r.dd.toFixed(2)} points, from ${utc(r.ddFrom)} to ${utc(r.ddTo)}`],
+      ['Equity at the end (closed and open)', r.curve.length ? sign2(r.equityEnd) : '–'],
+      ['Price: first open to last close', r.first === null ? '–' : `${f3(r.first)} to ${f3(r.last)} (${sign2(100 * (r.last - r.first) / r.first)}%)`],
+      ['Period high / low', r.first === null ? '–' : `${f3(r.high)} / ${f3(r.low)}`],
+      ['Open trades now', openCount ? `${openCount}, value ${sign2(r.openValue)} points` : 'none'],
+    ];
+    q('histMetrics').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+    drawEquity(r);
+    drawMonths(r);
+    if (!H.drag) renderPeriodList(r);
+  }
+
+  function renderTrades() { updatePeriod(); }
+
+  // Shows one run on the page: its candles, trades, results and checks.
+  function applyRun(run, data, params, keepRange) {
+    H.body = data;
+    H.run = run;
+    H.params = params;
+    H.paths = new Map((data.paths || []).map(p => [p.entry_ms, p]));
+    H.orders = data.orders || [];
+    H.orderSec = Float64Array.from(H.orders, o => o.signal_ms / 1000);
+    H.limit = data.entity_limit || 500;   // the most orders, lines and squares drawn at a time (set in app.py)
+    // Every trade once per run, in entry order, with the times used to find the ones on screen.
+    H.trades = tradeList().sort((a, b) => a.entryMs - b.entryMs);
+    H.entrySec = Float64Array.from(H.trades, tr => tr.entryMs / 1000);
+    H.exitSec = Float64Array.from(H.trades, tr => (tr.open ? Infinity : tr.exitMs / 1000));
+    H.visBuf = new Int32Array(H.trades.length);
+    H.byExit = Int32Array.from(H.trades.keys()).sort((a, b) => H.exitSec[a] - H.exitSec[b]);
+    H.exitSorted = Float64Array.from(H.byExit, k => H.exitSec[k]);
+    H.placedBy = new Map(H.orders.map(o => [o.working_ms, o.placed_ms]));
+    q('histTitle').textContent = `${data.strategy.name} on ${data.symbol}, ${LABEL[run]} bars`;
+    buildFields();
+    if (keepRange && H.to > H.from) clampRange(); else fitRange();
+    q('histCompareFile').textContent = data.validation_file || 'validation file';
+    renderCompare();
+    renderChecks();
+    renderTrades();
+    drawHist();
+    q('histStatus').textContent = `${data.status}. ${LABEL[run]} bars to ${utc(lastBar())} UTC.`;
+  }
+
+  // Runs one timeframe with these settings on the server. Only the newest request is shown: an answer for a
+  // timeframe the page has since left is kept for later.
+  async function loadHist(params, run, keepRange) {
+    const key = JSON.stringify(params || {});
+    H.wanted = { run, key };
+    const current = () => H.wanted && H.wanted.run === run && H.wanted.key === key;
+    if (current()) q('histStatus').textContent = `Running the ${LABEL[run]} history...`;
+    try {
+      const response = await fetch('/api/test', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ params: params || {}, tf: run }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'The run failed.');
+      H.bodies[run] = { key, data };
+      if (current()) applyRun(run, data, params || {}, keepRange);
+    } catch (error) {
+      if (current()) q('histStatus').textContent = error.message;
+      if (current() && /still loading/.test(error.message)) setTimeout(() => loadHist(params, run, keepRange), 3000);
+    }
+  }
+
+  function setView(name) {
+    for (const b of document.querySelectorAll('[data-view-tab]')) b.classList.toggle('on', b.dataset.viewTab === name);
+    document.querySelector('.layout').hidden = name !== 'live';
+    q('historyView').hidden = name !== 'history';
+    if (name === 'history') { if (H.body) drawHist(); else showRun(RUN_OF[H.kind], H.params, false); }
+  }
+
+  function init() {
+    for (const b of document.querySelectorAll('[data-view-tab]')) b.addEventListener('click', () => setView(b.dataset.viewTab));
+    for (const b of document.querySelectorAll('[data-hist-span]')) b.addEventListener('click', () => setSpan(b.dataset.histSpan));
+    q('histDays').addEventListener('click', () => setKind('d1'));
+    q('histHours').addEventListener('click', () => setKind('h1'));
+    q('histM15').addEventListener('click', () => setKind('m15'));
+    q('histM5').addEventListener('click', () => setKind('m5'));
+    q('histRun').addEventListener('click', () => loadHist(fieldValues(), RUN_OF[H.kind], false));
+    q('histReset').addEventListener('click', () => loadHist({}, RUN_OF[H.kind], false));
+    q('histFrom').addEventListener('change', setPeriodFromInputs);
+    q('histTo').addEventListener('change', setPeriodFromInputs);
+    bindCanvas();
+    // The tab appears only for a strategy with its own chart (OWN_CHART in its strategy.py).
+    const askOperations = () => fetch('/api/operations').then(r => r.json()).then(d => {
+      if (d.own_chart === undefined) { setTimeout(askOperations, 3000); return; }
+      if (!d.own_chart) return;
+      q('histTab').hidden = false;
+      if (document.body.dataset.startView === 'history') setView('history');
+    }).catch(() => setTimeout(askOperations, 3000));
+    askOperations();
+  }
+  init();
+  gpuStart();
+})();
+</script>
+</body>
+</html>

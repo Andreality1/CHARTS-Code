@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strategy test chart</title>
+<style>
+:root {
+  --bg: #0f1216; --panel: #171b21; --raised: #1f252d; --line: #2c333d;
+  --text: #e8ebef; --muted: #9aa4b1; --gain: #3ecf8e; --loss: #ff6b6b; --bid: #e3b341;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+.wrap { max-width: 1400px; margin: 0 auto; padding: 14px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin-bottom: 6px; }
+h1 { font-size: 20px; margin: 0; font-weight: 650; }
+.muted { color: var(--muted); }
+.status { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; color: var(--muted); }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; }
+@media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+.label { color: var(--muted); font-size: 13px; margin-left: 6px; }
+button { font: inherit; font-size: 13px; padding: 5px 10px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+button.on { border-color: var(--bid); color: var(--bid); }
+button:disabled { opacity: 0.4; cursor: default; }
+#chart { height: 540px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.windowInfo { font-size: 13px; color: var(--text); margin: 0 0 6px; }
+.readout { min-height: 22px; margin: 8px 0 4px; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; color: var(--text); }
+.key { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--muted); margin: 6px 0 12px; }
+.key span { display: inline-flex; align-items: center; gap: 6px; }
+.key i { display: inline-block; width: 16px; border-top: 2px solid; }
+.key b.band { display: inline-block; width: 12px; height: 12px; border-radius: 2px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+td, th { padding: 5px 6px; border-top: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+td:first-child, th:first-child { text-align: left; }
+th { color: var(--muted); font-weight: 600; }
+.scroll { overflow-x: auto; }
+.fields label { display: grid; grid-template-columns: 1fr 96px; gap: 8px; align-items: center; margin: 7px 0; font-size: 13px; color: var(--muted); }
+.fields input { width: 96px; background: var(--raised); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; font: 13px ui-monospace, Consolas, monospace; }
+.up { color: var(--gain); }
+.down { color: var(--loss); }
+.note { font-size: 12.5px; color: var(--muted); }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+.tab { display: inline-flex; align-items: center; padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--text); text-decoration: none; font-size: 13px; }
+.tab:hover { border-color: var(--bid); }
+.tab.on { border-color: var(--bid); color: var(--bid); }
+.rules { font-size: 14px; margin: 0 0 6px; max-width: 980px; }
+.validation { margin: 0; white-space: pre; overflow-x: auto; font: 12.5px/1.45 ui-monospace, Consolas, monospace; color: var(--text); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="title">Strategy test chart</h1>
+    <span class="muted" id="symbol"></span>
+  </header>
+  <nav class="tabs" aria-label="Pages">
+    <a class="tab on" href="/chart" aria-current="page">Test chart: full history of this strategy</a>
+    <a class="tab" href="/">Live Lab: the last 7 days of ticks</a>
+  </nav>
+  <p class="rules" id="rules"></p>
+  <div class="status" id="status">Loading the history from MT5...</div>
+  <div class="layout" style="margin-top:10px">
+    <section>
+      <div class="bar">
+        <span class="label">Period:</span>
+        <button data-window="1y">Last 1 year</button>
+        <button data-window="2y">Last 2 years</button>
+        <button data-window="3y">Last 3 years</button>
+        <button data-window="4y">Last 4 years</button>
+        <button data-window="all">All history</button>
+        <span class="label">Candles:</span>
+        <button id="tfD1" class="on">Daily</button>
+        <button id="tfH1">Hourly</button>
+      </div>
+      <div class="bar">
+        <span class="label">Trades shown:</span>
+        <button data-run="real" class="on">As it really happened</button>
+        <button data-run="fresh" id="runFresh">What if it started flat at the start of this period</button>
+        <button data-run="forward" id="runForward">Forward test, live (since it started)</button>
+      </div>
+      <div class="windowInfo" id="windowInfo"></div>
+      <div id="chart"></div>
+      <div class="key">
+        <span id="lineKey" style="display:contents"></span>
+        <span><i style="border-color:#ff6b6b;border-top-style:dashed"></i>Stop level</span>
+        <span>arrow up = buy, arrow down = sell short</span>
+        <span>circle = exit, with the points won or lost</span>
+        <span>yellow BE = stop moved to break-even</span>
+        <span>square = out-of-sample starts</span>
+        <span><b class="band" style="background:#6cb6ff"></b>bottom band blue = buy trade open</span>
+        <span><b class="band" style="background:#ff8fd0"></b>pink = short trade open</span>
+        <span>no colour = no trade open</span>
+      </div>
+      <div class="readout" id="readout">Move the mouse over the chart to read the values.</div>
+      <div class="panel">
+        <div class="bar"><strong>Validation</strong><span class="note">Text of validation-results.txt in this folder, as it was last written.</span></div>
+        <pre class="validation" id="validationText">Loading...</pre>
+      </div>
+      <div class="panel" style="margin-top:12px">
+        <div class="bar"><strong>Trades</strong><span class="note" id="tradeCount"></span></div>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Entry (UTC)</th><th>Side</th><th>Entry</th><th>Exit</th><th>Why it ended</th><th>Points</th></tr></thead>
+            <tbody id="tradeRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    <aside>
+      <div class="panel">
+        <strong id="resultTitle">Results</strong>
+        <table style="margin-top:6px"><tbody id="resultRows"></tbody></table>
+        <p id="openNow" style="margin:10px 0 0"></p>
+        <p class="note" id="noteNow" style="margin:8px 0 0"></p>
+      </div>
+      <div class="panel" style="margin-top:12px">
+        <strong>Full history, as it really happened</strong>
+        <table style="margin-top:6px"><tbody id="fullRows"></tbody></table>
+        <p class="note">Full history runs from 15 November 2021 to now.</p>
+      </div>
+      <div class="panel fields" style="margin-top:12px">
+        <strong>Values you can change</strong>
+        <div id="paramFields" style="margin-top:6px"></div>
+        <div class="bar" style="margin-top:10px">
+          <button id="run">Run the test</button>
+          <button id="reset">Back to defaults</button>
+        </div>
+        <p class="note">Each run uses the same MT5 history and rebuilds the trades. Nothing is sent to MT5.</p>
+      </div>
+    </aside>
+  </div>
+</div>
+<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const UP = '#3ecf8e', DOWN = '#ff6b6b';
+const LINE_COLORS = { 'ind-1': '#b388ff', 'ind-2': '#6cb6ff', 'ind-3': '#f0a03c' };
+const WINDOW_NAMES = { '1y': 'Last 1 year', '2y': 'Last 2 years', '3y': 'Last 3 years', '4y': 'Last 4 years', 'all': 'All history' };
+const REFRESH_MS = 60000;
+let body = null;        // the last answer from /api/test
+let mode = 'd1';        // candles: 'd1' (daily) or 'h1' (hourly)
+let windowKey = '2y';   // the period: '1y', '2y' or 'all'
+let runKey = 'real';    // 'real' = as it really happened; 'fresh' = started flat at the start of the period
+let firstLoad = true;
+let chart = null, candles = null;
+let overlays = [];      // lines, stops and the position band of the last redraw
+let priceLines = [];    // the open trade's entry and stop levels
+let lineSeries = [];    // indicator series, for the readout under the chart
+let tries = 0;
+
+const sec = ms => Math.floor(ms / 1000);
+const fmt = (v, d = 2) => Number(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+const pfText = v => (v === null || v === undefined) ? 'no losses' : fmt(v, 2);
+const when = s => new Date(s * 1000).toISOString().slice(0, 16).replace('T', ' ');
+const day = s => when(s).slice(0, 10);
+const signed = (v, d = 2) => (v > 0 ? '+' : '') + fmt(v, d);
+
+function makeChart() {
+  const box = $('chart');
+  chart = LightweightCharts.createChart(box, {
+    width: box.clientWidth,
+    height: box.clientHeight,
+    layout: { background: { type: 'solid', color: '#0f1216' }, textColor: '#9aa4b1' },
+    grid: { vertLines: { color: '#1c222a' }, horzLines: { color: '#1c222a' } },
+    rightPriceScale: { borderColor: '#2c333d', scaleMargins: { top: 0.05, bottom: 0.2 } },
+    timeScale: { borderColor: '#2c333d', timeVisible: true, secondsVisible: false, minBarSpacing: 0.001 },
+    crosshair: { mode: 1 },
+  });
+  candles = chart.addCandlestickSeries({ upColor: UP, downColor: DOWN, borderVisible: false, wickUpColor: UP, wickDownColor: DOWN });
+  chart.subscribeCrosshairMove(readout);
+  window.addEventListener('resize', () => { chart.resize(box.clientWidth, box.clientHeight); if (body) applyWindow(); });
+}
+
+function source() { return mode === 'h1' ? body.h1 : body.d1; }
+
+function candleData() {
+  const s = source();
+  return s.time.map((t, i) => ({ time: t, open: s.open[i], high: s.high[i], low: s.low[i], close: s.close[i] }));
+}
+
+// The candle that holds time t (seconds). Daily candles start at the day, so a time maps to its day.
+function barTime(t) {
+  if (mode === 'h1') return t;
+  const times = body.d1.time;
+  let lo = 0, hi = times.length - 1, best = times[0];
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (times[mid] <= t) { best = times[mid]; lo = mid + 1; } else hi = mid - 1;
+  }
+  return best;
+}
+
+// Hourly values, shown once per candle: on daily candles each day takes its last value.
+function toMode(times, values) {
+  if (mode === 'h1') return { time: times, value: values };
+  const daily = new Map();
+  for (let i = 0; i < times.length; i += 1) daily.set(barTime(times[i]), values[i]);
+  const keys = [...daily.keys()].sort((a, b) => a - b);
+  return { time: keys, value: keys.map(k => daily.get(k)) };
+}
+
+// The trades to show: the real history, or the what-if run that starts flat at the start of the period.
+function selection() {
+  if (runKey === 'forward' && body.forward) {
+    const f = body.forward;
+    return { trades: f.trades, open: f.open, position: f.position, marks: f.marks, closed: f.closed, drop: f.drop,
+             from: f.from_ms, fresh: false, forward: true };
+  }
+  if (runKey === 'fresh' && windowKey !== 'all' && body.fresh && body.fresh[windowKey]) {
+    const f = body.fresh[windowKey];
+    return { trades: f.trades, open: f.open, position: f.position, marks: f.marks, closed: f.closed, drop: f.drop, from: f.from_ms, fresh: true };
+  }
+  const w = body.windows[windowKey];
+  return { trades: body.trades, open: body.open, position: body.position, marks: body.marks, closed: w.closed, drop: w.drop, from: w.from_ms, fresh: false };
+}
+
+function buildMarkers(s) {
+  const shown = new Set(source().time);
+  const markers = [];
+  const add = m => { if (shown.has(m.time)) markers.push(m); };
+  for (const [entryMs, entry, stop, exitMs, exit, reason, side] of s.trades) {
+    if (sec(exitMs) < s.from / 1000 && sec(entryMs) < s.from / 1000) continue;  // a trade that ended before the period
+    const points = side * (exit - entry);
+    add({ time: barTime(sec(entryMs)), position: side > 0 ? 'belowBar' : 'aboveBar', color: side > 0 ? '#e8ebef' : '#ff8fd0',
+          shape: side > 0 ? 'arrowUp' : 'arrowDown', text: side > 0 ? 'buy' : 'sell' });
+    add({ time: barTime(sec(exitMs)), position: side > 0 ? 'aboveBar' : 'belowBar', color: points > 0 ? UP : DOWN,
+          shape: 'circle', text: signed(points, 1) });
+  }
+  if (s.open) {
+    const o = s.open;
+    add({ time: barTime(sec(o.entry_ms)), position: o.side > 0 ? 'belowBar' : 'aboveBar', color: '#e3b341',
+          shape: o.side > 0 ? 'arrowUp' : 'arrowDown', text: 'open' });
+  }
+  for (const m of s.marks) add({ time: barTime(sec(m.ms)), position: 'inBar', color: '#e3b341', shape: 'circle', text: 'BE' });
+  const oos = body.h1.time.find(t => t * 1000 >= body.split_ms);
+  if (oos !== undefined) add({ time: barTime(oos), position: 'aboveBar', color: '#9aa4b1', shape: 'square', text: 'out-of-sample starts' });
+  return markers.sort((a, b) => a.time - b.time);
+}
+
+function drawLines() {
+  lineSeries = [];
+  for (const line of body.lines) {
+    const series_ = toMode(line.time, line.values);
+    const series = chart.addLineSeries({ color: LINE_COLORS[line.style] || '#6cb6ff', lineWidth: 1,
+      priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+    series.setData(series_.time.map((t, i) => ({ time: t, value: series_.value[i] })));
+    overlays.push(series);
+    lineSeries.push({ name: line.name, series });
+  }
+}
+
+// The times the candles use: daily or hourly. Lines and stop levels only use these times, so the time axis stays regular.
+function gridTimes() { return mode === 'h1' ? body.h1.time : body.d1.time; }
+
+// The first candle time after t, or null when there is none.
+function nextGridTime(t) {
+  const times = gridTimes();
+  let lo = 0, hi = times.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (times[mid] <= t) lo = mid + 1; else hi = mid; }
+  return lo < times.length ? times[lo] : null;
+}
+
+// Each stop level is a flat segment from entry to exit. Segments that do not overlap share one line, with a gap
+// between them, so the chart needs a few line series instead of one per trade. Only trades in the period are drawn.
+function stopLanes(s) {
+  const from = s.from / 1000;
+  const rows = [];
+  for (const tr of s.trades) {
+    const start = barTime(sec(tr[0]));
+    let end = barTime(sec(tr[3]));
+    if (end <= start) end = nextGridTime(start);
+    if (end === null || end < from) continue;  // the trade ended before this period
+    rows.push({ start, end, stop: tr[2] });
+  }
+  if (s.open) {
+    const times = gridTimes();
+    const last = times[times.length - 1];
+    const start = barTime(sec(s.open.entry_ms));
+    if (last > start) rows.push({ start, end: last, stop: s.open.stop });
+  }
+  rows.sort((a, b) => a.start - b.start);
+  const lanes = [];
+  for (const r of rows) {
+    const lane = lanes.find(l => { const gap = nextGridTime(l.end); return gap !== null && gap < r.start; });
+    const use = lane || { end: null, points: [] };
+    if (!lane) lanes.push(use);
+    if (use.end !== null) use.points.push({ time: nextGridTime(use.end) });  // the gap between two trades
+    use.points.push({ time: r.start, value: r.stop }, { time: r.end, value: r.stop });
+    use.end = r.end;
+  }
+  return lanes.map(l => l.points);
+}
+
+function drawStops(s) {
+  for (const points of stopLanes(s)) {
+    const series = chart.addLineSeries({ color: DOWN, lineWidth: 1, lineStyle: 2, priceLineVisible: false,
+      lastValueVisible: false, crosshairMarkerVisible: false });
+    series.setData(points);
+    overlays.push(series);
+  }
+}
+
+// The band along the bottom: blue while a buy trade is open, pink while a short trade is open.
+function drawPosition(s) {
+  const p = toMode(s.position.time, s.position.value);
+  const series = chart.addHistogramSeries({ priceScaleId: 'position', lastValueVisible: false, priceLineVisible: false });
+  chart.priceScale('position').applyOptions({ scaleMargins: { top: 0.9, bottom: 0 }, visible: false });
+  series.setData(p.time.map((t, i) => {
+    const v = p.value[i];
+    return { time: t, value: v === 0 ? 0 : 1, color: v > 0 ? '#6cb6ff' : (v < 0 ? '#ff8fd0' : 'rgba(0,0,0,0)') };
+  }));
+  overlays.push(series);
+}
+
+// The open trade's entry and stop as price levels, so it stays visible even when its entry is outside the period.
+function drawOpenLines(s) {
+  for (const l of priceLines) candles.removePriceLine(l);
+  priceLines = [];
+  if (!s.open) return;
+  priceLines.push(candles.createPriceLine({ price: s.open.entry, color: '#e3b341', lineWidth: 1, lineStyle: 1,
+    axisLabelVisible: true, title: 'open entry' }));
+  priceLines.push(candles.createPriceLine({ price: s.open.stop, color: DOWN, lineWidth: 1, lineStyle: 2,
+    axisLabelVisible: true, title: 'stop' }));
+}
+
+function readout(param) {
+  const box = $('readout');
+  if (!param || !param.time || !param.seriesData) { box.textContent = 'Move the mouse over the chart to read the values.'; return; }
+  const bar = candles ? param.seriesData.get(candles) : null;
+  const parts = [when(param.time) + ' UTC'];
+  if (bar) parts.push('open ' + fmt(bar.open, 3), 'high ' + fmt(bar.high, 3), 'low ' + fmt(bar.low, 3), 'close ' + fmt(bar.close, 3));
+  for (const entry of lineSeries) {
+    const v = param.seriesData.get(entry.series);
+    if (v && v.value !== undefined) parts.push(entry.name + ' ' + fmt(v.value, 3));
+  }
+  box.textContent = parts.join('  ·  ');
+}
+
+// Shows the selected period, from its first day to the newest candle.
+function applyWindow() {
+  const times = source().time;
+  const w = body.windows[windowKey];
+  const s0 = selection();
+  let from = Math.max(s0.from / 1000, times[0]);
+  if (s0.forward) from = Math.min(from, times[times.length - 1] - 7 * 86400);  // show at least a week
+  const to = times[times.length - 1];
+  const count = times.filter(t => t >= from).length;
+  const width = $('chart').clientWidth || 600;
+  chart.timeScale().applyOptions({ barSpacing: Math.max(0.001, width / Math.max(1, count)) });
+  chart.timeScale().setVisibleRange({ from, to });
+  const s = selection();
+  const label = s.forward ? 'Forward test (live)' : w.label;
+  $('windowInfo').textContent = `${label}: ${when(from)} to ${when(to)} UTC` +
+    (s.fresh ? `. What-if: started flat on ${day(from)}` : '');
+}
+
+function renderTrades(s) {
+  const shown = s.fresh ? s.trades : s.trades.filter(tr => tr[3] >= s.from || tr[0] >= s.from);
+  const rows = [];
+  if (s.open) {
+    const o = s.open;
+    rows.push(`<tr><td>${when(sec(o.entry_ms))}</td><td>${o.side > 0 ? 'buy' : 'sell'}</td><td>${fmt(o.entry, 3)}</td>` +
+      `<td class="muted">still open</td><td>stop ${fmt(o.stop, 3)}${o.be ? ', break-even set' : ''}</td><td>open</td></tr>`);
+  }
+  for (const [entryMs, entry, stop, exitMs, exit, reason, side] of [...shown].reverse()) {
+    const points = side * (exit - entry);
+    rows.push(`<tr><td>${when(sec(entryMs))}</td><td>${side > 0 ? 'buy' : 'sell'}</td><td>${fmt(entry, 3)}</td>` +
+      `<td>${fmt(exit, 3)}</td><td>${reason}</td><td class="${points > 0 ? 'up' : 'down'}">${signed(points, 2)}</td></tr>`);
+  }
+  if (!rows.length) rows.push('<tr><td colspan="6" class="muted">No trade started or ended in this period.</td></tr>');
+  $('tradeRows').innerHTML = rows.join('');
+  $('tradeCount').textContent = `${shown.length} ${s.forward ? 'trades since the forward test started' : (s.fresh ? 'trades from the flat start' : 'ended or started in this period')}` +
+    `${s.open ? ', plus 1 still open' : ''}`;
+}
+
+function renderResults(s) {
+  const c = s.closed;
+  const o = s.open;
+  const lastClose = body.h1.close[body.h1.close.length - 1];
+  const name = WINDOW_NAMES[windowKey].toLowerCase();
+  $('resultTitle').textContent = s.forward ? `Results: forward test since ${day(s.from / 1000)} (live)` :
+    (s.fresh ? `Results: ${name}, what-if started flat` : `Results: ${name}, as it really happened`);
+  const rows = [
+    ['Trades ended in this period', String(c.trades)],
+    ['Winning trades', c.trades ? fmt(c.win_rate, 1) + '%' : '–'],
+    ['Profit factor', c.trades ? pfText(c.profit_factor) : '–'],
+    ['Net, points', c.trades ? signed(c.net, 1) : '–'],
+    ['Largest drop in this period', fmt(s.drop, 1) + ' points'],
+  ];
+  $('resultRows').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+  if (o) {
+    const floating = o.side * (lastClose - o.entry);
+    $('openNow').innerHTML = `<b>Open now:</b> ${o.side > 0 ? 'buy' : 'sell short'} from ${fmt(o.entry, 2)} on ${when(sec(o.entry_ms))} UTC, ` +
+      `stop ${fmt(o.stop, 2)}${o.be ? ' (break-even set)' : ''}. Its value at the newest hourly close is ${signed(floating, 1)} points.`;
+  } else {
+    $('openNow').textContent = 'Nothing is open at the newest hourly close.';
+  }
+  let note = '';
+  if (s.forward) {
+    const weeks = (body.updated_ms - s.from) / (7 * 86400000);
+    const f = body.forward;
+    note = `Progress: ${weeks.toFixed(1)} of ${f.weeks_needed} weeks, ${c.trades} of ${f.trades_needed} trades ended. ` +
+      `Rule: after ${f.weeks_needed} weeks and ${f.trades_needed} trades, the profit factor must be above 1.0. ` +
+      `It uses the settings in strategy.py, not the values typed here.`;
+  } else if (s.fresh) {
+    note = `What-if: the rules start with no trade on ${day(s.from / 1000)}. This shows how they would have behaved from that date. It is not what happened.`;
+  } else if (c.trades === 0) {
+    note = o ? `No trade has closed in this period. The strategy has been holding one trade since ${day(sec(o.entry_ms))}.`
+             : 'No trade closed in this period.';
+  }
+  $('noteNow').textContent = note;
+}
+
+function renderFull() {
+  const s = body.stats;
+  const full = [
+    ['All, closed trades', s.all_closed], ['All, with the open trade', s.all_with_open],
+    ['In-sample, before 2024', s.in_sample], ['Out-of-sample, closed', s.out_of_sample_closed],
+    ['Out-of-sample, with the open trade', s.out_of_sample_with_open],
+  ];
+  const years = {};
+  for (const tr of body.trades) { const y = new Date(tr[3]).getUTCFullYear(); years[y] = (years[y] || 0) + 1; }
+  const lastYear = new Date(body.updated_ms).getUTCFullYear();
+  const yearText = [];
+  for (let y = 2021; y <= lastYear; y += 1) yearText.push(`${y}: ${years[y] || 0}`);
+  $('fullRows').innerHTML = full.map(([label, v]) =>
+    `<tr><td>${label}</td><td>${v.trades} trades</td><td>PF ${pfText(v.profit_factor)}</td>` +
+    `<td class="${v.net > 0 ? 'up' : v.net < 0 ? 'down' : ''}">${signed(v.net, 1)}</td></tr>`).join('') +
+    `<tr><td>Largest drop, all history</td><td colspan="3" class="down">${fmt(body.windows.all.drop, 1)} points</td></tr>` +
+    `<tr><td>Closed trades by exit year</td><td colspan="3">${yearText.join(' · ')}</td></tr>`;
+}
+
+function statusText(s) {
+  const c = s.closed.trades;
+  const how = s.forward ? 'live, no orders' : (s.fresh ? 'what-if started flat' : 'as it really happened');
+  const label = s.forward ? 'Forward test' : WINDOW_NAMES[windowKey];
+  const head = s.forward ? body.forward.status : body.status;
+  return `${head}. ${label}, ${how}: ${c} trade${c === 1 ? '' : 's'} ended` +
+    `${s.open ? ', 1 still open' : ''}. Data to ${when(body.last_bar_ms ? sec(body.last_bar_ms) : body.h1.time[body.h1.time.length - 1])} UTC, ` +
+    `refreshed ${new Date(body.updated_ms).toISOString().slice(11, 16)} UTC every minute.`;
+}
+
+// The rules and the validation, shown on the page itself (no hidden panel, no separate file to open).
+function renderInfo() {
+  $('rules').textContent = body.strategy.rules;
+  // A server that was started before this change does not send the validation text: say so, rather than "no file".
+  const text = 'validation' in body ? body.validation : undefined;
+  $('validationText').textContent = text === undefined
+    ? 'Restart the launcher window to show the validation text.'
+    : (text || 'No validation file in this folder yet.');
+}
+
+function render(keepView) {
+  const s = selection();
+  for (const x of overlays) chart.removeSeries(x);
+  overlays = [];
+  candles.setData(candleData());
+  drawPosition(s);
+  drawLines();
+  drawStops(s);
+  candles.setMarkers(buildMarkers(s));
+  drawOpenLines(s);
+  renderTrades(s);
+  renderResults(s);
+  renderFull();
+  renderInfo();
+  if (!keepView) applyWindow();
+  $('status').textContent = statusText(s);
+}
+
+function markButtons() {
+  document.querySelectorAll('[data-window]').forEach(b => b.classList.toggle('on', b.dataset.window === windowKey));
+  document.querySelectorAll('[data-run]').forEach(b => b.classList.toggle('on', b.dataset.run === runKey));
+  $('runFresh').disabled = windowKey === 'all';
+  $('runForward').disabled = windowKey === 'all' || !body || !body.forward;
+  $('tfD1').classList.toggle('on', mode === 'd1');
+  $('tfH1').classList.toggle('on', mode === 'h1');
+}
+
+function setWindow(key) {
+  windowKey = key;
+  if (key === 'all') runKey = 'real';
+  markButtons();
+  if (!body) return;
+  if (needsFresh()) exclusive(renderFresh, 'view'); else render(false);
+}
+
+function setRun(key) {
+  if ((key === 'fresh' && windowKey === 'all') || (key === 'forward' && (windowKey === 'all' || !body || !body.forward))) return;
+  runKey = key;
+  markButtons();
+  if (!body) return;
+  if (needsFresh()) exclusive(renderFresh, 'view'); else render(false);
+}
+
+function setMode(next) {
+  mode = next;
+  markButtons();
+  if (body) render(false);
+}
+
+function buildFields() {
+  const box = $('paramFields');
+  box.innerHTML = '';
+  for (const p of body.params_info) {
+    const label = document.createElement('label');
+    const name = document.createElement('span');
+    name.textContent = `${p.label} (${p.min} to ${p.max})`;
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.id = 'p_' + p.key;
+    input.min = p.min; input.max = p.max; input.step = p.step;
+    input.value = body.params[p.key];
+    label.append(name, input);
+    box.append(label);
+  }
+}
+
+// The key under the chart names the lines the strategy returns, in the colours the chart uses for them.
+function buildKey() {
+  $('lineKey').innerHTML = body.lines.map(l =>
+    `<span><i style="border-color:${LINE_COLORS[l.style] || '#6cb6ff'}"></i>${l.name}</span>`).join('');
+}
+
+function valuesFromFields() {
+  const params = {};
+  for (const p of body.params_info) params[p.key] = Number($('p_' + p.key).value);
+  return params;
+}
+
+async function ask(params) {
+  const response = await fetch('/api/test', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ params: params || {} }),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'The test could not run.');
+  return data;
+}
+
+// Runs one task at a time. A new "run" replaces a waiting run; a refresh starts only when nothing is waiting.
+const pending = [];
+let busy = false;
+function exclusive(task, kind) {
+  if (kind === 'refresh' && (busy || pending.length)) return;
+  if (kind === 'run') for (let i = pending.length - 1; i >= 0; i -= 1) if (pending[i].kind === 'run') pending.splice(i, 1);
+  pending.push({ task, kind });
+  drain();
+}
+
+async function drain() {
+  if (busy || !pending.length) return;
+  const next = pending.shift();
+  busy = true;
+  $('run').disabled = true;
+  try { await next.task(); } catch (error) { $('status').textContent = error.message; }
+  busy = false;
+  $('run').disabled = false;
+  drain();
+}
+
+// The what-if run is computed only when the page shows it, one period at a time.
+async function ensureFresh() {
+  if (!body || runKey !== 'fresh' || windowKey === 'all') return;
+  body.fresh = body.fresh || {};
+  if (body.fresh[windowKey]) return;
+  const params = {};
+  for (const p of body.params_info) params[p.key] = body.params[p.key];
+  const response = await fetch('/api/fresh', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ params, window: windowKey }),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'The what-if could not run.');
+  Object.assign(body.fresh, data.fresh);
+}
+
+function needsFresh() {
+  return !!body && runKey === 'fresh' && windowKey !== 'all' && !(body.fresh && body.fresh[windowKey]);
+}
+
+async function renderFresh() { await ensureFresh(); render(false); }
+
+async function showNow(params) {
+  $('status').textContent = 'Running the test...';
+  try {
+    body = await ask(params);
+  } catch (error) {
+    $('status').textContent = error.message;
+    if (!body && tries < 60) { tries += 1; setTimeout(() => show({}), 3000); }
+    return;
+  }
+  tries = 0;
+  if (firstLoad) { windowKey = body.default_window || '2y'; runKey = body.forward ? 'forward' : 'real'; firstLoad = false; }
+  $('title').textContent = body.strategy.name;
+  document.title = body.strategy.name;
+  $('symbol').textContent = `${body.symbol}, hourly history from ${when(body.h1.time[0])} UTC`;
+  buildFields();
+  buildKey();
+  markButtons();
+  await ensureFresh();
+  render(false);
+}
+
+function show(params) { exclusive(() => showNow(params), 'run'); }
+
+// Brings in the newest bars every minute, with the same settings, and keeps the view you have set.
+function refresh() {
+  if (body) exclusive(refreshNow, 'refresh');
+}
+
+async function refreshNow() {
+  const params = {};
+  for (const p of body.params_info) params[p.key] = body.params[p.key];
+  body = await ask(params);
+  await ensureFresh();
+  render(true);
+}
+
+function start() {
+  makeChart();
+  document.querySelectorAll('[data-window]').forEach(b => b.addEventListener('click', () => setWindow(b.dataset.window)));
+  document.querySelectorAll('[data-run]').forEach(b => b.addEventListener('click', () => setRun(b.dataset.run)));
+  $('tfD1').addEventListener('click', () => setMode('d1'));
+  $('tfH1').addEventListener('click', () => setMode('h1'));
+  $('run').addEventListener('click', () => show(valuesFromFields()));
+  $('reset').addEventListener('click', () => show({}));
+  markButtons();
+  show({});
+  setInterval(refresh, REFRESH_MS);
+}
+
+start();
+</script>
+</body>
+</html>

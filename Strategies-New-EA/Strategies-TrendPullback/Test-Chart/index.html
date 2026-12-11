@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trend Pullback: test chart page</title>
+<style>
+:root { --ink:#1d2128; --muted:#5b6370; --line:#d9dde3; --paper:#ffffff; --chip:#f2f4f7; --pass:#17703a; --fail:#b42318; --accent:#2b5fa8; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --ink:#e8eaed; --muted:#a4acb8; --line:#3a4149; --paper:#161a20; --chip:#222831; --pass:#56d38a; --fail:#ff8a80; --accent:#8ab4f8; }
+}
+* { box-sizing: border-box; }
+body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.5 system-ui, "Segoe UI", Arial, sans-serif; }
+main { max-width:920px; margin:0 auto; padding:24px 16px 56px; }
+h1 { font-size:1.7rem; margin:0 0 .2em; }
+h2 { font-size:1.15rem; margin:1.8em 0 .5em; padding-bottom:.25em; border-bottom:1px solid var(--line); }
+.lead { color:var(--muted); margin:.2em 0 1em; }
+.status { display:inline-block; padding:2px 10px; border-radius:999px; font-weight:600; border:1px solid currentColor; }
+.pass { color:var(--pass); }
+.fail { color:var(--fail); }
+.note { background:var(--chip); border-left:4px solid var(--accent); padding:10px 14px; border-radius:6px; }
+.wrap { overflow-x:auto; }
+table { border-collapse:collapse; width:100%; font-size:.95rem; }
+th, td { text-align:left; vertical-align:top; padding:6px 8px; border-bottom:1px solid var(--line); }
+th { color:var(--muted); font-weight:600; }
+pre { background:var(--chip); padding:12px 14px; border-radius:6px; overflow-x:auto; font:13px/1.45 Consolas, "Courier New", monospace; }
+code { font-family:Consolas, "Courier New", monospace; font-size:.92em; }
+.small { color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Trend Pullback (test chart)</h1>
+<p class="lead">This folder's own page: the rules, parameters, history test and files for the Trend Pullback test chart. The chart is in this folder: our own chart, running the rules in <code>strategy.py</code> one folder up.</p>
+<p><span class="status pass">History test: PASS</span></p>
+
+<h2>Test chart</h2>
+<p>Double-click <code>Test-Chart.bat</code> with MT5 open and signed in to the Exness demo account. Click the link in its window. The chart is <code>chart.html</code> in this folder: our chart, showing the hourly bars from MT5 and the strategy's trades in a box you can move.</p>
+<p>The forward test (paper orders on live bars) is not on this chart. It runs in the <code>Strategies-TrendPullback</code> window, which keeps its own <code>forward_test.json</code>.</p>
+
+<h2>What the rules do</h2>
+<p>Hourly bars of XAUUSD. Written for this project, not downloaded.</p>
+<ul>
+<li><b>Trend:</b> the 50-hour average above the 200-hour average is an uptrend; below it, a downtrend.</li>
+<li><b>Long:</b> in an uptrend, an hourly bar dips down to the 50-hour average and closes back above it. The buy is made at the next bar's open, at the ask.</li>
+<li><b>Short:</b> the mirror image in a downtrend: a bar rallies up to the 50-hour average and closes back below it. The sell is made at the next bar's open, at the bid.</li>
+<li><b>Stop:</b> 2 &times; ATR(14) from the entry. It does not move.</li>
+<li><b>Exit:</b> the trend flips against the trade (the 50-hour average crosses the 200-hour one), and the trade closes at the next bar's open. Or the stop is hit first.</li>
+<li><b>No take-profit,</b> and one trade at a time.</li>
+<li><b>Simulated on bars.</b> Broker checks (margin, stop levels, the cooldown after a failed order) are not modelled.</li>
+</ul>
+
+<h2>Parameters</h2>
+<div class="wrap">
+<table>
+<tr><th>Setting</th><th>Value</th><th>On the test chart</th><th>Meaning</th></tr>
+<tr><td>fast</td><td>50</td><td>10 to 150, step 1</td><td>Fast average (hours)</td></tr>
+<tr><td>slow</td><td>200</td><td>50 to 400, step 1</td><td>Slow average (hours)</td></tr>
+<tr><td>stop_atr</td><td>2.0</td><td>0.5 to 5.0, step 0.25</td><td>Stop = ATR &times; this</td></tr>
+<tr><td>atr_len</td><td>14</td><td>no</td><td>ATR period</td></tr>
+<tr><td>allow_short</td><td>yes</td><td>no</td><td>Short trades are taken as well as long ones</td></tr>
+</table>
+</div>
+
+<h2>How the history test works</h2>
+<ul>
+<li><b>Data:</b> XAUUSDm hourly bars from 15 Nov 2021 (UTC) to the last closed bar. Read from MT5 only.</li>
+<li><b>In-sample:</b> trades that opened before 1 Jan 2024. <b>Out-of-sample:</b> trades that opened on or after 1 Jan 2024.</li>
+<li><b>Open trades:</b> valued at the last closed bar's price.</li>
+<li><b>Pass rules:</b> (1) out-of-sample profit factor above 1.0; (2) at least 100 out-of-sample trades; (3) at least two thirds of the nearby settings profitable out-of-sample.</li>
+<li><b>Nearby settings:</b> fast 40, 50, 60 hours; slow 150, 200, 250 hours; stop 1.5, 2.0, 2.5 &times; ATR: 27 settings.</li>
+</ul>
+
+<h2>Result</h2>
+<div class="note"><b>Read this first.</b> The three pass rules pass. Of the 27 nearby settings, 18 are profitable out-of-sample. That is exactly two thirds, so this passes only at its minimum. Out-of-sample, closed trades alone give 146 trades and profit factor 1.03; with the open short counted at the last close, 147 trades and 1.11.</div>
+<p>Copied from <code>validation-results.txt</code>:</p>
+<pre>Validation: Trend Pullback on XAUUSDm, hourly bars
+Hourly bars from 2021-11-15 00:00 to 2026-11-27 07:00 (UTC)
+Results are in price points (dollars per ounce).
+
+Period                     Trades   Win %        PF        Net Avg/trade
+All, closed only              252    18.7      1.13     +483.9     +1.92
+All, open at last price       253    19.0      1.20     +707.0     +2.79
+In-sample                     106    21.7      1.60     +397.6     +3.75
+Out-of-sample, closed         146    16.4      1.03      +86.3     +0.59
+Out-of-sample, with open      147    17.0      1.11     +309.4     +2.10
+
+Open trade: short from 2026-11-17 06:00 at 3881.319, stop 3912.859, valued at 3658.237
+Largest drop from a peak, open trade included bar by bar: -1584.7 points
+
+Nearby settings: out-of-sample profit factor, open trade at last price
+Fast average 40 hours
+  slow average    stop 1.5x  stop 2.0x  stop 2.5x
+  150                  1.48       1.42       1.34
+  200                  1.40       1.43       1.32
+  250                  1.32       1.23       1.12
+Fast average 50 hours
+  slow average    stop 1.5x  stop 2.0x  stop 2.5x
+  150                  1.26       1.34       1.29
+  200                  1.11       1.11       1.11
+  250                  1.09       1.04       1.04
+Fast average 60 hours
+  slow average    stop 1.5x  stop 2.0x  stop 2.5x
+  150                  0.97       0.95       0.97
+  200                  0.88       0.83       0.88
+  250                  0.91       0.85       0.91
+
+Pass rules
+  PASS  Out-of-sample profit factor above 1.0
+  PASS  At least 100 out-of-sample trades (147 so far, 146 closed)
+  PASS  At least two thirds of the nearby settings profitable out-of-sample (18 of 27)
+Overall: PASS
+</pre>
+
+<h2>Files in this folder</h2>
+<div class="wrap">
+<table>
+<tr><th>File</th><th>What it is</th></tr>
+<tr><td>app.py</td><td>The local server: a copy of the server used in Strategies-XAUTrendFollow, with the forward test taken out, so it never reads or writes the Strategies-TrendPullback forward_test.json. It reads MT5, and strategy.py and validation-results.txt in the Strategies-TrendPullback folder. It saves the chart's colours to styles.json in this folder.</td></tr>
+<tr><td>chart.html</td><td>The test chart: our chart, running the strategy from the Strategies-TrendPullback folder on the hourly bars from MT5.</td></tr>
+<tr><td>Test-Chart.bat</td><td>Starts the test chart.</td></tr>
+<tr><td>index.html</td><td>This page.</td></tr>
+</table>
+</div>
+
+<p class="small">The strategy (<code>strategy.py</code>), the history test (<code>validate.py</code>, <code>validation-results.txt</code>) and the forward test (<code>forward_test.json</code>) are in the Strategies-TrendPullback folder, one level up. The result above was saved on 27 Nov 2026 at 03:12. When the history test runs again, update this page.</p>
+</main>
+</body>
+</html>

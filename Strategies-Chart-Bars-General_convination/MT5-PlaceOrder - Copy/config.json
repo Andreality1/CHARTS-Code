@@ -1,0 +1,11 @@
+{
+  "host": "127.0.0.1",
+  "port": 8792,
+  "mapping_name": "Local\\GoldOrderBridgeMT5",
+  "params_file": "params_mt5.json",
+  "market_file": "C:/Users/Elity/AppData/Roaming/MetaQuotes/Terminal/D0E8209F77C8CF37AD8BF550E51FF075/MQL5/Files/market.csv",
+  "trades_file": "C:/Users/Elity/AppData/Roaming/MetaQuotes/Terminal/D0E8209F77C8CF37AD8BF550E51FF075/MQL5/Files/trades.csv",
+  "bars_file": "C:/Users/Elity/AppData/Roaming/MetaQuotes/Terminal/D0E8209F77C8CF37AD8BF550E51FF075/MQL5/Files/bars.csv",
+  "results_file": "C:/Users/Elity/AppData/Roaming/MetaQuotes/Terminal/D0E8209F77C8CF37AD8BF550E51FF075/MQL5/Files/orders_results.csv",
+  "heartbeat_timeout_seconds": 10
+}

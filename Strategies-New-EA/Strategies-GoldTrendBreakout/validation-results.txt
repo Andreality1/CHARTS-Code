@@ -1,0 +1,37 @@
+Validation: Gold Trend Breakout Lite on XAUUSDm, hourly bars
+Hourly bars from 2021-11-15 00:00 to 2026-11-27 05:00 (UTC)
+Daily bars from 2021-10-27 00:00 (used only to settle the daily EMA)
+Results are in price points (dollars per ounce).
+
+Period                   Trades   Win %        PF        Net Avg/trade
+All, closed only             45    44.4      0.09     -298.0     -6.62
+All, open at last price      46    45.7      4.97    +1296.2    +28.18
+In-sample                    40    50.0      0.11     -231.8     -5.79
+Out-of-sample, closed         5     0.0      0.00      -66.2    -13.24
+Out-of-sample, with open      6    16.7     24.08    +1528.0   +254.66
+
+Open trade: long from 2024-02-29 14:00 at 2047.764, stop 2048.867 (break-even set), valued at 3641.943
+Largest drop from a peak, open trade included bar by bar: -2117.0 points
+
+Nearby settings: out-of-sample profit factor, open trade at last price
+Daily EMA 80
+  channel bars    stop 2.5x  stop 3.0x  stop 3.5x
+  96                 24.38      20.32      20.77
+  120                24.99      20.82      21.39
+  144                24.99      20.82      21.39
+Daily EMA 100
+  channel bars    stop 2.5x  stop 3.0x  stop 3.5x
+  96                 32.01      26.68      28.79
+  120                28.90      24.08      25.49
+  144                28.90      24.08      25.49
+Daily EMA 120
+  channel bars    stop 2.5x  stop 3.0x  stop 3.5x
+  96                 32.01      26.68      28.79
+  120                28.90      24.08      25.49
+  144                28.90      24.08      25.49
+
+Pass rules
+  PASS  Out-of-sample profit factor above 1.0
+  FAIL  At least 100 out-of-sample trades (6 so far, 5 closed)
+  PASS  At least two thirds of the nearby settings profitable out-of-sample (27 of 27)
+Overall: FAIL

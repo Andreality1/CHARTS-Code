@@ -1,0 +1,17 @@
+{
+  "version": 5,
+  "values": {
+    "trading_enabled": 1.0,
+    "volume": 0.01,
+    "max_volume": 0.05,
+    "max_open_trades": 2.0,
+    "max_daily_loss": 50.0,
+    "slippage_points": 30.0,
+    "order_account": 0.0,
+    "environment": 1.0,
+    "run_demo": 1.0,
+    "allow_demo": 1.0,
+    "run_real": 0.0,
+    "allow_real": 0.0
+  }
+}

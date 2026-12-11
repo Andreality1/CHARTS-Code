@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GOLD ORB (port): project page</title>
+<style>
+:root { --ink:#1d2128; --muted:#5b6370; --line:#d9dde3; --paper:#ffffff; --chip:#f2f4f7; --pass:#17703a; --fail:#b42318; --accent:#2b5fa8; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --ink:#e8eaed; --muted:#a4acb8; --line:#3a4149; --paper:#161a20; --chip:#222831; --pass:#56d38a; --fail:#ff8a80; --accent:#8ab4f8; }
+}
+* { box-sizing: border-box; }
+body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.5 system-ui, "Segoe UI", Arial, sans-serif; }
+main { max-width:920px; margin:0 auto; padding:24px 16px 56px; }
+h1 { font-size:1.7rem; margin:0 0 .2em; }
+h2 { font-size:1.15rem; margin:1.8em 0 .5em; padding-bottom:.25em; border-bottom:1px solid var(--line); }
+.lead { color:var(--muted); margin:.2em 0 1em; }
+.status { display:inline-block; padding:2px 10px; border-radius:999px; font-weight:600; border:1px solid currentColor; }
+.pass { color:var(--pass); }
+.fail { color:var(--fail); }
+.info { color:var(--accent); }
+.note { background:var(--chip); border-left:4px solid var(--accent); padding:10px 14px; border-radius:6px; }
+.wrap { overflow-x:auto; }
+table { border-collapse:collapse; width:100%; font-size:.95rem; }
+th, td { text-align:left; vertical-align:top; padding:6px 8px; border-bottom:1px solid var(--line); }
+th { color:var(--muted); font-weight:600; }
+pre { background:var(--chip); padding:12px 14px; border-radius:6px; overflow-x:auto; font:13px/1.45 Consolas, "Courier New", monospace; }
+code { font-family:Consolas, "Courier New", monospace; font-size:.92em; }
+.small { color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>GOLD ORB (port)</h1>
+<p class="lead">This folder's own page: its rules, parameters, history test and files. The test chart is shared; start it with the launcher below.</p>
+<p><span class="status fail">History test: FAIL</span></p>
+
+<h2>Test chart</h2>
+<p>Double-click <code>Strategies-GoldORB.bat</code> with MT5 open and signed in to the Exness demo account. Click the link in its window. The chart is the shared one in <code>BaseFile-Strategies</code>.</p>
+
+<h2>What the rules do</h2>
+<p>Opening range breakout on hourly bars. Rebuilt in Python from the rules the author describes (yulz008, GitHub GOLD_ORB). The MQL5 code is not copied.</p>
+<ul>
+<li><b>Session range:</b> the 01:00 hourly bar (MT5 server time). It grows with every later bar that breaks it, until 3 bars in a row stay inside it. Then the range is final.</li>
+<li><b>Signal:</b> once the range is final, an hourly bar closing above the range high sends a buy; one closing below the range low sends a sell. The order goes in at the next bar's open (a buy at the ask, a sell at the bid).</li>
+<li><b>Limits:</b> at most one buy and one sell per session. If no session start comes within 30 hours (for example, a holiday), the range is dropped.</li>
+<li><b>Exits:</b> stop $4.00 and target $12.00 from the entry. Trailing: once a trade is $7.00 in profit, the stop follows the best price at $1.00 behind. If one bar touches both the stop and the target, the stop is taken first.</li>
+</ul>
+
+<h2>Parameters</h2>
+<div class="wrap">
+<table>
+<tr><th>Setting</th><th>Value</th><th>On the test chart</th><th>Meaning</th></tr>
+<tr><td>stop</td><td>4.0</td><td>0.5 to 15.0, step 0.1</td><td>Stop, in dollars from the entry</td></tr>
+<tr><td>target</td><td>12.0</td><td>1.0 to 40.0, step 0.1</td><td>Target, in dollars from the entry</td></tr>
+<tr><td>trail_start</td><td>7.0</td><td>0.5 to 30.0, step 0.1</td><td>Trailing starts once the trade is this many dollars in profit</td></tr>
+<tr><td>trail</td><td>1.0</td><td>0.1 to 10.0, step 0.1</td><td>Trailing distance behind the best price, in dollars</td></tr>
+<tr><td>quiet_bars</td><td>3</td><td>1 to 6, step 1</td><td>Bars in a row inside the range before it is final</td></tr>
+<tr><td>session_hour</td><td>1</td><td>0 to 23, step 1</td><td>Session start hour, MT5 server time</td></tr>
+<tr><td>allow_long, allow_short</td><td>yes, yes</td><td>no</td><td>Buys and sells allowed</td></tr>
+<tr><td>max_per_side</td><td>1</td><td>no</td><td>One buy and one sell per session</td></tr>
+<tr><td>optimistic</td><td>no</td><td>no (validation only)</td><td>Best price first on bars that touch both levels. A bound for the validation, not the rule.</td></tr>
+</table>
+</div>
+
+<div class="note"><b>Units matter.</b> The author's inputs are in points. On a 2-digit gold symbol, 400 points = $4.00, which is the main test here. On XAUUSDm (3 digits, 1 point = $0.001) the same numbers would mean $0.40. The validation tests both readings.</div>
+
+<h2>How the history test works</h2>
+<ul>
+<li><b>Data:</b> XAUUSDm hourly bars from 15 Nov 2021 (MT5 server time) to the last closed bar.</li>
+<li><b>In-sample:</b> trades that opened before 1 Jan 2024. <b>Out-of-sample:</b> trades that opened on or after 1 Jan 2024.</li>
+<li><b>Open trades:</b> valued at the last closed bar's price.</li>
+<li><b>Pass rules:</b> (1) out-of-sample profit factor above 1.0; (2) at least 100 out-of-sample trades; (3) at least two thirds of the nearby settings profitable out-of-sample.</li>
+<li><b>Nearby settings:</b> stop $3, $4, $5 &times; target $9, $12, $15 (9 settings).</li>
+<li><b>Extra runs in the output:</b> the points reading, trailing switched off, and the optimistic bound.</li>
+</ul>
+
+<h2>Result</h2>
+<div class="note"><b>Read this first.</b> Out-of-sample there are 614 trades, with a profit factor of 0.84. Both the profit factor rule and the nearby-settings rule (0 of 9) fail. The validation's own verdict: the result depends on the order of moves inside each hour, so minute data is needed to decide. Read as points, the author's numbers are worse: profit factor 0.13 out-of-sample.</div>
+<p>Copied from <code>validation-results.txt</code>:</p>
+<pre>Validation: GOLD ORB (port) on XAUUSDm, hourly bars
+Hourly bars from 2021-11-15 00:00 to 2026-11-27 17:00 (MT5 server time)
+On this symbol 1 point = 0.001 dollars. Main test: stop $4.00, target $12.00, trailing from $7.00 at $1.00 behind.
+Spread: the MT5 spread recorded on each bar. Results: dollars per ounce, and R (1 R = stop distance).
+
+Period                     Trades   Win %        PF      Net $    Net R    Avg R
+All, closed only             1036    30.6      0.90    -286.78    -71.7   -0.069
+All, open at last price      1036    30.6      0.90    -286.78    -71.7   -0.069
+In-sample                     422    35.3      0.99      -5.74     -1.4   -0.003
+Out-of-sample, closed         614    27.4      0.84    -281.04    -70.3   -0.114
+Out-of-sample, with open      614    27.4      0.84    -281.04    -70.3   -0.114
+
+Closed trades by exit: stop 716, target 113, trailing stop 207
+Buys (closed): 551 trades, win 32.3%, PF 1.00, net +1.0 R
+Sells (closed): 485 trades, win 28.7%, PF 0.79, net -72.7 R
+Trading days with a closed trade: 873, trades per such day: 1.19
+Bars that touched both the stop and the target (stop taken first): 127
+Largest drop from a peak (open trades included): -93.2 R = -93.2% of the balance at 1% risk per trade. The author&#39;s halt is 10%: would have been hit.
+
+Same numbers typed as points on this symbol (stop $0.40, target $1.20, trailing $0.70 / $0.10):
+Literal, all with open       1036     5.5      0.17    -324.16   -810.4   -0.782
+Literal, out-of-sample        614     4.2      0.13    -204.00   -510.0   -0.831
+
+Trailing stop switched off:
+No trailing, all with open   1036    23.8      0.94    -193.78    -48.4   -0.047
+No trailing, out-of-sample    614    22.1      0.85    -279.46    -69.9   -0.114
+
+Optimistic bound: on bars that touch both levels, the best price comes first (trailing moves first too):
+Optimistic, all with open    1036    30.9      1.15    +359.87    +90.0   +0.087
+Optimistic, out-of-sample     614    32.6      1.58    +744.34   +186.1   +0.303
+
+Nearby settings: out-of-sample profit factor, open trades at last price
+  target \ stop    stop $3.0  stop $4.0  stop $5.0
+  target $9.0          0.73       0.75       0.76
+  target $12.0         0.82       0.84       0.84
+  target $15.0         0.87       0.89       0.87
+
+Pass rules
+  FAIL  Out-of-sample profit factor above 1.0
+  PASS  At least 100 out-of-sample trades (614 so far, 614 closed)
+  FAIL  At least two thirds of the nearby settings profitable out-of-sample (0 of 9)
+Overall: FAIL
+
+Verdict: The result depends on the order of moves inside each hour: it needs minute data to decide. Not proven either way.
+</pre>
+
+<h2>Files in this folder</h2>
+<div class="wrap">
+<table>
+<tr><th>File</th><th>What it is</th></tr>
+<tr><td>strategy.py</td><td>The rules in Python. The test chart runs this file.</td></tr>
+<tr><td>validate.py</td><td>The history test. Reads MT5 only and writes validation-results.txt.</td></tr>
+<tr><td>validation-results.txt</td><td>The last history test output.</td></tr>
+<tr><td>Strategies-GoldORB.bat</td><td>Starts the test chart.</td></tr>
+<tr><td>index.html</td><td>This page. There is no README in this folder yet; this page holds the description.</td></tr>
+</table>
+</div>
+
+<p class="small">Results saved on 27 Nov 2026 at 13:45. When the history test runs again, update this page.</p>
+</main>
+</body>
+</html>

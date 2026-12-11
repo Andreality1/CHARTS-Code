@@ -1,0 +1,32 @@
+Validation: Example: moving-average crossover on XAUUSD (HistData), hourly bars
+Hourly bars from 2021-11-15 00:00 to 2026-11-13 20:00 (UTC)
+On this symbol 1 point = 0.001 dollars. Values in strategy.py: fast 20, slow 50, stop 4.0, target 12.0.
+Spread: 200 points ($0.20) on every bar, a typical Exness spread. HistData has bid prices only, so the spread is an assumption. Results: dollars per ounce, and R (1 R = stop distance).
+
+Period                     Trades   Win %        PF      Net $    Net R    Avg R
+All, closed only              622    28.6      1.20    +359.45    +89.9   +0.144
+All, open at last price       622    28.6      1.20    +359.45    +89.9   +0.144
+In-sample                     249    32.5      1.43    +299.45    +74.9   +0.301
+Out-of-sample, closed         373    26.0      1.05     +60.00    +15.0   +0.040
+Out-of-sample, with open      373    26.0      1.05     +60.00    +15.0   +0.040
+
+Closed trades by exit: stop 444, target 178
+Buys (closed): 312 trades, win 34.3%, PF 1.59, net +122.2 R
+Sells (closed): 310 trades, win 22.9%, PF 0.87, net -32.3 R
+Trading days with a closed trade: 551, trades per such day: 1.13
+Bars that touched both the stop and the target (stop taken first): 28
+Largest drop from a peak (open trades included): -43.0 R = -43.0% of the balance at 1% risk per trade.
+
+Nearby settings: out-of-sample profit factor, open trades at last price
+  target \ stop  stop 3.0     stop 4.0     stop 5.0     
+  target 9.0             0.99        0.93        0.90
+  target 12.0            1.09        1.05        1.02
+  target 15.0            1.13        1.09        1.07
+
+Pass rules
+  PASS  Out-of-sample profit factor above 1.0
+  PASS  At least 100 out-of-sample trades (373 so far, 373 closed)
+  PASS  At least two thirds of the nearby settings profitable out-of-sample (6 of 9)
+Overall: PASS
+
+Verdict: Profitable out-of-sample on this data.

@@ -1,0 +1,1 @@
+utc,signal_id,kind,status,ticket,side,volume,requested_volume,requested_stop,requested_take,price,stop_loss,take_profit,code,reason,written_us,read_us,sent_us,confirmed_us,send_to_confirm_us,hub_to_confirm_us

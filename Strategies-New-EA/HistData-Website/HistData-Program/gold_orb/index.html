@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GOLD ORB (port): project page</title>
+<style>
+:root { --ink:#1d2128; --muted:#5b6370; --line:#d9dde3; --paper:#ffffff; --chip:#f2f4f7; --pass:#17703a; --fail:#b42318; --accent:#2b5fa8; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --ink:#e8eaed; --muted:#a4acb8; --line:#3a4149; --paper:#161a20; --chip:#222831; --pass:#56d38a; --fail:#ff8a80; --accent:#8ab4f8; }
+}
+* { box-sizing: border-box; }
+body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.5 system-ui, "Segoe UI", Arial, sans-serif; }
+main { max-width:920px; margin:0 auto; padding:24px 16px 56px; }
+h1 { font-size:1.7rem; margin:0 0 .2em; }
+h2 { font-size:1.15rem; margin:1.8em 0 .5em; padding-bottom:.25em; border-bottom:1px solid var(--line); }
+.lead { color:var(--muted); margin:.2em 0 1em; }
+.status { display:inline-block; padding:2px 10px; border-radius:999px; font-weight:600; border:1px solid currentColor; }
+.pass { color:var(--pass); }
+.fail { color:var(--fail); }
+.info { color:var(--accent); }
+.note { background:var(--chip); border-left:4px solid var(--accent); padding:10px 14px; border-radius:6px; }
+.wrap { overflow-x:auto; }
+table { border-collapse:collapse; width:100%; font-size:.95rem; }
+th, td { text-align:left; vertical-align:top; padding:6px 8px; border-bottom:1px solid var(--line); }
+th { color:var(--muted); font-weight:600; }
+pre { background:var(--chip); padding:12px 14px; border-radius:6px; overflow-x:auto; font:13px/1.45 Consolas, "Courier New", monospace; }
+code { font-family:Consolas, "Courier New", monospace; font-size:.92em; }
+.small { color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>GOLD ORB (port)</h1>
+<p class="lead">This folder's own page: its rules, parameters, history test and files. The test chart runs on the HistData bars. Start it with <code>live-lab\start_chart.bat</code>.</p>
+<p><span class="status fail">History test: FAIL</span></p>
+
+<h2>Test chart</h2>
+<p>Double-click <code>live-lab\start_chart.bat</code> and click the link in its window. No MetaTrader 5 and no broker are needed: the chart reads the HistData zip files in <code>HistData-Website\data\HistData-XAUUSD-M1</code>. It is the Live Lab page from <code>BaseFile-Strategies</code>, and it opens on the Days and hours tab. HistData has no ticks, so the ticks tab stays empty. The Candles buttons switch the timeframe: Days and Hours show the hourly rules, and 15 min and 5 min run the same rules on their own bars, each compared with its own report.</p>
+
+<h2>What the rules do</h2>
+<p>Opening range breakout on hourly bars. Rebuilt in Python from the rules the author describes (yulz008, GitHub GOLD_ORB). The MQL5 code is not copied.</p>
+<ul>
+<li><b>Session range:</b> the 01:00 hourly bar (UTC on the HistData bars). It grows with every later bar that breaks it, until 3 bars in a row stay inside it. Then the range is final.</li>
+<li><b>Signal:</b> once the range is final, an hourly bar closing above the range high sends a buy; one closing below the range low sends a sell. The order goes in at the next bar's open (a buy at the ask, a sell at the bid).</li>
+<li><b>Limits:</b> at most one buy and one sell per session. If no session start comes within 30 hours (for example, a holiday), the range is dropped.</li>
+<li><b>Exits:</b> stop $4.00 and target $12.00 from the entry. Trailing: once a trade is $7.00 in profit, the stop follows the best price at $1.00 behind. If one bar touches both the stop and the target, the stop is taken first.</li>
+</ul>
+
+<h2>Parameters</h2>
+<div class="wrap">
+<table>
+<tr><th>Setting</th><th>Value</th><th>On the test chart</th><th>Meaning</th></tr>
+<tr><td>stop</td><td>4.0</td><td>0.5 to 15.0, step 0.1</td><td>Stop, in dollars from the entry</td></tr>
+<tr><td>target</td><td>12.0</td><td>1.0 to 40.0, step 0.1</td><td>Target, in dollars from the entry</td></tr>
+<tr><td>trail_start</td><td>7.0</td><td>0.5 to 30.0, step 0.1</td><td>Trailing starts once the trade is this many dollars in profit</td></tr>
+<tr><td>trail</td><td>1.0</td><td>0.1 to 10.0, step 0.1</td><td>Trailing distance behind the best price, in dollars</td></tr>
+<tr><td>quiet_bars</td><td>3</td><td>1 to 6, step 1</td><td>Bars in a row inside the range before it is final</td></tr>
+<tr><td>session_hour</td><td>1</td><td>0 to 23, step 1</td><td>Session start hour, UTC on the HistData bars</td></tr>
+<tr><td>allow_long, allow_short</td><td>yes, yes</td><td>no</td><td>Buys and sells allowed</td></tr>
+<tr><td>max_per_side</td><td>1</td><td>no</td><td>One buy and one sell per session</td></tr>
+<tr><td>optimistic</td><td>no</td><td>no (validation only)</td><td>Best price first on bars that touch both levels. A bound for the validation, not the rule.</td></tr>
+</table>
+</div>
+
+<div class="note"><b>Units matter.</b> The author's inputs are in points. On a 2-digit gold symbol, 400 points = $4.00, which is the main test here. On the HistData bars (1 point = $0.001, a 3-digit price) the same numbers would mean $0.40. The validation tests both readings.</div>
+
+<h2>How the history test works</h2>
+<ul>
+<li><b>Data:</b> HistData one-minute XAU/USD bars from 15 Nov 2021 to 13 Nov 2026, read as UTC and built into hourly, 15-minute and 5-minute bars. The newest bar is left out, as in the MT5 test. HistData has bid prices only, so every bar gets a spread of 200 points ($0.20). That spread is an assumption.</li>
+<li><b>One test per timeframe:</b> H1, M15 and M5 each run in full on their own bars, each with its own report. The chart's 15 min and 5 min buttons show the M15 and M5 runs.</li>
+<li><b>In-sample:</b> trades that opened before 1 Jan 2024. <b>Out-of-sample:</b> trades that opened on or after 1 Jan 2024.</li>
+<li><b>Open trades:</b> valued at the last closed bar's price.</li>
+<li><b>Pass rules:</b> (1) out-of-sample profit factor above 1.0; (2) at least 100 out-of-sample trades; (3) at least two thirds of the nearby settings profitable out-of-sample.</li>
+<li><b>Nearby settings:</b> stop $3, $4, $5 &times; target $9, $12, $15 (9 settings).</li>
+<li><b>Extra runs in the output:</b> the points reading, trailing switched off, and the optimistic bound.</li>
+<li><b>Run it again:</b> in the HistData-Program folder, run <code>.\.venv\Scripts\python.exe -B gold_orb\validate_histdata.py</code>. It writes the three HistData reports.</li>
+</ul>
+
+<h2>Result</h2>
+<div class="note"><b>Read this first.</b> On every timeframe the history test fails. The out-of-sample profit factor is below 1.0 on H1 (0.87), M15 (0.92) and M5 (0.97), and none of the nine nearby settings is profitable out-of-sample. On H1 the order of moves inside each hour cannot be settled without tick data: with the best price first on bars that touch both levels, the out-of-sample profit factor is 1.44; with the stop first, it is 0.87. On M15 and M5 both bounds lose money out-of-sample.</div>
+<div class="wrap">
+<table>
+<tr><th>Timeframe</th><th>All trades</th><th>Out-of-sample trades</th><th>Out-of-sample PF</th><th>Out-of-sample net $ (R)</th><th>Verdict</th></tr>
+<tr><td>H1 (the chart)</td><td>1049</td><td>617</td><td>0.87</td><td>-224.35 (-56.1 R)</td><td>FAIL. Needs tick data to decide.</td></tr>
+<tr><td>M15</td><td>1835</td><td>993</td><td>0.92</td><td>-199.84 (-50.0 R)</td><td>FAIL. Both bounds lose money.</td></tr>
+<tr><td>M5</td><td>2149</td><td>1190</td><td>0.97</td><td>-97.31 (-24.3 R)</td><td>FAIL. Both bounds lose money.</td></tr>
+</table>
+</div>
+<p class="small">Earlier run on Exness H1 bars from MT5 (validation-results-EXNESS-H1.txt): 614 out-of-sample trades, profit factor 0.84, net -70.3 R. The same verdict: FAIL.</p>
+<p>Read as points, with the author's numbers typed as points (stop $0.40, target $1.20), the H1 out-of-sample profit factor is 0.15.</p>
+<p>Copied from <code>validation-results-HISTDATA-H1.txt</code>, the H1 report:</p>
+<pre>Validation: GOLD ORB (port) on XAUUSD (HistData), hourly bars
+Hourly bars from 2021-11-15 00:00 to 2026-11-13 20:00 (UTC)
+On this symbol 1 point = 0.001 dollars. Main test: stop $4.00, target $12.00, trailing from $7.00 at $1.00 behind.
+Spread: 200 points ($0.20) on every bar, a typical Exness spread. HistData has bid prices only, so the spread is an assumption. Results: dollars per ounce, and R (1 R = stop distance).
+
+Period                     Trades   Win %        PF      Net $    Net R    Avg R
+All, closed only             1049    29.9      0.91    -255.07    -63.8   -0.061
+All, open at last price      1049    29.9      0.91    -255.07    -63.8   -0.061
+In-sample                     432    33.1      0.97     -30.72     -7.7   -0.018
+Out-of-sample, closed         617    27.7      0.87    -224.35    -56.1   -0.091
+Out-of-sample, with open      617    27.7      0.87    -224.35    -56.1   -0.091
+
+Closed trades by exit: stop 731, target 119, trailing stop 199
+Buys (closed): 560 trades, win 31.2%, PF 0.98, net -8.8 R
+Sells (closed): 489 trades, win 28.4%, PF 0.84, net -55.0 R
+Trading days with a closed trade: 887, trades per such day: 1.18
+Bars that touched both the stop and the target (stop taken first): 110
+Largest drop from a peak (open trades included): -92.7 R = -92.7% of the balance at 1% risk per trade. The author&#39;s halt is 10%: would have been hit.
+
+Same numbers typed as points on this symbol (stop $0.40, target $1.20, trailing $0.70 / $0.10):
+Literal, all with open       1049     5.7      0.18    -323.60   -809.0   -0.771
+Literal, out-of-sample        617     4.9      0.15    -198.80   -497.0   -0.806
+
+Trailing stop switched off:
+No trailing, all with open   1049    23.5      0.93    -212.81    -53.2   -0.051
+No trailing, out-of-sample    617    22.4      0.87    -252.35    -63.1   -0.102
+
+Optimistic bound: on bars that touch both levels, the best price comes first (trailing moves first too):
+Optimistic, all with open    1049    29.6      1.09    +226.07    +56.5   +0.054
+Optimistic, out-of-sample     617    30.6      1.44    +578.19   +144.5   +0.234
+
+Nearby settings: out-of-sample profit factor, open trades at last price
+  target \ stop    stop $3.0  stop $4.0  stop $5.0
+  target $9.0          0.76       0.76       0.76
+  target $12.0         0.86       0.87       0.85
+  target $15.0         0.93       0.93       0.88
+
+Pass rules
+  FAIL  Out-of-sample profit factor above 1.0
+  PASS  At least 100 out-of-sample trades (617 so far, 617 closed)
+  FAIL  At least two thirds of the nearby settings profitable out-of-sample (0 of 9)
+Overall: FAIL
+
+Verdict: The result depends on the order of moves inside each hour: it needs tick data to decide. Not proven either way.</pre>
+
+<h2>Files in this folder</h2>
+<div class="wrap">
+<table>
+<tr><th>File</th><th>What it is</th></tr>
+<tr><td>strategy.py</td><td>The rules in Python. The chart and the history test both run this file. Identical to the original in Strategies-GoldORB.</td></tr>
+<tr><td>validate.py</td><td>The history test: the checks, the statistics and the report writer. This copy does not use MetaTrader 5.</td></tr>
+<tr><td>validate_histdata.py</td><td>Builds the H1, M15 and M5 bars from the HistData zip files and writes the three reports.</td></tr>
+<tr><td>validation-results-HISTDATA-H1.txt, -M15.txt, -M5.txt</td><td>The three reports, one complete run per timeframe. The chart compares each run with its own report.</td></tr>
+<tr><td>validation-results.txt</td><td>An older copy of the H1 report. The chart no longer reads it.</td></tr>
+<tr><td>validation-results-EXNESS-H1.txt</td><td>The earlier MT5 run on Exness H1 bars. Kept for comparison; the chart does not use it.</td></tr>
+<tr><td>index.html</td><td>This page.</td></tr>
+</table>
+</div>
+
+<p class="small">Results saved on 28 Nov 2026 at 15:00 (the three HistData reports). When the history test runs again, update this page.</p>
+</main>
+</body>
+</html>

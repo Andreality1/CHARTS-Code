@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "quantum-chart",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "set LIVE_LAB_PORT=8795&& python -B live-lab/start_chart.py quantum-xauusd"],
+      "port": 8795,
+      "url": "http://live-lab.localhost:8795"
+    }
+  ]
+}

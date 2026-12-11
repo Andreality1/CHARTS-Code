@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gold Feed Chart</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6b66;
+    --up: #1f7a4d; --down: #b3362b; --grid: #e4e4df; --accent: #2f5fa8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #151614; --panel: #1f201d; --ink: #ecebe6; --muted: #9a9a93;
+      --up: #3fbf7f; --down: #e06b5e; --grid: #2e2f2b; --accent: #7fa6e6;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #151614; --panel: #1f201d; --ink: #ecebe6; --muted: #9a9a93;
+    --up: #3fbf7f; --down: #e06b5e; --grid: #2e2f2b; --accent: #7fa6e6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.4 system-ui, Segoe UI, Arial, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+           justify-content: space-between; padding: 14px 16px; }
+  h1 { font-size: 18px; margin: 0; }
+  .status { color: var(--muted); font-size: 13px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+         background: var(--muted); margin-right: 6px; }
+  .dot.ok { background: var(--up); }
+  .dot.bad { background: var(--down); }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 16px 12px; }
+  .tabs button { border: 1px solid var(--grid); background: var(--panel); color: var(--ink);
+                 padding: 6px 12px; border-radius: 6px; cursor: pointer; font: inherit; }
+  .tabs button.active { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  main { padding: 0 16px 16px; }
+  .card { background: var(--panel); border: 1px solid var(--grid); border-radius: 10px; padding: 12px; }
+  canvas { width: 100%; height: 60vh; min-height: 320px; display: block; }
+  .info { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 10px; color: var(--muted); font-size: 13px; }
+  .info b { color: var(--ink); font-weight: 600; }
+  .link { margin-top: 10px; font-size: 12px; color: var(--muted); word-break: break-all; }
+  @media (max-width: 600px) { main, header, .tabs { padding-left: 16px; padding-right: 16px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Gold (<span id="symbol">XAUUSD</span>) feed</h1>
+  <div class="status"><span class="dot" id="dot"></span><span id="statusText">connecting…</span></div>
+</header>
+<div class="tabs" id="tabs"></div>
+<main>
+  <div class="card">
+    <canvas id="chart"></canvas>
+    <div class="info">
+      <span>Open <b id="o">–</b></span>
+      <span>High <b id="h">–</b></span>
+      <span>Low <b id="l">–</b></span>
+      <span>Close <b id="c">–</b></span>
+      <span>Bars <b id="n">–</b></span>
+      <span>Ticks <b id="t">–</b></span>
+    </div>
+  </div>
+  <div class="link">Shared link for other apps: <span id="link"></span></div>
+</main>
+<script>
+(() => {
+  const TFS = ["M1", "M5", "M15", "M30", "H1"];
+  const SHOW = 150;               // candles drawn on screen
+  let tf = "M1";
+  let bars = [];
+  const canvas = document.getElementById("chart");
+  const ctx = canvas.getContext("2d");
+  const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+  document.getElementById("link").textContent = location.origin + "/api/candles?tf=M1";
+
+  const tabs = document.getElementById("tabs");
+  for (const name of TFS) {
+    const b = document.createElement("button");
+    b.textContent = name;
+    b.onclick = () => { tf = name; mark(); load(); };
+    b.dataset.tf = name;
+    tabs.appendChild(b);
+  }
+  function mark() {
+    for (const b of tabs.children) b.classList.toggle("active", b.dataset.tf === tf);
+  }
+
+  function fit() {
+    const r = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(r.width * dpr);
+    canvas.height = Math.round(r.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+
+  function draw() {
+    const w = canvas.getBoundingClientRect().width;
+    const h = canvas.getBoundingClientRect().height;
+    ctx.clearRect(0, 0, w, h);
+    const view = bars.slice(-SHOW);
+    if (view.length === 0) {
+      ctx.fillStyle = css("--muted");
+      ctx.font = "14px system-ui";
+      ctx.fillText("Waiting for data from the MT4 exporter…", 16, 28);
+      return;
+    }
+    let lo = Infinity, hi = -Infinity;
+    for (const b of view) { if (b.low < lo) lo = b.low; if (b.high > hi) hi = b.high; }
+    const pad = (hi - lo) * 0.05 || 1;
+    lo -= pad; hi += pad;
+    const padL = 60, padB = 22, padT = 8, padR = 8;
+    const plotW = w - padL - padR, plotH = h - padB - padT;
+    const y = (p) => padT + (hi - p) / (hi - lo) * plotH;
+    const slot = plotW / view.length;
+    const bodyW = Math.max(1, slot * 0.7);
+
+    ctx.strokeStyle = css("--grid");
+    ctx.fillStyle = css("--muted");
+    ctx.font = "12px system-ui";
+    for (let i = 0; i <= 4; i++) {
+      const p = lo + (hi - lo) * i / 4;
+      const yy = y(p);
+      ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke();
+      ctx.fillText(p.toFixed(2), 4, yy + 4);
+    }
+    view.forEach((b, i) => {
+      const x = padL + slot * i + slot / 2;
+      const up = b.close >= b.open;
+      ctx.strokeStyle = up ? css("--up") : css("--down");
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.beginPath(); ctx.moveTo(x, y(b.high)); ctx.lineTo(x, y(b.low)); ctx.stroke();
+      const top = y(Math.max(b.open, b.close));
+      const bot = y(Math.min(b.open, b.close));
+      ctx.fillRect(x - bodyW / 2, top, bodyW, Math.max(1, bot - top));
+    });
+    const last = view[view.length - 1];
+    const d = new Date(last.time * 1000);
+    ctx.fillStyle = css("--muted");
+    ctx.fillText(d.toISOString().slice(0, 16).replace("T", " ") + " UTC", padL, h - 6);
+  }
+
+  function showLast() {
+    const b = bars[bars.length - 1];
+    const set = (id, v) => document.getElementById(id).textContent = v;
+    if (!b) { ["o","h","l","c","n"].forEach(k => set(k, "–")); return; }
+    set("o", b.open.toFixed(2)); set("h", b.high.toFixed(2));
+    set("l", b.low.toFixed(2)); set("c", b.close.toFixed(2));
+    set("n", bars.length);
+  }
+
+  async function load() {
+    try {
+      const r = await fetch("/api/candles?tf=" + tf, { cache: "no-store" });
+      const j = await r.json();
+      bars = j.bars || [];
+      showLast();
+      draw();
+    } catch (e) { setStatus(false, "hub not reachable"); }
+  }
+
+  async function status() {
+    try {
+      const r = await fetch("/api/status", { cache: "no-store" });
+      const j = await r.json();
+      document.getElementById("symbol").textContent = j.symbol;
+      document.getElementById("t").textContent = j.ticks_seen;
+      const last = j.last_tick_utc;
+      const age = last ? Math.round(Date.now() / 1000 - last) : null;
+      setStatus(age !== null && age < 60, age === null ? "no ticks yet" : `last tick ${age}s ago`);
+    } catch (e) { setStatus(false, "hub not reachable"); }
+  }
+
+  function setStatus(ok, text) {
+    document.getElementById("dot").className = "dot " + (ok ? "ok" : "bad");
+    document.getElementById("statusText").textContent = text;
+  }
+
+  window.addEventListener("resize", fit);
+  mark();
+  fit();
+  load();
+  status();
+  setInterval(load, 2000);
+  setInterval(status, 2000);
+})();
+</script>
+</body>
+</html>

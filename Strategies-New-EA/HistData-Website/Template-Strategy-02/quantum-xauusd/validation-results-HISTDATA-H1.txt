@@ -1,0 +1,38 @@
+Validation: Quantum XAUUSD Silver Trader (port) on XAUUSD (HistData), hourly bars
+Hourly bars from 2021-11-15 00:00 to 2026-11-13 20:00 (UTC)
+On this symbol 1 point = 0.001 dollars. Values in strategy.py: threshold 0.65, rsi_period 14, rsi_weight 2.0, adx_period 14, adx_weight 1.0, fast_ma 50, slow_ma 200, ma_weight 1.0, consistency_period 20, consistency_weight 1.0, volatility_floor 0.35, atr_period 14, sl_atr 8.0, tp_atr 0.7, min_bars 1, trailing True, trail_base 1.5, trail_max 4.0, trail_activation 1.0, trail_sensitivity 0.7.
+Spread: 200 points ($0.20) on every bar, a typical Exness spread. HistData has bid prices only, so the spread is an assumption. Results: dollars per ounce, and R (1 R = stop distance).
+
+Period                     Trades   Win %        PF      Net $    Net R    Avg R
+All, closed only             3962    94.0      1.19   +4279.25    +91.3   +0.023
+All, open at last price      3968    93.9      1.18   +4176.13    +90.4   +0.023
+In-sample                    1444    94.9      1.69   +1917.53    +49.2   +0.034
+Out-of-sample, closed        2518    93.4      1.12   +2361.72    +42.1   +0.017
+Out-of-sample, with open     2524    93.3      1.11   +2258.60    +41.2   +0.016
+
+Closed trades by exit: stop 236, target 3723, trailing stop 3
+Buys (closed): 2425 trades, win 94.9%, PF 1.50, net +81.7 R
+Sells (closed): 1537 trades, win 92.5%, PF 0.90, net +9.6 R
+Trading days with a closed trade: 752, trades per such day: 5.27
+Bars that touched both the stop and the target (stop taken first): 2
+Open buy from 2026-11-12 08:00 at 3964.915, stop 3852.158
+Open sell from 2026-11-12 16:00 at 3870.065, stop 4036.348
+Open sell from 2026-11-12 17:00 at 3878.955, stop 4044.243
+Open sell from 2026-11-12 18:00 at 3874.045, stop 4032.822
+Open sell from 2026-11-12 21:00 at 3874.665, stop 4021.623
+Open sell from 2026-11-12 23:00 at 3877.815, stop 4017.653
+Largest drop from a peak (open trades included): -25.3 R = -25.3% of the balance at 1% risk per trade.
+
+Nearby settings: out-of-sample profit factor, open trades at last price
+  tp_atr \ sl_atr  sl_atr 6.0     sl_atr 8.0     sl_atr 10.0    
+  tp_atr 0.5             1.02        1.03        1.17
+  tp_atr 0.7             1.10        1.11        1.24
+  tp_atr 0.9             1.09        1.10        1.18
+
+Pass rules
+  PASS  Out-of-sample profit factor above 1.0
+  PASS  At least 100 out-of-sample trades (2524 so far, 2518 closed)
+  PASS  At least two thirds of the nearby settings profitable out-of-sample (9 of 9)
+Overall: PASS
+
+Verdict: Profitable out-of-sample on this data.

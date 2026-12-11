@@ -1,0 +1,32 @@
+Validation: FvgGold v2.01 with stale orders cancelled (our variant, not the published expert) on XAUUSD (HistData), 15-minute bars
+15-minute bars from 2021-11-15 00:00 to 2026-11-13 21:30 (UTC)
+On this symbol 1 point = 0.001 dollars. Values in strategy.py: fvg_buffer 3.0, rr 1.5, min_score 50.0, min_gap 25, max_age 20, min_age 2, w_gap 30.0, w_disp 30.0, w_htf 20.0, w_fresh 10.0, w_pd 10.0, use_ob True, ob_atr 1.5, ob_lookback 50, ob_min 10, ob_bonus 20.0, ob_dist 200, ema_fast 50, ema_slow 200, daily_loss 5.0, be_atr 0.5, use_killzone True, cancel_stale True.
+Spread: 200 points ($0.20) on every bar, a typical Exness spread. HistData has bid prices only, so the spread is an assumption. Results: dollars per ounce, and R (1 R = stop distance).
+
+Period                     Trades   Win %        PF      Net $    Net R    Avg R
+All, closed only             2710    52.5      0.88    -625.03   -144.2   -0.053
+All, open at last price      2710    52.5      0.88    -625.03   -144.2   -0.053
+In-sample                    1051    61.1      1.00      -3.81     -6.0   -0.006
+Out-of-sample, closed        1659    47.1      0.83    -621.22   -138.2   -0.083
+Out-of-sample, with open     1659    47.1      0.83    -621.22   -138.2   -0.083
+
+Closed trades by exit: stop 2087, target 623
+Buys (closed): 1554 trades, win 52.5%, PF 0.87, net -85.1 R
+Sells (closed): 1156 trades, win 52.6%, PF 0.88, net -59.0 R
+Trading days with a closed trade: 1155, trades per such day: 2.35
+Bars that touched both the stop and the target (stop taken first): 166
+Largest drop from a peak (open trades included): -171.0 R = -171.0% of the balance at 1% risk per trade.
+
+Nearby settings: out-of-sample profit factor, open trades at last price
+  rr \ fvg_buffer  fvg_buffer 2.3     fvg_buffer 3.0     fvg_buffer 3.8     
+  rr 1.1             0.76        0.79        0.81
+  rr 1.5             0.78        0.83        0.84
+  rr 1.9             0.81        0.87        0.85
+
+Pass rules
+  FAIL  Out-of-sample profit factor above 1.0
+  PASS  At least 100 out-of-sample trades (1659 so far, 1659 closed)
+  FAIL  At least two thirds of the nearby settings profitable out-of-sample (0 of 9)
+Overall: FAIL
+
+Verdict: Out-of-sample profit factor is at or below 1: the rules do not make a profit on this data.

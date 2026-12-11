@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order panel (extracted)</title>
+<style>
+/* Extracted from Strategies-Test-November-26_22_55_39/index.html. Only the styles the order panel uses. */
+:root {
+  --bg: #0f1216; --panel: #171b21; --raised: #1f252d; --line: #2c333d;
+  --text: #e8ebef; --muted: #9aa4b1; --bid: #e3b341; --ask: #6cb6ff;
+  --gain: #3ecf8e; --loss: #ff6b6b;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+.wrap { max-width: 420px; margin: 0 auto; padding: 16px; }
+button, input { font: inherit; }
+button { padding: 6px 10px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+button:disabled { opacity: 0.5; cursor: default; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.card h2 { font-size: 15px; margin: 0 0 8px; }
+.values { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: 13.5px; }
+.values span { color: var(--muted); }
+.values strong { font: 600 15px var(--mono); text-align: right; }
+.up { color: var(--gain); } .down { color: var(--loss); } .flat { color: var(--muted); }
+.note { color: var(--muted); font-size: 12.5px; margin: 6px 0 0; }
+.live-box { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.live-switch { position: relative; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.live-switch input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
+.live-track { position: relative; width: 38px; height: 22px; border-radius: 999px; background: var(--line); transition: background .15s; }
+.live-track::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--text); transition: transform .15s; }
+.live-switch input:checked + .live-track { background: var(--loss); }
+.live-switch input:checked + .live-track::after { transform: translateX(16px); }
+.live-state { font-size: 13px; font-weight: 600; color: var(--muted); }
+.live-state.on { color: var(--loss); }
+.order-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 4px 0 10px; }
+.order-grid label { display: grid; gap: 3px; color: var(--muted); font-size: 12px; }
+.order-grid input { width: 100%; padding: 5px 6px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; font: 14px var(--mono); }
+.total-show { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
+.total-show strong { font: 600 16px var(--mono); }
+.total-show.stop strong { color: var(--loss); }
+.total-show.take strong { color: var(--gain); }
+.readout { display: block; margin-top: 2px; font: 12px var(--mono); color: var(--muted); }
+.readout.stop { color: var(--loss); }
+.readout.take { color: var(--gain); }
+.one-click { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; color: var(--muted); user-select: none; }
+.switch-hit { display: flex; cursor: pointer; position: relative; }
+.one-click input { position: absolute; opacity: 0; width: 0; height: 0; }
+.one-click .switch { width: 34px; height: 18px; border-radius: 9px; background: var(--line); position: relative; transition: background 0.15s; flex: none; }
+.one-click .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: transform 0.15s, background 0.15s; }
+.one-click input:checked + .switch { background: rgba(227, 179, 65, 0.35); }
+.one-click input:checked + .switch::after { transform: translateX(16px); background: var(--bid); }
+.one-click:has(input:checked) { color: var(--bid); font-weight: 650; }
+.order-buttons { display: flex; gap: 8px; }
+.order-buttons button { flex: 1; padding: 8px 10px; font-weight: 700; }
+button.buy { border-color: var(--gain); color: var(--gain); }
+button.sell { border-color: var(--loss); color: var(--loss); }
+.ticket { margin-top: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); }
+.ticket .values { margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Live trading gate: real-account orders need BOTH controls on. -->
+  <div class="live-panel">
+    <label class="live-box" title="Tick to confirm that orders here use real money"><input type="checkbox" id="liveBox"> I confirm real money</label>
+    <label class="live-switch" title="Switch on to send real-account orders (the box must be ticked too)"><input type="checkbox" id="liveSwitch"><span class="live-track"></span><span>Live trading</span></label>
+    <span class="live-state" id="liveState">Live off: real accounts are refused</span>
+  </div>
+
+  <!-- The order panel itself (the "Trade on MT5" card). The automatic-orders box is left out. -->
+  <div class="card" id="orderCard">
+    <h2>Trade on MT5</h2>
+    <div class="one-click" title="On: BUY and SELL place the order at once, with no ticket and no Send to MT5. MT5 still checks it first."><label class="switch-hit"><input type="checkbox" id="oneClick" aria-label="One-click trading"><span class="switch"></span></label><span>One-click trading</span></div>
+    <div class="note" id="accountLine">Checking the MT5 account...</div>
+    <div class="order-grid">
+      <label>Volume (lots)<input type="number" id="orderVolume" min="0" step="0.01" value="0.01"></label>
+      <label>SET STOP LOSS ($)<input type="number" id="orderStop" min="0" step="0.01" placeholder="none"><span class="readout stop" id="stopSplit">OPEN TO CLOSE DECISION</span></label>
+      <div class="total-show stop"><span>STOP LOSS TOTAL ($)</span><strong id="stopTotalShown">none</strong></div>
+      <label>SET TAKE PROFIT ($)<input type="number" id="orderTake" min="0" step="0.01" placeholder="none"><span class="readout take" id="takeSplit">0.00$ TOTAL SET - 0.00$ SPREAD</span></label>
+      <div class="total-show take"><span>TAKE PROFIT TOTAL ($)</span><strong id="takeTotalShown">none</strong></div>
+    </div>
+    <div class="order-buttons">
+      <button id="buyButton" class="buy">BUY</button>
+      <button id="sellButton" class="sell">SELL</button>
+    </div>
+    <div class="ticket" id="ticket" hidden>
+      <div class="values" id="ticketValues"></div>
+      <div class="order-buttons">
+        <button id="sendOrder">Send to MT5</button>
+        <button id="cancelOrder">Cancel</button>
+      </div>
+    </div>
+    <p class="note" id="orderMessage"></p>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const money = value => `${value.toFixed(2)}$`;
+
+// ---------------------------------------------------------------------------
+// Server calls. The panel talks to these endpoints; a server must provide them.
+//   GET  /api/account              connection, account, live state, spread, coverall
+//   POST /api/live                 {switch, box} -> live state
+//   POST /api/order/check          {side, volume, stop, take} -> ticket
+//   POST /api/order/send           {ticket_id} -> placed order
+// ---------------------------------------------------------------------------
+async function callApi(path, body) {
+  const options = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+  const response = await fetch(path, options);
+  let data = {};
+  try { data = await response.json(); } catch { /* the reply was not JSON */ }
+  if (!response.ok) throw new Error(data.error || 'MT5 did not answer.');
+  return data;
+}
+
+// A dollar amount from a box: null when the box is empty, an error when it is not a number.
+function dollarsOrNull(id, name) {
+  const text = $(id).value.trim();
+  if (text === '') return null;
+  const value = Number(text);
+  if (!Number.isFinite(value) || value < 0) throw new Error(`The ${name} must be a number of dollars, or left empty.`);
+  return value;
+}
+
+// ---------------------------------------------------------------------------
+// Live trading gate.
+// ---------------------------------------------------------------------------
+let liveSending = false;
+function showLive(state) {
+  $('liveBox').checked = state.live_box;
+  $('liveSwitch').checked = state.live_switch;
+  $('liveState').textContent = state.live_on ? 'LIVE: real-account orders are sent'
+    : state.live_box ? 'Live off: switch on Live trading to confirm'
+    : state.live_switch ? 'Live off: tick the box to confirm'
+    : 'Live off: real accounts are refused';
+  $('liveState').classList.toggle('on', state.live_on);
+}
+async function changeLive() {
+  liveSending = true;
+  $('liveBox').disabled = true;
+  $('liveSwitch').disabled = true;
+  try {
+    showLive(await callApi('/api/live', { switch: $('liveSwitch').checked, box: $('liveBox').checked }));
+  } catch (error) {
+    $('orderMessage').textContent = error.message;
+  } finally {
+    liveSending = false;
+    $('liveBox').disabled = false;
+    $('liveSwitch').disabled = false;
+    refreshAccount();  // show what the server really holds, even after an error
+  }
+}
+$('liveBox').addEventListener('change', changeLive);
+$('liveSwitch').addEventListener('change', changeLive);
+
+// ---------------------------------------------------------------------------
+// Spread and coverall per lot, from the server. The server must set these.
+// null: not known yet. 'old': the server does not send them.
+// ---------------------------------------------------------------------------
+let spreadPerLot = null;    // dollars the spread costs per lot
+let coverallPerLot = null;  // dollars per lot the broker needs beyond the spread (its minimum stop distance)
+function spreadMessage() {
+  return spreadPerLot === 'old'
+    ? 'The spread is not sent by the running server. Restart it.'
+    : 'No spread from MT5 right now, so the total cannot be worked out.';
+}
+
+// The stop loss box: 'open' (blank or 0), 'set' (with its total), or 'error' / 'unknown'.
+// A typed stop is never less than the minimum: spread plus coverall at this volume.
+function stopPlan() {
+  const volume = Math.max(0, Number($('orderVolume').value) || 0);
+  const text = $('orderStop').value.trim();
+  if (text === '' || Number(text) === 0) return { state: 'open' };
+  const typed = Number(text);
+  if (!Number.isFinite(typed) || typed < 0) return { state: 'error', message: 'The stop loss must be a number of dollars, or left empty.' };
+  if (typeof spreadPerLot !== 'number' || typeof coverallPerLot !== 'number') return { state: 'unknown', message: spreadMessage() };
+  const spread = Math.round(spreadPerLot * volume * 100) / 100;
+  // The minimum, rounded up to the cent so it is never below what the broker accepts.
+  const minimum = Math.ceil(Number(((spreadPerLot + coverallPerLot) * volume * 100).toFixed(6))) / 100;
+  const total = Math.ceil(Number((Math.max(typed, minimum) * 100).toFixed(6))) / 100;
+  return { state: 'set', total, spread, coverall: Math.round((total - spread) * 100) / 100, raised: typed < minimum };
+}
+// The stop loss the order uses: its total in dollars, or '' for none. Throws when it cannot be used yet.
+function stopForOrder() {
+  const plan = stopPlan();
+  if (plan.state === 'open') return '';
+  if (plan.state === 'set') return plan.total;
+  throw new Error(plan.message);
+}
+// Updates the stop and take boxes under the inputs.
+function showSides() {
+  const volume = Math.max(0, Number($('orderVolume').value) || 0);
+  const plan = stopPlan();
+  if (plan.state === 'open') {
+    $('stopSplit').textContent = 'OPEN TO CLOSE DECISION';
+    $('stopTotalShown').textContent = 'none';
+  } else if (plan.state === 'set') {
+    $('stopSplit').textContent = `${money(plan.spread)} SPREAD + ${money(plan.coverall)} COVERALL${plan.raised ? ' (raised to the minimum)' : ''}`;
+    $('stopTotalShown').textContent = money(plan.total);
+  } else {
+    $('stopSplit').textContent = plan.message;
+    $('stopTotalShown').textContent = 'none';
+  }
+  const takeText = $('orderTake').value.trim();
+  const takeSet = takeText === '' || !Number.isFinite(Number(takeText)) || Number(takeText) <= 0 ? null : Number(takeText);
+  if (typeof spreadPerLot !== 'number') {
+    $('takeSplit').textContent = spreadMessage();
+    $('takeTotalShown').textContent = 'none';
+    return;
+  }
+  const spread = Math.round(spreadPerLot * volume * 100) / 100;
+  if (takeSet === null) {
+    $('takeSplit').textContent = `${money(0)} TOTAL SET - ${money(spread)} SPREAD`;
+    $('takeTotalShown').textContent = 'none';
+  } else {
+    const earn = Math.round((takeSet - spread) * 100) / 100;
+    $('takeSplit').textContent = `${money(takeSet)} TOTAL SET - ${money(spread)} SPREAD`;
+    $('takeTotalShown').textContent = money(earn);
+  }
+}
+for (const id of ['orderVolume', 'orderStop', 'orderTake']) $(id).addEventListener('input', showSides);
+
+// ---------------------------------------------------------------------------
+// Ticket flow: BUY or SELL checks the order; Send to MT5 places it, once.
+// ---------------------------------------------------------------------------
+let ticketId = null;     // the checked ticket on screen, if any
+let ticketTimer = null;  // hides the ticket when its time runs out
+let sending = false;
+
+function hideTicket() {
+  clearTimeout(ticketTimer);
+  ticketId = null;
+  $('ticket').hidden = true;
+}
+
+function setTradeBusy(busy) {
+  for (const id of ['buyButton', 'sellButton', 'sendOrder', 'cancelOrder']) $(id).disabled = busy;
+}
+
+function showTicket(ticket) {
+  ticketId = ticket.ticket_id;
+  const box = $('ticketValues');
+  box.replaceChildren();
+  const add = (label, text, cls) => {
+    const name = document.createElement('span'); name.textContent = label;
+    const value = document.createElement('strong'); value.textContent = text; if (cls) value.className = cls;
+    box.append(name, value);
+  };
+  const price = value => value.toFixed(ticket.digits);
+  const amount = value => value === null ? '-' : `${value.toFixed(2)} ${ticket.currency}`;
+  add('Side', ticket.side.toUpperCase(), ticket.side === 'buy' ? 'up' : 'down');
+  add('Volume', `${ticket.volume} lots ${ticket.symbol}`);
+  add('Price (about)', price(ticket.entry));
+  add('Stop loss', ticket.sl ? price(ticket.sl) : 'none');
+  add('Loss at stop (about)', amount(ticket.loss_at_stop), 'down');
+  add('Take profit', ticket.tp ? price(ticket.tp) : 'none');
+  add('Profit at take (about)', amount(ticket.profit_at_take), 'up');
+  add('Margin needed', amount(ticket.margin));
+  $('ticket').hidden = false;
+  clearTimeout(ticketTimer);
+  ticketTimer = setTimeout(() => {
+    hideTicket();
+    $('orderMessage').textContent = 'The ticket ran out of time. Press BUY or SELL to make a new one.';
+  }, ticket.expires_in * 1000);
+}
+
+async function askTicket(side) {
+  if (sending) return;
+  hideTicket();
+  setTradeBusy(true);
+  $('orderMessage').textContent = 'Checking the order with MT5...';
+  try {
+    const ticket = await callApi('/api/order/check', {
+      side,
+      volume: Number($('orderVolume').value),
+      stop: stopForOrder(),
+      take: dollarsOrNull('orderTake', 'take profit'),
+    });
+    showTicket(ticket);
+    $('orderMessage').textContent = 'Nothing is sent yet. Press Send to MT5 to place this order.';
+  } catch (error) {
+    $('orderMessage').textContent = error.message;
+  } finally {
+    setTradeBusy(false);
+  }
+  // One-click trading: the checked ticket goes straight to MT5, with no Send to MT5 press.
+  if ($('oneClick').checked && ticketId) await sendTicket();
+}
+
+async function sendTicket() {
+  if (!ticketId || sending) return;
+  const id = ticketId;
+  sending = true;
+  setTradeBusy(true);
+  hideTicket();
+  $('orderMessage').textContent = 'Sending the order to MT5...';
+  try {
+    const placed = await callApi('/api/order/send', { ticket_id: id });
+    const price = value => value.toFixed(placed.digits);
+    $('orderMessage').textContent =
+      `Placed ${placed.side.toUpperCase()} ${placed.volume} lots ${placed.symbol} at ${price(placed.price)}, order ${placed.ticket}. ` +
+      `Stop loss ${placed.sl ? price(placed.sl) : 'none'}, take profit ${placed.tp ? price(placed.tp) : 'none'}.`;
+  } catch (error) {
+    $('orderMessage').textContent = error.message;
+  } finally {
+    sending = false;
+    setTradeBusy(false);
+    refreshAccount();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Account line and live state, read from the server.
+// ---------------------------------------------------------------------------
+async function refreshAccount() {
+  try {
+    const account = await callApi('/api/account');
+    if (!liveSending) showLive(account);
+    spreadPerLot = !('spread_per_lot' in account) ? 'old' : account.spread_per_lot;
+    coverallPerLot = typeof account.coverall_per_lot === 'number' ? account.coverall_per_lot : null;
+    if (!account.connected) {
+      $('accountLine').textContent = account.blocked || 'MT5 is not connected.';
+      showSides();
+      return;
+    }
+    const kind = account.demo ? 'Demo account' : 'REAL account';
+    $('accountLine').textContent =
+      `${kind} ${account.login} on ${account.server}. Balance ${account.balance.toFixed(2)} ${account.currency}.` +
+      (account.blocked ? ` ${account.blocked}` : '');
+    showSides();
+  } catch {
+    $('accountLine').textContent = 'Could not read the MT5 account.';
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Buttons and the ticket reset when the order changes.
+// ---------------------------------------------------------------------------
+$('buyButton').addEventListener('click', () => askTicket('buy'));
+$('sellButton').addEventListener('click', () => askTicket('sell'));
+$('sendOrder').addEventListener('click', sendTicket);
+$('cancelOrder').addEventListener('click', () => {
+  hideTicket();
+  $('orderMessage').textContent = 'Ticket cancelled. Nothing was sent.';
+});
+// Changing the order makes the ticket on screen out of date, so it goes away.
+for (const id of ['orderVolume', 'orderStop', 'orderTake']) {
+  $(id).addEventListener('input', () => {
+    if (!ticketId) return;
+    hideTicket();
+    $('orderMessage').textContent = 'The order changed. Press BUY or SELL to check it again.';
+  });
+}
+
+refreshAccount();
+setInterval(refreshAccount, 5000);
+</script>
+</body>
+</html>

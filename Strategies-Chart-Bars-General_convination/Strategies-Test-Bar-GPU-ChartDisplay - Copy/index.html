@@ -1,0 +1,2088 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strategies-Test-GENERAL</title>
+<style>
+:root {
+  --bg: #0f1216; --panel: #171b21; --raised: #1f252d; --line: #2c333d;
+  --text: #e8ebef; --muted: #9aa4b1; --bid: #e3b341; --ask: #6cb6ff;
+  --gain: #3ecf8e; --loss: #ff6b6b;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+.wrap { max-width: 1700px; margin: 0 auto; padding: 16px; }
+header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+h1 { font-size: 19px; margin: 0 auto 0 0; font-weight: 650; }
+select, button { padding: 6px 10px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; font: 14px "Segoe UI", system-ui, sans-serif; cursor: pointer; }
+button.on { border-color: var(--bid); color: var(--bid); }
+.group { display: flex; gap: 4px; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; background: var(--raised); font-size: 13px; font-weight: 600; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.pill.live .dot { background: var(--gain); }
+.pill.bad .dot { background: var(--loss); }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; }
+@media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
+/* The control block above the chart: a name column on the left, the controls on the right. */
+.controls { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 6px 12px; margin-bottom: 10px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.controls .row { display: contents; }
+/* The information subpanel: the chart's Time frame and UT Bot settings, grouped under one title. */
+.subpanel { border-color: #3a4552; }
+.subpanel-title { grid-column: 1 / -1; padding-bottom: 6px; margin-bottom: 2px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 700; letter-spacing: 0.04em; color: var(--bid); }
+.row-name { align-self: start; min-height: 30px; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 650; color: var(--text); white-space: nowrap; }
+.controls label.row-name { color: var(--text); }
+#vpTools .row-name { white-space: normal; }  /* "Volume profile" wraps instead of running into its fields */
+.row-body { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-height: 30px; min-width: 0; }
+.controls button { height: 30px; padding: 0 10px; font-size: 13px; }
+.controls label, .field { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.controls label { cursor: pointer; }
+.controls .count { color: var(--muted); font-size: 13px; font-family: var(--mono); }
+.controls .error { color: var(--loss); white-space: normal; }
+.controls .error:empty { display: none; }
+.controls input[type=number], .controls input[type=text] { height: 30px; padding: 0 8px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; font: 13px var(--mono); }
+.controls input[type=number] { width: 68px; }
+.controls input[type=text] { width: 150px; }
+.frame-form { display: flex; align-items: center; gap: 4px; margin: 0; }
+.bars { width: 250px; }
+.pair { display: flex; align-items: center; gap: 12px; }
+.bars input[type=text] { flex: 1; width: auto; min-width: 0; }
+.chip { flex: 1; min-width: 0; height: 30px; display: flex; align-items: center; padding: 0 8px; border: 1px dashed var(--line); border-radius: 6px; color: var(--text); font: 13px var(--mono); white-space: nowrap; overflow: hidden; }
+@media (max-width: 640px) { .controls { grid-template-columns: 1fr; } }
+.panel-title { font-size: 15px; font-weight: 650; margin: 0 0 6px; }
+.chart { position: relative; height: min(72vh, 780px); min-height: 320px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+#grid, #labels { position: absolute; inset: 0; width: 100%; height: 100%; }
+#labels { pointer-events: none; }
+#gl { position: absolute; left: 0; top: 0; width: calc(100% - 76px); height: calc(100% - 26px); touch-action: none; cursor: grab; }
+#gl.dragging { cursor: grabbing; }
+#gl.drawing { cursor: crosshair; }
+.waiting { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 16px; pointer-events: none; }
+.waiting[hidden] { display: none; }
+.frame-bar { position: absolute; left: 0; right: 76px; top: 0; height: 30px; display: flex; align-items: center; justify-content: center; background: rgba(23, 27, 33, 0.88); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12.5px; cursor: crosshair; z-index: 2; user-select: none; }
+.status { color: var(--muted); font-size: 12.5px; margin-top: 6px; font-family: var(--mono); }
+#message { color: var(--loss); font-size: 13.5px; min-height: 1em; }
+aside { display: flex; flex-direction: column; gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.card h2 { font-size: 15px; margin: 0 0 8px; }
+.orders { overflow: auto; max-height: 300px; }
+.orders thead th { position: sticky; top: 0; background: var(--panel); }
+.orders table { width: 100%; border-collapse: collapse; font: 12.5px var(--mono); }
+.orders th, .orders td { text-align: right; padding: 3px 5px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.orders th:first-child, .orders td:first-child { text-align: left; }
+.orders th { color: var(--muted); font-weight: 600; }
+.values { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: 13.5px; }
+.values span { color: var(--muted); }
+.values strong { font: 600 15px var(--mono); text-align: right; }
+.up { color: var(--gain); } .down { color: var(--loss); } .flat { color: var(--muted); }
+details summary { cursor: pointer; font-weight: 650; font-size: 15px; }
+.style { padding: 8px 0; border-top: 1px solid var(--line); }
+.style:first-of-type { border-top: 0; }
+.style-top { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.style-top input[type=color] { width: 30px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; cursor: pointer; }
+.style-top label { margin-left: auto; font-weight: 400; color: var(--muted); font-size: 12.5px; display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.slider { display: grid; grid-template-columns: 74px 1fr 42px; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.slider input { width: 100%; accent-color: var(--bid); }
+.slider output { font-family: var(--mono); text-align: right; color: var(--text); }
+.note { color: var(--muted); font-size: 12.5px; margin: 6px 0 0; }
+body:not(.panel2):not(.panel3) .ut2-only, body:not(.copy) .copy-only, body.copy .main-only, body:not(.panel3) .only-panel3 { display: none; }
+/* Panel 2 shares the app's connection and symbol with panel 1, so it shows only its own chart controls. */
+body.copy .wrap { padding: 12px; }
+body.copy h1, body.copy #pill, body.copy #symbol, body.copy section > .note { display: none; }
+body.copy header .copy-only { margin-right: auto; }
+body.copy .chart { height: var(--chart-h, 600px); }
+</style></head>
+<body>
+<div class="wrap">
+  <header>
+    <button class="copy-only" id="expand">Expand to full screen</button>
+    <h1>Strategies-Test-GENERAL</h1>
+    <span class="pill" id="pill"><span class="dot"></span><span id="pillText">Connecting...</span></span>
+    <select id="symbol" aria-label="Symbol">
+      <option value="XAUUSDm">XAUUSDm</option>
+      <option value="XAUUSD247m">XAUUSD247m</option>
+    </select>
+    <div class="group" role="group" aria-label="Rows">
+      <button data-view="tick" class="on">Tick</button>
+      <button data-view="second">Second</button>
+      <button data-view="minute">Minute</button>
+      <button data-view="hour" class="main-only">Hour</button>
+    </div>
+    <div class="group" role="group" aria-label="Time shown">
+      <button data-span="60">1m</button>
+      <button data-span="300">5m</button>
+      <button data-span="900">15m</button>
+      <button data-span="1800">30m</button>
+      <button data-span="3600" class="on">1h</button>
+      <button data-span="86400">1d</button>
+      <button data-span="604800">Week</button>
+    </div>
+    <button id="live" class="on">Follow live</button>
+  </header>
+
+  <div class="layout">
+    <section>
+      <div class="controls main-only" id="chartControls">
+        <div class="row">
+          <span class="row-name">Period</span>
+          <div class="row-body" id="periodBody">
+            <div class="group" role="group" aria-label="Ticks, seconds, minutes or hours per row" id="rowCounts"></div>
+          </div>
+        </div>
+        <div class="row">
+          <span class="row-name">Chart</span>
+          <div class="row-body" id="chartBody">
+            <div class="group" role="group" aria-label="Chart type">
+              <button data-chart="line" class="on">Line</button>
+              <button data-chart="candles">Candles</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="row">
+          <span class="row-name">Drawing</span>
+          <div class="row-body">
+            <div class="group" role="group" aria-label="Tool">
+              <button data-tool="move" class="on">&#9995; Move</button>
+              <button data-tool="line">&#128207; Line</button>
+            </div>
+            <label><input type="checkbox" id="magnet" checked> Magnet (stick to the price)</label>
+            <label><input type="checkbox" id="showBoxes" checked> Show measurement boxes</label>
+            <button id="deleteLine">Delete selected line</button>
+            <button id="clearLines">Clear all lines</button>
+            <span class="count" id="lineCount">0 lines</span>
+          </div>
+        </div>
+      </div>
+      <div class="controls subpanel" aria-labelledby="subpanelTitle">
+        <div class="subpanel-title" id="subpanelTitle">INFORMATION SUBPANEL CHART 1</div>
+        <div class="row" id="frameTools">
+          <span class="row-name">Time frame</span>
+          <div class="row-body">
+            <div class="group" role="group" aria-label="Time frame unit">
+              <button data-unit="seconds">Seconds</button>
+              <button data-unit="minutes" class="on">Minutes</button>
+              <button data-unit="hours">Hours</button>
+              <button data-unit="days">Days</button>
+            </div>
+            <form id="frameForm" class="frame-form" autocomplete="off">
+              <input type="text" id="frameInput" aria-label="Time frame length, typed" placeholder="e.g. 7, 90s, 2h, 1d" spellcheck="false">
+              <button type="submit">Set</button>
+            </form>
+            <div class="group" role="group" aria-label="Time frame presets" id="frameValues"></div>
+            <span class="count error" id="frameError" role="alert"></span>
+          </div>
+        </div>
+        <div class="row" id="utTools">
+          <label class="row-name"><input type="checkbox" id="utOn" checked> UT Bot</label>
+          <div class="row-body">
+            <div class="field bars"><span>Bars</span><span class="chip" id="utBarName">5 minutes (Time frame)</span></div>
+            <div class="pair">
+              <label class="field">Key value <input type="number" id="utKey" min="0.1" max="20" step="0.1" value="1"></label>
+              <label class="field">ATR period <input type="number" id="utAtr" min="1" max="200" step="1" value="10"></label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="controls subpanel ut2-only" id="ut2Tools" aria-labelledby="subpanel2Title">
+        <div class="subpanel-title" id="subpanel2Title">INFORMATION SUBPANEL CHART 2</div>
+        <div class="row">
+          <span class="row-name">Time frame</span>
+          <div class="row-body">
+            <div class="group" role="group" aria-label="Time frame 2 unit">
+              <button data-unit2="seconds">Seconds</button>
+              <button data-unit2="minutes" class="on">Minutes</button>
+              <button data-unit2="hours">Hours</button>
+              <button data-unit2="days">Days</button>
+            </div>
+            <form id="ut2Form" class="frame-form" autocomplete="off">
+              <input type="text" id="ut2Frame" aria-label="Time frame 2 length, typed" placeholder="e.g. 7, 90s, 2h, 1d" spellcheck="false">
+              <button type="submit">Set</button>
+            </form>
+            <div class="group" role="group" aria-label="Time frame 2 presets" id="ut2Presets"></div>
+            <span class="count error" id="ut2Error" role="alert"></span>
+          </div>
+        </div>
+        <div class="row">
+          <label class="row-name"><input type="checkbox" id="ut2On" checked> UT Bot</label>
+          <div class="row-body">
+            <div class="field bars"><span>Bars</span><span class="chip" id="ut2BarName">15 minutes (Time frame)</span></div>
+            <div class="pair">
+              <label class="field">Key value <input type="number" id="ut2Key" min="0.1" max="20" step="0.1" value="1"></label>
+              <label class="field">ATR period <input type="number" id="ut2Atr" min="1" max="200" step="1" value="10"></label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="controls subpanel only-panel3" aria-labelledby="subpanel3Title">
+        <div class="subpanel-title" id="subpanel3Title">INFORMATION SUBPANEL CHART 3</div>
+        <div class="row" id="frame3Tools">
+          <span class="row-name">Time frame</span>
+          <div class="row-body">
+            <div class="group" role="group" aria-label="Time frame 3 unit">
+              <button data-unit3="seconds">Seconds</button>
+              <button data-unit3="minutes" class="on">Minutes</button>
+              <button data-unit3="hours">Hours</button>
+              <button data-unit3="days">Days</button>
+            </div>
+            <form id="frame3Form" class="frame-form" autocomplete="off">
+              <input type="text" id="frame3Input" aria-label="Time frame 3 length, typed" placeholder="e.g. 7, 90s, 2h, 1d" spellcheck="false">
+              <button type="submit">Set</button>
+            </form>
+            <div class="group" role="group" aria-label="Time frame 3 presets" id="frame3Values"></div>
+            <label class="field" title="Keeps the rectangle on the newest ticks, so it moves along as new ticks arrive. Placing or dragging the rectangle turns this off."><input type="checkbox" id="frame3Follow" checked> Follow live</label>
+            <span class="count error" id="frame3Error" role="alert"></span>
+          </div>
+        </div>
+        <div class="row" id="vpTools">
+          <label class="row-name"><input type="checkbox" id="vpOn"> Volume profile</label>
+          <div class="row-body">
+            <div class="pair">
+              <label class="field">Row size $ <input type="number" id="vpRow" min="0.01" max="100" step="0.01" value="0.50"></label>
+              <label class="field">Value area % <input type="number" id="vpArea" min="1" max="100" step="1" value="70"></label>
+              <label class="field">Width % <input type="number" id="vpWidth" min="5" max="100" step="5" value="60"></label>
+            </div>
+            <div class="group" role="group" aria-label="Profile side">
+              <button type="button" data-vpside="left" class="on">Left</button>
+              <button type="button" data-vpside="right">Right</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="panel-title">GENERAL CHART PANEL</div>
+      <div class="chart" id="chart">
+        <canvas id="grid"></canvas>
+        <canvas id="gl"></canvas>
+        <canvas id="labels"></canvas>
+        <div class="waiting" id="waiting">Waiting for ticks from MT5...</div>
+        <div class="frame-bar" id="frameBar">Click to place the time frame at the mouse position</div>
+      </div>
+      <div class="status" id="status"></div>
+      <div id="message"></div>
+      <p class="note">The chart shows every tick MT5 recorded in the last 7 days, and adds new ticks live as MT5 receives them (checked 4 times a second). Dragging or zooming the chart stops following; press Follow live to jump back. The ticks are kept in memory only, nothing is saved, and nothing is sent to MT5.</p>
+      <p class="note">Line tool: press and drag from one point to another, and the line shows its price change, %, rows, time and rate. With Move: click a line to select it, drag its end dots to change it, Delete key removes it, Esc goes back to Move. Lines stay pinned to their time and price; they go when you clear them or close the page.</p>
+    </section>
+
+    <aside>
+      <div class="card">
+        <h2>Latest</h2>
+        <div class="values" id="latest"></div>
+      </div>
+      <div class="card">
+        <h2>Currently open orders</h2>
+        <div class="orders" id="openOrders"></div>
+      </div>
+      <div class="card">
+        <h2>Closed orders</h2>
+        <div class="orders" id="closedOrders"></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+// A panel that was removed from the page: its text goes to a detached element, so the code still runs.
+const panelBox = id => document.getElementById(id) || document.createElement('div');
+const signed = (value, decimals = 3) => (value > 0 ? '+' : '') + value.toFixed(decimals);
+const tone = value => value > 0 ? 'up' : value < 0 ? 'down' : 'flat';
+const clock = time => new Date(time).toLocaleTimeString([], { hour12: false });
+const stamp = time => new Date(time).toLocaleString([], { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+const MAX_SPAN = 8 * 24 * 3600;  // the widest the chart zooms out, in seconds
+const PERIOD_MS = { tick: 0, second: 1000, minute: 60000, hour: 3600000 };
+// How many ticks, seconds, minutes or hours make one row (and one candle). Change these numbers to change the buttons.
+const ROW_COUNTS = { tick: [1, 2, 5, 10, 25, 50, 100], second: [1, 2, 5, 10, 15, 30, 60], minute: [1, 2, 5, 10, 15, 30, 60], hour: [1, 2, 5, 10, 15, 30, 60] };
+const rowCount = { tick: 1, second: 1, minute: 1, hour: 1 };  // the chosen number per unit
+let chartType = 'line';  // 'line' or 'candles' (candles: panel 1 only)
+
+// ---------------------------------------------------------------------------
+// Shape styles. kind: line (thickness), box (outline and fill), point (dot size).
+// ---------------------------------------------------------------------------
+const STYLE_DEFAULTS = {
+  'price-line':   { label: 'Price line',           kind: 'line',  color: '#e3b341', opacity: 0.9, width: 1.5, fill: 0, visible: true },
+  'last-price':   { label: 'Last price dot',       kind: 'point', color: '#e3b341', opacity: 1,   width: 7,   fill: 0, visible: true },
+  'ruler-line':   { label: 'Your lines',           kind: 'line',  color: '#b388ff', opacity: 1,   width: 2,   fill: 0, visible: true },
+  'ruler-end':    { label: 'Your lines: end dots', kind: 'point', color: '#b388ff', opacity: 1,   width: 7,   fill: 0, visible: true },
+  'ut-long':      { label: 'UT Bot stop (long)',   kind: 'line',  color: '#3ecf8e', opacity: 0.85, width: 1.5, fill: 0, visible: true },
+  'ut-short':     { label: 'UT Bot stop (short)',  kind: 'line',  color: '#ff6b6b', opacity: 0.85, width: 1.5, fill: 0, visible: true },
+  'ut-buy':       { label: 'UT Bot buy signals',   kind: 'point', color: '#3ecf8e', opacity: 1,   width: 9,   fill: 0, visible: true },
+  'ut-sell':      { label: 'UT Bot sell signals',  kind: 'point', color: '#ff6b6b', opacity: 1,   width: 9,   fill: 0, visible: true },
+  'candle-up':    { label: 'Candles: up (wick)',   kind: 'line',  color: '#3ecf8e', opacity: 1,   width: 1,   fill: 0, visible: true },
+  'candle-down':  { label: 'Candles: down (wick)', kind: 'line',  color: '#ff6b6b', opacity: 1,   width: 1,   fill: 0, visible: true },
+  'ut2-long':     { label: 'UT Bot 2 stop (long)',  kind: 'line',  color: '#6cb6ff', opacity: 0.85, width: 1.5, fill: 0, visible: true },
+  'ut2-short':    { label: 'UT Bot 2 stop (short)', kind: 'line',  color: '#f78c3c', opacity: 0.85, width: 1.5, fill: 0, visible: true },
+  'ut2-buy':      { label: 'UT Bot 2 buy signals',  kind: 'point', color: '#6cb6ff', opacity: 1,   width: 9,   fill: 0, visible: true },
+  'ut2-sell':     { label: 'UT Bot 2 sell signals', kind: 'point', color: '#f78c3c', opacity: 1,   width: 9,   fill: 0, visible: true },
+};
+const styles = {};
+for (const [name, style] of Object.entries(STYLE_DEFAULTS)) styles[name] = { ...style };
+
+// ---------------------------------------------------------------------------
+// WebGPU drawing. Every plotted shape (price line, candles, UT Bot stops and signals, your lines,
+// the time frame, the volume profile, the last price dot) is turned into triangles in pixels, and
+// the graphics card draws them: solid triangles first, round dots on top. The grid, the scales and
+// the text stay on the 2D canvases, because WebGPU has no text drawing.
+// ---------------------------------------------------------------------------
+const glCanvas = $('gl');
+let gpu = null;  // the WebGPU device, pipelines and buffers, set up once by startGpu()
+const VERTEX_FLOATS = 8;  // x, y, u, v, red, green, blue, alpha
+
+const SHADER = `
+  struct Frame { size: vec2<f32>, pad: vec2<f32> };
+  @group(0) @binding(0) var<uniform> frame: Frame;
+  struct VertexIn {
+    @location(0) position: vec2<f32>,
+    @location(1) uv: vec2<f32>,
+    @location(2) color: vec4<f32>,
+  };
+  struct VertexOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) color: vec4<f32>,
+  };
+  @vertex fn vertexMain(v: VertexIn) -> VertexOut {
+    // Pixels (top left is 0, 0) to clip space (-1..1, y up).
+    var out: VertexOut;
+    out.clip = vec4<f32>(v.position.x / frame.size.x * 2.0 - 1.0, 1.0 - v.position.y / frame.size.y * 2.0, 0.0, 1.0);
+    out.uv = v.uv;
+    out.color = v.color;
+    return out;
+  }
+  // Premultiplied colour, so the blending works on the transparent canvas.
+  @fragment fn solidMain(f: VertexOut) -> @location(0) vec4<f32> {
+    return vec4<f32>(f.color.rgb * f.color.a, f.color.a);
+  }
+  // Round dots: the quad's corners (uv beyond length 1) are cut away.
+  @fragment fn dotMain(f: VertexOut) -> @location(0) vec4<f32> {
+    if (dot(f.uv, f.uv) > 1.0) { discard; }
+    return vec4<f32>(f.color.rgb * f.color.a, f.color.a);
+  }
+`;
+
+// The compute shader: the chart's own mathematics, run on the graphics card.
+// - The bounds of the screen (time range from the origin in ms, price range, plot size) are one uniform.
+// - Every row is { t: ms from the origin, b: bid from the origin }, in one storage buffer.
+// - toPixel() is the whole coordinate mapping: x = (t - left) / span * width, y = (high - bid) / (high - low) * height.
+// - sparse: one point per row. columns: the lowest and highest row in each pixel column (in time order).
+// - expand: each neighbouring pair of points becomes a thick line, written as 6 vertices straight into the
+//   vertex buffer that the render pass reads.
+const COMPUTE_SHADER = `
+  struct Row { t: i32, b: f32 };
+  struct Params {
+    leftMs: i32,              // left edge of the screen, in ms from the origin
+    spanMs: f32,              // width of the screen in time, in ms
+    priceRange: vec2<f32>,    // lowest and highest price on screen, from the origin price
+    plotSize: vec2<f32>,      // plot width and height in CSS pixels
+    firstRow: u32,
+    lastRow: u32,
+    mode: u32,
+    pointCount: u32,
+    thickness: f32,
+    pad: f32,
+    color: vec4<f32>,
+  };
+  @group(0) @binding(0) var<uniform> params: Params;
+  @group(0) @binding(1) var<storage, read> rows: array<Row>;
+  @group(0) @binding(2) var<storage, read_write> path: array<vec2<f32>>;
+  @group(0) @binding(3) var<storage, read_write> verts: array<f32>;
+
+  // Milliseconds from the left edge of the screen. Subtracting in integers keeps the time exact.
+  fn offsetMs(row: Row) -> f32 { return f32(row.t - params.leftMs); }
+
+  fn toPixel(row: Row) -> vec2<f32> {
+    let x = offsetMs(row) / params.spanMs * params.plotSize.x;
+    let y = (params.priceRange.y - row.b) / (params.priceRange.y - params.priceRange.x) * params.plotSize.y;
+    return vec2<f32>(x, y);
+  }
+
+  // First row in [from, until) whose offset from the left edge is at least atMs (rows are in time order).
+  fn firstAtOrAfter(atMs: f32, from: u32, until: u32) -> u32 {
+    var lo = from;
+    var hi = until;
+    loop {
+      if (lo >= hi) { break; }
+      let mid = (lo + hi) / 2u;
+      if (offsetMs(rows[mid]) < atMs) { lo = mid + 1u; } else { hi = mid; }
+    }
+    return lo;
+  }
+
+  @compute @workgroup_size(64)
+  fn sparse(@builtin(global_invocation_id) id: vec3<u32>) {
+    let i = id.x;
+    if (i >= params.pointCount) { return; }
+    path[i] = toPixel(rows[params.firstRow + i]);
+  }
+
+  @compute @workgroup_size(64)
+  fn columns(@builtin(global_invocation_id) id: vec3<u32>) {
+    let column = id.x;
+    let width = max(1u, u32(params.plotSize.x));
+    if (column >= width) { return; }
+    let columnWidth = params.spanMs / f32(width);
+    let start = f32(column) * columnWidth;
+    let lo = firstAtOrAfter(start, params.firstRow, params.lastRow);
+    let hi = firstAtOrAfter(start + columnWidth, params.firstRow, params.lastRow);
+    if (lo >= hi) {
+      // An empty column repeats the row just before it, so the line has no gap.
+      var before = params.firstRow;
+      if (lo > params.firstRow) { before = lo - 1u; }
+      let here = toPixel(rows[before]);
+      path[2u * column] = here;
+      path[2u * column + 1u] = here;
+      return;
+    }
+    var low = lo;
+    var high = lo;
+    for (var i = lo; i < hi; i = i + 1u) {
+      if (rows[i].b < rows[low].b) { low = i; }
+      if (rows[i].b > rows[high].b) { high = i; }
+    }
+    let a = toPixel(rows[low]);
+    let b = toPixel(rows[high]);
+    if (low <= high) {
+      path[2u * column] = a;
+      path[2u * column + 1u] = b;
+    } else {
+      path[2u * column] = b;
+      path[2u * column + 1u] = a;
+    }
+  }
+
+  // Each pair of neighbouring points becomes two triangles: 6 vertices of 8 floats (x, y, u, v, r, g, b, a).
+  @compute @workgroup_size(64)
+  fn expand(@builtin(global_invocation_id) id: vec3<u32>) {
+    let s = id.x;
+    if (s + 1u >= params.pointCount) { return; }
+    let a = path[s];
+    let b = path[s + 1u];
+    let d = b - a;
+    let len = length(d);
+    var n = vec2<f32>(0.0, 0.0);
+    if (len > 0.000001) { n = vec2<f32>(-d.y, d.x) / len * (params.thickness * 0.5); }
+    var corner = array<vec2<f32>, 6>(a + n, b + n, a - n, b + n, b - n, a - n);
+    for (var k = 0u; k < 6u; k = k + 1u) {
+      let base = (s * 6u + k) * 8u;
+      verts[base] = corner[k].x;
+      verts[base + 1u] = corner[k].y;
+      verts[base + 2u] = 0.0;
+      verts[base + 3u] = 0.0;
+      verts[base + 4u] = params.color.r;
+      verts[base + 5u] = params.color.g;
+      verts[base + 6u] = params.color.b;
+      verts[base + 7u] = params.color.a;
+    }
+  }
+`;
+
+async function startGpu() {
+  if (!navigator.gpu) return null;
+  const adapter = await navigator.gpu.requestAdapter();
+  if (!adapter) return null;
+  const device = await adapter.requestDevice();
+  device.addEventListener('uncapturederror', event => console.error(event.error));
+  const context = glCanvas.getContext('webgpu');
+  const format = navigator.gpu.getPreferredCanvasFormat();
+  context.configure({ device, format, alphaMode: 'premultiplied' });
+  const module = device.createShaderModule({ code: SHADER });
+  const frameLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } }] });
+  const layout = device.createPipelineLayout({ bindGroupLayouts: [frameLayout] });
+  const frameBuffer = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const bindGroup = device.createBindGroup({ layout: frameLayout, entries: [{ binding: 0, resource: { buffer: frameBuffer } }] });
+  const over = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' };
+  const pipeline = entryPoint => device.createRenderPipeline({
+    layout,
+    vertex: {
+      module, entryPoint: 'vertexMain',
+      buffers: [{ arrayStride: VERTEX_FLOATS * 4, attributes: [
+        { shaderLocation: 0, offset: 0, format: 'float32x2' },
+        { shaderLocation: 1, offset: 8, format: 'float32x2' },
+        { shaderLocation: 2, offset: 16, format: 'float32x4' },
+      ] }],
+    },
+    fragment: { module, entryPoint, targets: [{ format, blend: { color: over, alpha: over } }] },
+    primitive: { topology: 'triangle-list' },
+  });
+  const computeModule = device.createShaderModule({ code: COMPUTE_SHADER });
+  computeModule.getCompilationInfo().then(info => {
+    for (const message of info.messages) if (message.type === 'error') console.error(`Price line shader, line ${message.lineNum}: ${message.message}`);
+  });
+  device.pushErrorScope('validation');  // catches a pipeline that fails to build, so the line can fall back to the CPU
+  const computeLayout = device.createBindGroupLayout({ entries: [
+    { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform' } },
+    { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
+    { binding: 2, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+    { binding: 3, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+  ] });
+  const computePipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [computeLayout] });
+  const computePipeline = entryPoint => device.createComputePipeline({ layout: computePipelineLayout, compute: { module: computeModule, entryPoint } });
+  const sparsePipeline = computePipeline('sparse'), columnsPipeline = computePipeline('columns'), expandPipeline = computePipeline('expand');
+  const lineError = await device.popErrorScope();
+  if (lineError) console.error('Price line pipeline failed, the line will be drawn on the CPU:', lineError.message);
+  return {
+    device, context, bindGroup, frameBuffer,
+    solidPipeline: pipeline('solidMain'), dotPipeline: pipeline('dotMain'),
+    solidBuffer: null, dotBuffer: null,
+    computeLayout, sparsePipeline, columnsPipeline, expandPipeline, lineOk: !lineError,
+    paramBuffer: device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
+    computeGroup: null, groupStale: true,
+    rowsBuffer: null, rowsCap: 0, pathBuffer: null, pathCap: 0, vertsBuffer: null, vertsCap: 0,
+  };
+}
+
+// Copies the vertices into a buffer on the graphics card, making the buffer bigger only when it must grow.
+function upload(buffer, values) {
+  if (!buffer || buffer.size < values.byteLength) {
+    if (buffer) buffer.destroy();
+    buffer = gpu.device.createBuffer({ size: Math.max(4096, values.byteLength * 2), usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+  }
+  gpu.device.queue.writeBuffer(buffer, 0, values);
+  return buffer;
+}
+
+// The rows on the graphics card, as { t: ms from the origin, b: bid from the origin }. Only what changed
+// is written: the rows after the last one already there, and the last row, which live ticks change.
+let gpuRows = { rows: null, time: 0, bid: 0, count: 0 };
+function syncRows() {
+  const rows = data.rows, count = rows.length, origin = data.origin;
+  const same = gpuRows.rows === rows && gpuRows.time === origin.time && gpuRows.bid === origin.bid;
+  let from = same ? Math.max(0, gpuRows.count - 1) : 0;
+  if (!gpu.rowsBuffer || count > gpu.rowsCap) {  // the buffer grows by doubling, so this is rare
+    gpu.rowsBuffer?.destroy();
+    gpu.rowsCap = Math.max(1024, count * 2);
+    gpu.rowsBuffer = gpu.device.createBuffer({ size: gpu.rowsCap * 8, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+    gpu.groupStale = true;
+    from = 0;
+  }
+  if (count > from) {
+    const bytes = new ArrayBuffer((count - from) * 8);  // 8 bytes per row: an i32 time, then an f32 bid
+    const ints = new Int32Array(bytes), floats = new Float32Array(bytes);
+    for (let k = from; k < count; k += 1) {
+      const row = rows[k], at = (k - from) * 2;
+      ints[at] = row.time - origin.time;
+      floats[at + 1] = row.bid - origin.bid;
+    }
+    gpu.device.queue.writeBuffer(gpu.rowsBuffer, from * 8, bytes);
+  }
+  gpuRows = { rows, time: origin.time, bid: origin.bid, count };
+}
+
+// The path and vertex buffers hold up to pointCap points: 4 points per pixel column, plus a few.
+function ensureLinePath(pointCap) {
+  if (!gpu.pathBuffer || gpu.pathCap < pointCap) {
+    gpu.pathBuffer?.destroy();
+    gpu.pathCap = pointCap;
+    gpu.pathBuffer = gpu.device.createBuffer({ size: pointCap * 8, usage: GPUBufferUsage.STORAGE });
+    gpu.groupStale = true;
+  }
+  if (!gpu.vertsBuffer || gpu.vertsCap < pointCap) {  // 6 vertices of 32 bytes per segment: 192 bytes
+    gpu.vertsBuffer?.destroy();
+    gpu.vertsCap = pointCap;
+    gpu.vertsBuffer = gpu.device.createBuffer({ size: pointCap * 48 * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.VERTEX });
+    gpu.groupStale = true;
+  }
+}
+
+// Fallback when the compute pipeline is not usable: the same rows as a thick line, built on the CPU.
+function rowsAsLine(list, line, X, Y, style) {
+  const rows = data.rows, color = colorOf(style, style.opacity);
+  for (let i = line.firstRow; i + 1 < line.lastRow; i += 1) {
+    strokeLine(list, X(rows[i].time), Y(rows[i].bid), X(rows[i + 1].time), Y(rows[i + 1].bid), style.width, color);
+  }
+}
+
+function rebuildComputeGroup() {
+  gpu.computeGroup = gpu.device.createBindGroup({ layout: gpu.computeLayout, entries: [
+    { binding: 0, resource: { buffer: gpu.paramBuffer } },
+    { binding: 1, resource: { buffer: gpu.rowsBuffer } },
+    { binding: 2, resource: { buffer: gpu.pathBuffer } },
+    { binding: 3, resource: { buffer: gpu.vertsBuffer } },
+  ] });
+  gpu.groupStale = false;
+}
+
+// The screen bounds and the line's settings, as the compute shader's Params (64 bytes, see COMPUTE_SHADER).
+function writeLineParams(line) {
+  const bytes = new ArrayBuffer(64);
+  const i = new Int32Array(bytes), f = new Float32Array(bytes), u = new Uint32Array(bytes);
+  i[0] = Math.round(view.left * 1000);          // leftMs
+  f[1] = (view.right - view.left) * 1000;        // spanMs
+  f[2] = line.low; f[3] = line.high;             // priceRange, from the origin price
+  f[4] = line.plot[0]; f[5] = line.plot[1];      // plotSize
+  u[6] = line.firstRow; u[7] = line.lastRow; u[8] = line.mode; u[9] = line.points;
+  f[10] = line.thickness; f[11] = 0;
+  f.set(line.color, 12);
+  gpu.device.queue.writeBuffer(gpu.paramBuffer, 0, bytes);
+}
+
+// Draws one frame on a transparent canvas, in this order: the CPU shapes behind the line, the line
+// (built by the compute shader), the CPU shapes in front of it, and the dots on top.
+function present(back, front, dots, line) {
+  const { device, context } = gpu;
+  const solidValues = new Float32Array(back.length + front.length);
+  solidValues.set(back, 0);
+  solidValues.set(front, back.length);
+  const dotValues = new Float32Array(dots);
+  device.queue.writeBuffer(gpu.frameBuffer, 0, new Float32Array([glCanvas.clientWidth, glCanvas.clientHeight, 0, 0]));
+  if (solidValues.length) gpu.solidBuffer = upload(gpu.solidBuffer, solidValues);
+  if (dotValues.length) gpu.dotBuffer = upload(gpu.dotBuffer, dotValues);
+  const encoder = device.createCommandEncoder();
+  if (line) {
+    ensureLinePath(4 * Math.max(1, Math.floor(line.plot[0])) + 8);
+    if (gpu.groupStale) rebuildComputeGroup();
+    writeLineParams(line);
+    const pass = encoder.beginComputePass();
+    pass.setBindGroup(0, gpu.computeGroup);
+    const threads = line.mode === 0 ? line.points : Math.max(1, Math.floor(line.plot[0]));
+    pass.setPipeline(line.mode === 0 ? gpu.sparsePipeline : gpu.columnsPipeline);
+    pass.dispatchWorkgroups(Math.ceil(threads / 64));
+    pass.setPipeline(gpu.expandPipeline);
+    pass.dispatchWorkgroups(Math.ceil(line.points / 64));
+    pass.end();
+  }
+  const pass = encoder.beginRenderPass({
+    colorAttachments: [{ view: context.getCurrentTexture().createView(), clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: 'clear', storeOp: 'store' }],
+  });
+  pass.setBindGroup(0, gpu.bindGroup);
+  pass.setPipeline(gpu.solidPipeline);
+  if (back.length) { pass.setVertexBuffer(0, gpu.solidBuffer); pass.draw(back.length / VERTEX_FLOATS, 1, 0); }
+  if (line && line.points > 1) { pass.setVertexBuffer(0, gpu.vertsBuffer); pass.draw((line.points - 1) * 6); }
+  if (front.length) { pass.setVertexBuffer(0, gpu.solidBuffer); pass.draw(front.length / VERTEX_FLOATS, 1, back.length / VERTEX_FLOATS); }
+  if (dotValues.length) { pass.setPipeline(gpu.dotPipeline); pass.setVertexBuffer(0, gpu.dotBuffer); pass.draw(dotValues.length / VERTEX_FLOATS); }
+  pass.end();
+  device.queue.submit([encoder.finish()]);
+}
+
+// The shape builders: each adds triangles (in pixels) to a list.
+const rgba = (hex, alpha) => colorOf({ color: hex }, alpha);
+function corner(list, x, y, u, v, color) { list.push(x, y, u, v, color[0], color[1], color[2], color[3]); }
+function rect(list, x0, y0, x1, y1, color) {
+  corner(list, x0, y0, 0, 0, color); corner(list, x1, y0, 0, 0, color); corner(list, x0, y1, 0, 0, color);
+  corner(list, x1, y0, 0, 0, color); corner(list, x1, y1, 0, 0, color); corner(list, x0, y1, 0, 0, color);
+}
+// A thick line: a quad across the segment, half the thickness to each side.
+function strokeLine(list, x1, y1, x2, y2, thickness, color) {
+  const length = Math.hypot(x2 - x1, y2 - y1);
+  if (!length || !thickness) return;
+  const nx = -(y2 - y1) / length * thickness / 2, ny = (x2 - x1) / length * thickness / 2;
+  const a = [x1 + nx, y1 + ny], b = [x2 + nx, y2 + ny], c = [x2 - nx, y2 - ny], d = [x1 - nx, y1 - ny];
+  for (const [px, py] of [a, b, d, b, c, d]) corner(list, px, py, 0, 0, color);
+}
+// A round dot, centred on (cx, cy), as a square whose corners the dot shader cuts away.
+function dot(list, cx, cy, diameter, color) {
+  const r = diameter / 2;
+  corner(list, cx - r, cy - r, -1, -1, color); corner(list, cx + r, cy - r, 1, -1, color); corner(list, cx - r, cy + r, -1, 1, color);
+  corner(list, cx + r, cy - r, 1, -1, color); corner(list, cx + r, cy + r, 1, 1, color); corner(list, cx - r, cy + r, -1, 1, color);
+}
+// A dashed horizontal line from x1 to x2.
+function dashedRow(list, x1, x2, y, thickness, color, dash, gap) {
+  for (let x = x1; x < x2; x += dash + gap) rect(list, x, y - thickness / 2, Math.min(x + dash, x2), y + thickness / 2, color);
+}
+// Turns the shapes (in time and price, from the data) into pixels with X and Y, and adds them to the lists.
+// Lines and paths go to solid, dots to dots. A shape can give its own thickness with width.
+function addShapes(solid, dots, shapes, X, Y) {
+  for (const shape of shapes) {
+    const style = styles[shape.style];
+    if (!style || !style.visible || style.opacity <= 0) continue;
+    const color = colorOf(style, style.opacity);
+    if (shape.kind === 'path') {
+      for (let i = 1; i < shape.points.length; i += 1) {
+        const [p, q] = [shape.points[i - 1], shape.points[i]];
+        strokeLine(solid, X(p[0]), Y(p[1]), X(q[0]), Y(q[1]), style.width, color);
+      }
+    } else if (shape.kind === 'line') {
+      strokeLine(solid, X(shape.a[0]), Y(shape.a[1]), X(shape.b[0]), Y(shape.b[1]), shape.width || style.width, color);
+    } else if (shape.kind === 'point') {
+      dot(dots, X(shape.a[0]), Y(shape.a[1]), style.width, color);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Live data: ticks from the app, and rows for the chosen view.
+// ---------------------------------------------------------------------------
+let ticks = [];          // { time, bid }, the previous week, oldest first
+let currentView = 'tick';
+let data = null;         // { rows: [{ time, bid }], origin: { time, bid } }
+let dataChanged = false;
+let view = null;         // { left, right } in seconds from data.origin
+let spanSeconds = 3600;  // the last hour at first, so live ticks are easy to see
+let following = true;
+
+// Rows already built, so a few new live ticks only extend them instead of rebuilding them all.
+// Each row keeps its open, high and low too, for candles; bid is the row's last (closing) bid.
+let rowsMade = null;  // { list, key, count, rows, filled }
+function rowsFor(list) {
+  const per = rowCount[currentView];
+  const size = PERIOD_MS[currentView] * per;
+  if (currentView === 'tick' && per === 1) return list;
+  const key = `${currentView}:${per}`;
+  const reuse = rowsMade && rowsMade.list === list && rowsMade.key === key && rowsMade.count <= list.length;
+  const rows = reuse ? rowsMade.rows : [];
+  let filled = reuse ? rowsMade.filled : 0;  // ticks in the last row, for rows of N ticks
+  for (let i = reuse ? rowsMade.count : 0; i < list.length; i += 1) {
+    const tick = list[i];
+    const last = rows[rows.length - 1];
+    const start = size ? Math.floor(tick.time / size) * size : tick.time;
+    if (last && (size ? last.time === start : filled < per)) {
+      last.bid = tick.bid;
+      if (tick.bid > last.high) last.high = tick.bid;
+      if (tick.bid < last.low) last.low = tick.bid;
+      filled += 1;
+    } else {
+      rows.push({ time: start, open: tick.bid, high: tick.bid, low: tick.bid, bid: tick.bid });
+      filled = 1;
+    }
+  }
+  rowsMade = { list, key, count: list.length, rows, filled };
+  return rows;
+}
+
+// Times and prices are shifted to start near 0 so the graphics card keeps them exact.
+const shiftX = time => (time - data.origin.time) / 1000;
+const shiftY = price => price - data.origin.bid;
+
+function refreshRows() {
+  dataChanged = false;
+  if (!ticks.length) { data = null; return; }
+  const rows = rowsFor(ticks);
+  const origin = { time: rows[0].time, bid: rows[0].bid };
+  if (data && view) {  // keep the same time on screen when the oldest row changes
+    const moved = (origin.time - data.origin.time) / 1000;
+    view = { left: view.left - moved, right: view.right - moved };
+  }
+  data = { rows, origin };
+}
+
+// The first row at or after this many seconds from the first tick (rows are in time order).
+function indexAtSeconds(seconds) {
+  const rows = data.rows;
+  let low = 0, high = rows.length;
+  while (low < high) { const middle = (low + high) >> 1; if (shiftX(rows[middle].time) < seconds) low = middle + 1; else high = middle; }
+  return low;
+}
+
+// Which rows the price line needs on screen, and how the compute shader reduces them: one point per row
+// when there are few (mode 0), otherwise two per pixel column (mode 1, the lowest and highest row).
+function lineRange(plotWidth) {
+  const firstRow = Math.max(indexAtSeconds(view.left) - 1, 0);
+  const lastRow = Math.min(indexAtSeconds(view.right) + 1, data.rows.length);
+  if (lastRow - firstRow <= plotWidth * 4) return { firstRow, lastRow, mode: 0, points: Math.max(0, lastRow - firstRow) };
+  return { firstRow, lastRow, mode: 1, points: 2 * Math.max(1, Math.floor(plotWidth)) };
+}
+
+// The price range of the rows on screen, with the same padding as priceRange. This is still a scan on the
+// CPU (a min and a max over the rows on screen); it is the one per-frame pass that is not on the GPU yet.
+function priceRangeRows(firstRow, lastRow) {
+  let low = Infinity, high = -Infinity;
+  const rows = data.rows;
+  for (let i = firstRow; i < lastRow; i += 1) {
+    const bid = rows[i].bid;
+    if (bid < low) low = bid;
+    if (bid > high) high = bid;
+  }
+  if (low === Infinity) { low = data.origin.bid - 1; high = data.origin.bid + 1; }
+  const padding = Math.max((high - low) * 0.08, 0.01);
+  return { low: low - padding, high: high + padding };
+}
+
+// Candles in view: open, high, low and close of each row. When more are in view than fit
+// (3 px each), neighbouring candles merge into one, so a whole week still draws quickly.
+function visibleCandles(plotWidth) {
+  const rows = data.rows;
+  const first = Math.max(indexAtSeconds(view.left) - 1, 0);
+  const end = Math.min(indexAtSeconds(view.right) + 1, rows.length);
+  const candle = i => {
+    const row = rows[i];
+    const open = row.open !== undefined ? row.open : (i ? rows[i - 1].bid : row.bid);  // single ticks open at the tick before
+    return { time: row.time, open, high: Math.max(row.high !== undefined ? row.high : row.bid, open), low: Math.min(row.low !== undefined ? row.low : row.bid, open), close: row.bid };
+  };
+  const most = Math.max(1, Math.floor(plotWidth / 3));
+  const list = [];
+  if (end - first <= most) {
+    for (let i = first; i < end; i += 1) list.push(candle(i));
+    return list;
+  }
+  const span = view.right - view.left;
+  let column = null;
+  for (let i = first; i < end; i += 1) {
+    const next = candle(i);
+    const place = Math.floor((shiftX(next.time) - view.left) / span * most);
+    const last = list[list.length - 1];
+    if (last && place === column) {
+      if (next.high > last.high) last.high = next.high;
+      if (next.low < last.low) last.low = next.low;
+      last.close = next.close;
+    } else {
+      list.push(next);
+      column = place;
+    }
+  }
+  return list;
+}
+
+// Wicks (thin lines from low to high) and bodies (thick lines from open to close), green when
+// the close is at or above the open, red when below. The body width follows the candle spacing.
+function candleShapes(candles, x, pricePerPixel) {
+  const gaps = [];
+  for (let i = 1; i < candles.length; i += 1) gaps.push(x(shiftX(candles[i].time)) - x(shiftX(candles[i - 1].time)));
+  gaps.sort((p, q) => p - q);
+  const spacing = gaps.length ? gaps[gaps.length >> 1] : 12;
+  const width = Math.min(Math.max(spacing * 0.7, 1), 30);
+  const wicks = [], bodies = [];
+  for (const c of candles) {
+    const style = c.close >= c.open ? 'candle-up' : 'candle-down';
+    wicks.push({ kind: 'line', style, a: [c.time, c.low], b: [c.time, c.high] });
+    let top = Math.max(c.open, c.close), bottom = Math.min(c.open, c.close);
+    if (top - bottom < pricePerPixel) { const middle = (top + bottom) / 2; top = middle + pricePerPixel / 2; bottom = middle - pricePerPixel / 2; }  // at least 1 px tall
+    bodies.push({ kind: 'line', style, a: [c.time, bottom], b: [c.time, top], width });
+  }
+  return { wicks, bodies };
+}
+
+// Shapes rebuilt each drawing: the last price dot and your lines.
+function motionShapes() {
+  const last = data.rows[data.rows.length - 1];
+  const shapes = [{ kind: 'point', style: 'last-price', a: [last.time, last.bid] }];
+  for (const line of lines) {
+    shapes.push({ kind: 'line', style: 'ruler-line', a: line.a, b: line.b });
+    shapes.push({ kind: 'point', style: 'ruler-end', a: line.a });
+    shapes.push({ kind: 'point', style: 'ruler-end', a: line.b });
+  }
+  return shapes;
+}
+
+function colorOf(style, alpha) {
+  const value = parseInt(style.color.slice(1), 16);
+  return [(value >> 16 & 255) / 255, (value >> 8 & 255) / 255, (value & 255) / 255, alpha];
+}
+
+// ---------------------------------------------------------------------------
+// Grid and scales (2D drawing behind the WebGPU layer), then the shapes.
+// ---------------------------------------------------------------------------
+const gridCanvas = $('grid');
+const pen = gridCanvas.getContext('2d');
+const labelCanvas = $('labels');
+const labelPen = labelCanvas.getContext('2d');
+const RIGHT = 76, BOTTOM = 26;
+
+function niceStep(range, count) {
+  const rough = range / count;
+  const power = Math.pow(10, Math.floor(Math.log10(rough)));
+  const scaled = rough / power;
+  return (scaled < 1.5 ? 1 : scaled < 3 ? 2 : scaled < 7 ? 5 : 10) * power;
+}
+
+function priceRange(points) {
+  let low = Infinity, high = -Infinity;
+  for (const [, bid] of points) { if (bid < low) low = bid; if (bid > high) high = bid; }
+  if (low === Infinity) { low = data.origin.bid - 1; high = data.origin.bid + 1; }
+  const padding = Math.max((high - low) * 0.08, 0.01);
+  return { low: low - padding, high: high + padding };
+}
+
+function followLive() {
+  if (!following || !data) return;
+  const newest = shiftX(data.rows[data.rows.length - 1].time);
+  const margin = spanSeconds * 0.04;
+  view = { left: newest + margin - spanSeconds, right: newest + margin };
+}
+
+// ---------------------------------------------------------------------------
+// Time frame: a window of a set length that slides through the loaded data, with
+// the highest and lowest bid inside it.
+// ---------------------------------------------------------------------------
+// presets: the quick buttons. Change these numbers to change the buttons.
+const RANGE_UNITS = {
+  seconds: { label: 'Seconds', size: 1, presets: [5, 10, 15, 30, 45] },
+  minutes: { label: 'Minutes', size: 60, presets: [1, 2, 3, 5, 10, 15, 30, 45] },
+  hours: { label: 'Hours', size: 3600, presets: [1, 2, 3, 5, 10, 15, 30, 45] },
+  days: { label: 'Days', size: 86400, presets: [1, 2, 3, 5] },
+};
+// Words that can follow a typed number, such as 90s, 7 min or 2 hours.
+const UNIT_WORDS = {
+  seconds: ['s', 'sec', 'secs', 'second', 'seconds'],
+  minutes: ['m', 'min', 'mins', 'minute', 'minutes'],
+  hours: ['h', 'hr', 'hrs', 'hour', 'hours'],
+  days: ['d', 'day', 'days'],
+};
+let frameHit = null;     // the rectangle's pixel edges and start, from the last drawing
+
+function frameText(unitName, value) {  // "5 minutes", "1 hour"
+  const unit = RANGE_UNITS[unitName];
+  return `${value} ${value === 1 ? unit.label.slice(0, -1).toLowerCase() : unit.label.toLowerCase()}`;
+}
+
+// Reads a typed time frame: "7" (in the unit shown), or "90s", "7 min", "2 hours", "1d".
+// Returns { unit, amount } when it is valid, otherwise { error }.
+function readFrame(text, defaultUnit) {
+  const match = /^\s*(\d+)\s*([a-z]*)\s*$/i.exec(text);
+  if (!match) return { error: 'Type a whole number, optionally with s, min, h or d: 7, 90s, 2h or 1d.' };
+  const amount = Number(match[1]);
+  const word = match[2].toLowerCase();
+  const unit = word ? Object.keys(UNIT_WORDS).find(name => UNIT_WORDS[name].includes(word)) : defaultUnit;
+  if (!unit) return { error: `"${match[2]}" is not a unit. Use s, min, h or d.` };
+  const seconds = amount * RANGE_UNITS[unit].size;
+  if (seconds < 1 || seconds > MAX_SPAN) return { error: 'The time frame must be from 1 second to 8 days.' };
+  return { unit, amount };
+}
+
+// Draws the window as a shaded band with a border, and the highest and lowest bid as dashed lines.
+// The shapes go to the graphics card; their labels go on the 2D canvas above it.
+function drawTimeFrame(range, x, y, plotWidth, plotHeight, solid) {
+  if (!range) { frameHit = null; return; }
+  const left = x(range.start), right = x(range.end);
+  // The grab area is at least 12 px wide, so a short frame can still be caught when zoomed out.
+  const middle = (left + right) / 2;
+  frameHit = { left: Math.min(left, middle - 6), right: Math.max(right, middle + 6), start: range.start };
+  rect(solid, Math.max(0, left), 0, Math.min(plotWidth, right), plotHeight, rgba('#6cb6ff', 0.10));
+  const edge = rgba('#6cb6ff', 0.55);
+  rect(solid, left, 0, left + 1, plotHeight, edge);
+  rect(solid, right - 1, 0, right, plotHeight, edge);
+  rect(solid, left, 0, right, 1, edge);
+  rect(solid, left, plotHeight - 1, right, plotHeight, edge);
+  labelPen.font = '600 12px ui-monospace, Consolas, monospace';
+  for (const [row, hex, baseline, label] of [[range.high, '#3ecf8e', 'bottom', 'High'], [range.low, '#ff6b6b', 'top', 'Low']]) {
+    if (!row) continue;
+    const py = y(row.bid);
+    if (py < 0 || py > plotHeight) continue;
+    dashedRow(solid, left, right, py, 1, rgba(hex, 1), 5, 4);
+    labelPen.textAlign = 'right'; labelPen.textBaseline = baseline; labelPen.fillStyle = hex;
+    labelPen.fillText(`${label} ${row.bid.toFixed(3)}`, right - 6, py + (baseline === 'bottom' ? -3 : 3));
+  }
+  labelPen.textBaseline = 'middle';
+}
+
+// The highest and lowest bid in the window, with their times, under the chart.
+function showTimeFrame(range) {
+  const box = panelBox('rangeValues');
+  box.replaceChildren();
+  const add = (label, text, cls) => {
+    const name = document.createElement('span'); name.textContent = label;
+    const value = document.createElement('strong'); value.textContent = text; if (cls) value.className = cls;
+    box.append(name, value);
+  };
+  const at = seconds => {
+    const time = data.origin.time + seconds * 1000;
+    return range.length >= 86400 ? stamp(time) : clock(time);
+  };
+  const current = shownFrame();
+  add('Window', current.name());
+  if (IS_PANEL3) add('Follows', current.start === null ? 'Newest ticks (live)' : 'Fixed', current.start === null ? 'up' : 'flat');
+  if (!range || !range.high) { add('Highest', '-'); add('Lowest', '-'); return; }
+  add('From', at(range.start));
+  add('To', at(range.end));
+  add('Highest', range.high.bid.toFixed(3), 'up');
+  add('Highest at', at(shiftX(range.high.time)));
+  add('Lowest', range.low.bid.toFixed(3), 'down');
+  add('Lowest at', at(shiftX(range.low.time)));
+  add('Range', (range.high.bid - range.low.bid).toFixed(3));
+  add('Rows in window', String(range.count));
+}
+
+const UNIT_SHORT = { seconds: 's', minutes: 'min', hours: 'h', days: 'd' };
+
+// A time frame: the unit, the typed length and the presets of one set of controls, and the window they set.
+// INFORMATION SUBPANEL CHART 1 has one. In charts 1 and 2 its window is the rectangle on the chart; in chart 3 it
+// sets the UT Bot 1 bars. INFORMATION SUBPANEL CHART 3 has another, which is chart 3's rectangle, with Follow live.
+function makeTimeFrame(ids) {
+  const tf = {
+    unit: 'minutes',
+    amount: { seconds: 5, minutes: 5, hours: 1, days: 1 },  // the typed or chosen amount per unit
+    start: null,  // seconds from the first loaded row where the window starts (null = the newest end, so it follows live)
+    cache: null,  // the last scan, so an unchanged window is not scanned again
+    length: () => tf.amount[tf.unit] * RANGE_UNITS[tf.unit].size,  // the window length in seconds
+    name: () => frameText(tf.unit, tf.amount[tf.unit]),
+    // Scans the rows inside the window and keeps the highest and the lowest.
+    range: () => {
+      if (!data) return null;
+      const rows = data.rows;
+      const length = tf.length();
+      const total = shiftX(rows[rows.length - 1].time);
+      const latest = Math.max(0, total - length);
+      const start = tf.start === null ? latest : Math.min(Math.max(tf.start, 0), latest);
+      const end = Math.min(total, start + length);
+      const cache = tf.cache;
+      if (cache && cache.data === data && cache.start === start && cache.end === end && cache.length === length) return cache;
+      let high = null, low = null, count = 0;
+      for (let i = indexAtSeconds(start); i < rows.length && shiftX(rows[i].time) <= end; i += 1) {
+        count += 1;
+        if (!high || rows[i].bid > high.bid) high = rows[i];
+        if (!low || rows[i].bid < low.bid) low = rows[i];
+      }
+      tf.cache = { data, start, end, length, high, low, count };
+      return tf.cache;
+    },
+    // Shows the unit, the typed length and the presets.
+    sync: () => {
+      document.querySelectorAll(`[${ids.unitAttr}]`).forEach(button => button.classList.toggle('on', button.getAttribute(ids.unitAttr) === tf.unit));
+      $(ids.input).value = tf.name();
+      $(ids.error).textContent = '';
+      const group = $(ids.values);
+      group.replaceChildren();
+      RANGE_UNITS[tf.unit].presets.forEach(value => {
+        const button = document.createElement('button');
+        button.textContent = `${value} ${UNIT_SHORT[tf.unit]}`;
+        button.classList.toggle('on', value === tf.amount[tf.unit]);
+        button.addEventListener('click', () => { tf.amount[tf.unit] = value; tf.sync(); needsDraw = true; });
+        group.append(button);
+      });
+    },
+    // A typed length. A wrong entry leaves the chart as it was.
+    apply: () => {
+      const result = readFrame($(ids.input).value, tf.unit);
+      if (result.error) { $(ids.error).textContent = result.error; return; }
+      tf.unit = result.unit;
+      tf.amount[result.unit] = result.amount;
+      tf.sync();
+      needsDraw = true;
+    },
+    // Placed or dragged by hand: it stays where it was put, so Follow live turns off.
+    placed: () => { if (ids.follow) $(ids.follow).checked = false; },
+  };
+  document.querySelectorAll(`[${ids.unitAttr}]`).forEach(button => button.addEventListener('click', () => {
+    tf.unit = button.getAttribute(ids.unitAttr);
+    tf.sync();
+    needsDraw = true;
+  }));
+  $(ids.form).addEventListener('submit', event => { event.preventDefault(); tf.apply(); });
+  if (ids.follow) $(ids.follow).addEventListener('change', () => {
+    // Follow live: the window sits on the newest ticks and moves along with them.
+    if ($(ids.follow).checked) tf.start = null;
+    else if (data) tf.start = tf.range().start;  // stop where it is now
+    needsDraw = true;
+  });
+  return tf;
+}
+
+const timeFrameSub1 = makeTimeFrame({ unitAttr: 'data-unit', input: 'frameInput', form: 'frameForm', values: 'frameValues', error: 'frameError', follow: null });
+const timeFrameSub3 = makeTimeFrame({ unitAttr: 'data-unit3', input: 'frame3Input', form: 'frame3Form', values: 'frame3Values', error: 'frame3Error', follow: 'frame3Follow' });
+// The window the chart draws (rectangle, band, readouts and volume profile). Chart 3 uses INFORMATION SUBPANEL CHART 3;
+// charts 1 and 2 use INFORMATION SUBPANEL CHART 1. The UT Bot 1 bars always use INFORMATION SUBPANEL CHART 1.
+function shownFrame() { return IS_PANEL3 ? timeFrameSub3 : timeFrameSub1; }
+
+// The top bar: centre the time frame rectangle on the mouse position when clicked.
+$('frameBar').addEventListener('click', event => {
+  if (!data || !frame || !view) return;
+  const px = Math.min(Math.max(event.clientX - glCanvas.getBoundingClientRect().left, 0), frame.plotWidth);
+  const at = view.left + px / frame.plotWidth * (view.right - view.left);
+  const current = shownFrame();
+  const length = current.length();
+  const total = shiftX(data.rows[data.rows.length - 1].time);
+  current.start = Math.min(Math.max(at - length / 2, 0), Math.max(0, total - length));
+  current.placed();  // placed by hand: it stays where it was put
+  needsDraw = true;
+});
+
+
+// ---------------------------------------------------------------------------
+// UT Bot (QuantNomad): an ATR trailing stop on bars built from the ticks, with a buy when the
+// close crosses above it and a sell when the close crosses below it. Same rules as
+// the TradingView script: Wilder ATR, stop starts at 0 on the first bar with an ATR, fills at the close.
+// UT Bot 1 uses the Time frame in INFORMATION SUBPANEL CHART 1 as its bar size. UT Bot 2 (shown in
+// GENERAL CHART PANELS 2 and 3) has its own bar size, so two time frames can be compared on one chart.
+// ---------------------------------------------------------------------------
+const IS_PANEL2 = document.body.classList.contains('panel2');  // chart 2: UT Bot and UT Bot 2
+const IS_PANEL3 = document.body.classList.contains('panel3');  // chart 3: the Volume profile, plus the UT Bots of chart 2
+
+function makeUtBot({ prefix, tag, ids, barSeconds, barName, enabled, labelGap }) {
+  const settings = { on: enabled, key: 1, atr: 10 };
+  let cache = null;
+  let barsMade = null;  // bars already built, so live ticks only extend them: { list, size, count, bars }
+
+  function makeBars(size) {
+    const reuse = barsMade && barsMade.list === ticks && barsMade.size === size && barsMade.count <= ticks.length;
+    const bars = reuse ? barsMade.bars : [];
+    for (let i = reuse ? barsMade.count : 0; i < ticks.length; i += 1) {
+      const tick = ticks[i];
+      const start = Math.floor(tick.time / size) * size;
+      const last = bars[bars.length - 1];
+      if (last && last.start === start) {
+        if (tick.bid > last.high) last.high = tick.bid;
+        if (tick.bid < last.low) last.low = tick.bid;
+        last.close = tick.bid; last.time = tick.time;
+      } else {
+        bars.push({ start, time: tick.time, high: tick.bid, low: tick.bid, close: tick.bid });  // time: the bar's last tick
+      }
+    }
+    barsMade = { list: ticks, size, count: ticks.length, bars };
+    return bars;
+  }
+
+  function compute() {
+    const { key, atr: period } = settings;
+    const bar = barSeconds();  // seconds per bar
+    if (cache && cache.ticks === ticks && cache.count === ticks.length && cache.bar === bar && cache.key === key && cache.period === period) return cache;
+    const bars = makeBars(bar * 1000);
+    const n = bars.length;
+    const stops = new Array(n).fill(null), signals = new Array(n).fill(null);
+    const first = period;
+    if (n > first) {
+      // Wilder ATR, as talib.ATR: the mean of true ranges 1..period, then smoothed.
+      const tr = i => Math.max(bars[i].high - bars[i].low, Math.abs(bars[i].high - bars[i - 1].close), Math.abs(bars[i].low - bars[i - 1].close));
+      let atr = 0;
+      for (let i = 1; i <= period; i += 1) atr += tr(i);
+      atr /= period;
+      stops[first] = 0;
+      for (let i = first + 1; i < n; i += 1) {
+        atr = (atr * (period - 1) + tr(i)) / period;
+        const close = bars[i].close, prevClose = bars[i - 1].close, prevStop = stops[i - 1], loss = key * atr;
+        if (close > prevStop && prevClose > prevStop) stops[i] = Math.max(prevStop, close - loss);
+        else if (close < prevStop && prevClose < prevStop) stops[i] = Math.min(prevStop, close + loss);
+        else if (close > prevStop) stops[i] = close - loss;
+        else stops[i] = close + loss;
+        if (close > stops[i] && prevClose <= prevStop) signals[i] = 'buy';
+        else if (close < stops[i] && prevClose >= prevStop) signals[i] = 'sell';
+      }
+    }
+    // The week traded on the signals: always in, reversing at the signal bar's close.
+    let side = null, entry = 0, points = 0, trades = 0, wins = 0, lastSignal = null, buys = 0, sells = 0;
+    for (let i = 0; i < n; i += 1) {
+      if (!signals[i]) continue;
+      lastSignal = i;
+      if (signals[i] === 'buy') buys += 1; else sells += 1;
+      const wanted = signals[i] === 'buy' ? 'long' : 'short';
+      if (side === wanted) continue;
+      if (side) { const pnl = side === 'long' ? bars[i].close - entry : entry - bars[i].close; points += pnl; trades += 1; if (pnl > 0) wins += 1; }
+      side = wanted; entry = bars[i].close;
+    }
+    const open = side && n ? (side === 'long' ? bars[n - 1].close - entry : entry - bars[n - 1].close) : 0;
+    cache = { ticks, count: ticks.length, bar, key, period, bars, stops, signals, first, side, entry, open, points, trades, wins, lastSignal, buys, sells };
+    return cache;
+  }
+
+  // The stop line (long colour while the close is above it, short colour while below) and the signal dots in view.
+  function shapes() {
+    if (!settings.on || !data) return [];
+    const ut = compute();
+    const { bars, stops, signals } = ut;
+    const leftTime = data.origin.time + view.left * 1000, rightTime = data.origin.time + view.right * 1000;
+    let low = 0, high = bars.length;
+    while (low < high) { const middle = (low + high) >> 1; if (bars[middle].time < leftTime) low = middle + 1; else high = middle; }
+    const list = [];
+    for (let i = Math.max(low - 1, ut.first + 2); i < bars.length; i += 1) {
+      if (bars[i - 1].time > rightTime) break;
+      list.push({ kind: 'line', style: bars[i].close > stops[i] ? `${prefix}-long` : `${prefix}-short`, a: [bars[i - 1].time, stops[i - 1]], b: [bars[i].time, stops[i]] });
+      if (signals[i]) list.push({ kind: 'point', style: signals[i] === 'buy' ? `${prefix}-buy` : `${prefix}-sell`, a: [bars[i].time, bars[i].close] });
+    }
+    return list;
+  }
+
+  // "Buy" and "Sell" next to the signal dots, when there are few enough to read.
+  function labels(list) {
+    const dots = list.filter(shape => shape.kind === 'point');
+    if (!dots.length || dots.length > 150) return;
+    labelPen.font = '600 11px ui-monospace, Consolas, monospace';
+    labelPen.textAlign = 'center';
+    for (const dot of dots) {
+      const style = styles[dot.style];
+      if (!style.visible) continue;
+      const [px, py] = toPixel(dot.a);
+      const buy = dot.style === `${prefix}-buy`;
+      labelPen.textBaseline = buy ? 'top' : 'bottom';
+      labelPen.fillStyle = style.color;
+      labelPen.fillText(`${buy ? 'Buy' : 'Sell'}${tag}`, px, py + (buy ? labelGap : -labelGap));
+    }
+  }
+
+  function show() {
+    const box = panelBox(ids.values);
+    box.replaceChildren();
+    const add = (label, text, cls) => {
+      const name = document.createElement('span'); name.textContent = label;
+      const value = document.createElement('strong'); value.textContent = text; if (cls) value.className = cls;
+      box.append(name, value);
+    };
+    if (ids.barName) $(ids.barName).textContent = barName();
+    add('Bars of', barName());
+    add('Key / ATR', `${settings.key} / ${settings.atr}`);
+    if (!settings.on) { add('Status', 'Off'); return; }
+    if (!ticks.length) { add('Status', 'Waiting for ticks'); return; }
+    const ut = compute();
+    const n = ut.bars.length;
+    if (n <= ut.first + 1) { add('Status', `Needs more than ${ut.first + 1} bars (has ${n})`); return; }
+    const lastBar = ut.bars[n - 1], stop = ut.stops[n - 1];
+    add('Position', ut.side ? ut.side.toUpperCase() : 'None yet', ut.side === 'long' ? 'up' : ut.side === 'short' ? 'down' : 'flat');
+    add('Trailing stop', stop.toFixed(3));
+    add('Close to stop', signed(lastBar.close - stop), tone(lastBar.close - stop));
+    if (ut.lastSignal !== null) {
+      const bar = ut.bars[ut.lastSignal];
+      add('Last signal', `${ut.signals[ut.lastSignal] === 'buy' ? 'Buy' : 'Sell'} ${bar.close.toFixed(3)}`, ut.signals[ut.lastSignal] === 'buy' ? 'up' : 'down');
+      add('Signal at', stamp(bar.time));
+    }
+    add('Buys / sells', `${ut.buys} / ${ut.sells}`);
+    add('Closed trades', ut.trades ? `${ut.trades} (${(100 * ut.wins / ut.trades).toFixed(0)}% won)` : '0');
+    add('Closed result', signed(ut.points), tone(ut.points));
+    add('Open trade', ut.side ? signed(ut.open) : '-', tone(ut.open));
+    add('Bars', String(n));
+  }
+
+  function read() {
+    const number = (id, low, high, fallback) => { const value = Number($(id).value); return Number.isFinite(value) && value >= low && value <= high ? value : fallback; };
+    settings.on = enabled && $(ids.on).checked;
+    settings.key = number(ids.key, 0.1, 20, 1);
+    settings.atr = Math.round(number(ids.atr, 1, 200, 10));
+    needsDraw = true;
+  }
+  for (const id of [ids.on, ids.key, ids.atr]) {
+    $(id).addEventListener('change', read);
+    $(id).addEventListener('input', read);
+  }
+  return { settings, compute, shapes, labels, show };
+}
+
+// UT Bot 1: bars of the chart's Time frame.
+const utBot1 = makeUtBot({
+  prefix: 'ut', tag: '', labelGap: 8, enabled: true,
+  ids: { on: 'utOn', key: 'utKey', atr: 'utAtr', values: 'utValues', barName: 'utBarName' },
+  barSeconds: () => timeFrameSub1.length(),
+  barName: () => `${timeFrameSub1.name()} (Time frame)`,
+});
+
+// UT Bot 2: bars of its own time frame, set in INFORMATION SUBPANEL CHART 2 (panels 2 and 3).
+const ut2Amount = { seconds: 5, minutes: 15, hours: 1, days: 1 };  // the typed or chosen amount per unit
+let ut2Unit = 'minutes';
+const utBot2 = makeUtBot({
+  prefix: 'ut2', tag: ' 2', labelGap: 22, enabled: IS_PANEL2 || IS_PANEL3,
+  ids: { on: 'ut2On', key: 'ut2Key', atr: 'ut2Atr', values: 'ut2Values', barName: 'ut2BarName' },
+  barSeconds: () => ut2Amount[ut2Unit] * RANGE_UNITS[ut2Unit].size,
+  barName: () => `${frameText(ut2Unit, ut2Amount[ut2Unit])} (Time frame)`,
+});
+const utBots = [utBot1, utBot2];
+
+function syncUt2Controls() {
+  document.querySelectorAll('[data-unit2]').forEach(button => button.classList.toggle('on', button.dataset.unit2 === ut2Unit));
+  $('ut2Frame').value = frameText(ut2Unit, ut2Amount[ut2Unit]);
+  $('ut2Error').textContent = '';
+  const group = $('ut2Presets');
+  group.replaceChildren();
+  RANGE_UNITS[ut2Unit].presets.forEach(value => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = `${value} ${UNIT_SHORT[ut2Unit]}`;
+    button.classList.toggle('on', value === ut2Amount[ut2Unit]);
+    button.addEventListener('click', () => { ut2Amount[ut2Unit] = value; syncUt2Controls(); needsDraw = true; });
+    group.append(button);
+  });
+}
+document.querySelectorAll('[data-unit2]').forEach(button => button.addEventListener('click', () => {
+  ut2Unit = button.dataset.unit2;
+  syncUt2Controls();
+  needsDraw = true;
+}));
+$('ut2Form').addEventListener('submit', event => {
+  event.preventDefault();
+  const result = readFrame($('ut2Frame').value, ut2Unit);
+  if (result.error) { $('ut2Error').textContent = result.error; return; }
+  ut2Unit = result.unit;
+  ut2Amount[result.unit] = result.amount;
+  syncUt2Controls();
+  needsDraw = true;
+});
+syncUt2Controls();
+
+// ---------------------------------------------------------------------------
+// Fixed Range Volume Profile: the ticks inside the time frame rectangle, counted per price row.
+// - Volume is the number of ticks (MT5 has no traded volume for gold).
+// - Rows are fixed price steps of the chosen row size, lined up on round prices.
+// - Buy/sell (tick rule): a tick is buying when the bid went up from the tick before it, selling
+//   when it went down, and keeps the last direction when it did not move. Until the first move it
+//   counts half and half. The tick just before the range sets the first tick's direction.
+// - POC: the row with the most ticks (a tie goes to the row nearest the middle of the profile).
+// - Value area: starts at the POC and adds the next two rows above or the next two rows below,
+//   whichever pair has more ticks (above wins a tie), until it holds the chosen share of all ticks.
+// ---------------------------------------------------------------------------
+const vpSettings = { on: IS_PANEL3, rowSize: 0.5, valueArea: 70, width: 60, side: 'left' };
+$('vpOn').checked = IS_PANEL3;  // the profile is only on in chart 3
+const VP_MAX_ROWS = 2000;  // a row size too small for the range is doubled until the rows fit
+const VP_SCALE = 1000;     // prices are counted in thousandths, so every row edge is exact
+let vpCache = null;
+
+// list: ticks oldest first ({ time, bid }). Counts the ticks from index `from` up to, not including, `to`.
+function volumeProfile(list, from, to, settings) {
+  if (to <= from) return null;
+  let size = Math.max(1, Math.round(settings.rowSize * VP_SCALE));
+  let lowest = Infinity, highest = -Infinity;
+  for (let i = from; i < to; i += 1) {
+    const price = Math.round(list[i].bid * VP_SCALE);
+    if (price < lowest) lowest = price;
+    if (price > highest) highest = price;
+  }
+  let widened = false;
+  while (Math.floor(highest / size) - Math.floor(lowest / size) + 1 > VP_MAX_ROWS) { size *= 2; widened = true; }
+  const base = Math.floor(lowest / size);
+  const count = Math.floor(highest / size) - base + 1;
+  const buy = new Float64Array(count), sell = new Float64Array(count);
+  let previous = from > 0 ? list[from - 1].bid : null, direction = 0;
+  for (let i = from; i < to; i += 1) {
+    const bid = list[i].bid;
+    if (previous !== null && bid > previous) direction = 1;
+    else if (previous !== null && bid < previous) direction = -1;
+    previous = bid;
+    const row = Math.floor(Math.round(bid * VP_SCALE) / size) - base;
+    if (direction > 0) buy[row] += 1;
+    else if (direction < 0) sell[row] += 1;
+    else { buy[row] += 0.5; sell[row] += 0.5; }
+  }
+  const volume = row => buy[row] + sell[row];
+  const total = to - from;
+  let buys = 0, sells = 0, most = 0;
+  for (let row = 0; row < count; row += 1) { buys += buy[row]; sells += sell[row]; most = Math.max(most, volume(row)); }
+  // Point of Control.
+  const middle = (count - 1) / 2;
+  let poc = 0;
+  for (let row = 1; row < count; row += 1) {
+    if (volume(row) > volume(poc) || (volume(row) === volume(poc) && Math.abs(row - middle) < Math.abs(poc - middle))) poc = row;
+  }
+  // Value area, two rows at a time.
+  const target = total * settings.valueArea / 100;
+  let vaLow = poc, vaHigh = poc, inside = volume(poc);
+  while (inside < target && (vaLow > 0 || vaHigh < count - 1)) {
+    const upRows = Math.min(2, count - 1 - vaHigh), downRows = Math.min(2, vaLow);
+    let up = 0, down = 0;
+    for (let k = 1; k <= upRows; k += 1) up += volume(vaHigh + k);
+    for (let k = 1; k <= downRows; k += 1) down += volume(vaLow - k);
+    if (upRows && (!downRows || up >= down)) { vaHigh += upRows; inside += up; } else { vaLow -= downRows; inside += down; }
+  }
+  const rowPrice = row => (base + row) * size / VP_SCALE;  // the bottom edge of a row
+  return {
+    size: size / VP_SCALE, widened, count, buy, sell, total, buys, sells, most, poc, vaLow, vaHigh, inside, rowPrice,
+    pocPrice: rowPrice(poc) + size / VP_SCALE / 2, vah: rowPrice(vaHigh + 1), val: rowPrice(vaLow),
+  };
+}
+
+// The first tick at or after `time` (after = true: the first tick after it).
+function tickIndex(time, after) {
+  let low = 0, high = ticks.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (after ? ticks[middle].time <= time : ticks[middle].time < time) low = middle + 1; else high = middle;
+  }
+  return low;
+}
+
+// The profile of the ticks inside the time frame. It is only counted again when the ticks inside or the settings change.
+function frameProfile(range) {
+  if (!vpSettings.on || !range || !data) return null;
+  const from = tickIndex(data.origin.time + range.start * 1000, false);
+  const atNewest = range.end >= shiftX(data.rows[data.rows.length - 1].time);
+  const to = atNewest ? ticks.length : tickIndex(data.origin.time + range.end * 1000, true);
+  const key = `${from}:${to}:${vpSettings.rowSize}:${vpSettings.valueArea}`;
+  if (vpCache && vpCache.list === ticks && vpCache.key === key) return vpCache.profile;
+  const profile = volumeProfile(ticks, from, to, vpSettings);
+  vpCache = { list: ticks, key, profile };
+  return profile;
+}
+
+// The rows as bars from one side of the time frame (buying, then selling), and the POC, VAH and VAL lines.
+function drawProfile(profile, range, x, y, plotWidth, plotHeight, solid) {
+  if (!profile || !range) return;
+  const left = Math.max(0, x(range.start)), right = Math.min(plotWidth, x(range.end));
+  if (right - left < 4) return;
+  const longest = (right - left) * vpSettings.width / 100;
+  const fromRight = vpSettings.side === 'right';
+  for (let row = 0; row < profile.count; row += 1) {
+    const buyWidth = profile.buy[row] / profile.most * longest, sellWidth = profile.sell[row] / profile.most * longest;
+    if (!buyWidth && !sellWidth) continue;
+    const top = y(profile.rowPrice(row) + profile.size), bottom = y(profile.rowPrice(row));
+    if (bottom < 0 || top > plotHeight) continue;
+    const height = Math.max(1, bottom - top - (bottom - top > 3 ? 1 : 0));  // a 1 px gap between rows when there is room
+    const alpha = row >= profile.vaLow && row <= profile.vaHigh ? 0.7 : 0.28;
+    const buyLeft = fromRight ? right - buyWidth : left;
+    rect(solid, buyLeft, top, buyLeft + buyWidth, top + height, rgba('#3ecf8e', alpha));
+    const sellLeft = fromRight ? right - buyWidth - sellWidth : left + buyWidth;
+    rect(solid, sellLeft, top, sellLeft + sellWidth, top + height, rgba('#ff6b6b', alpha));
+  }
+  labelPen.font = '600 11px ui-monospace, Consolas, monospace';
+  labelPen.textBaseline = 'middle';
+  for (const [price, color, label, dash, lineWidth] of [
+    [profile.pocPrice, '#f0a03c', 'POC', [], 2], [profile.vah, '#6cb6ff', 'VAH', [4, 3], 1], [profile.val, '#6cb6ff', 'VAL', [4, 3], 1]]) {
+    const py = y(price);
+    if (py < 0 || py > plotHeight) continue;
+    if (dash.length) dashedRow(solid, left, right, py, lineWidth, rgba(color, 1), dash[0], dash[1]);
+    else rect(solid, left, py - lineWidth / 2, right, py + lineWidth / 2, rgba(color, 1));
+    // The label sits just outside the rectangle on the left, or inside it when there is no room,
+    // on a dark box so it stays readable over the bars.
+    const text = `${label} ${price.toFixed(3)}`;
+    const textWidth = labelPen.measureText(text).width;
+    const textLeft = left >= textWidth + 12 ? left - 6 - textWidth : left + 6;
+    labelPen.fillStyle = 'rgba(15, 18, 22, 0.85)';
+    labelPen.fillRect(textLeft - 3, py - 8, textWidth + 6, 16);
+    labelPen.fillStyle = color; labelPen.textAlign = 'left';
+    labelPen.fillText(text, textLeft, py);
+  }
+}
+
+function showProfile(profile) {
+  const box = panelBox('vpValues');
+  box.replaceChildren();
+  const add = (label, text, cls) => {
+    const name = document.createElement('span'); name.textContent = label;
+    const value = document.createElement('strong'); value.textContent = text; if (cls) value.className = cls;
+    box.append(name, value);
+  };
+  const ticksText = value => Number.isInteger(value) ? String(value) : value.toFixed(1);
+  if (!vpSettings.on) { add('Status', 'Off'); return; }
+  if (!profile) { add('Status', data ? 'No ticks in the time frame' : 'Waiting for ticks'); return; }
+  const share = value => `${(100 * value / profile.total).toFixed(1)}%`;
+  add('Ticks', String(profile.total));
+  add('Buying', `${ticksText(profile.buys)} (${share(profile.buys)})`, 'up');
+  add('Selling', `${ticksText(profile.sells)} (${share(profile.sells)})`, 'down');
+  const delta = profile.buys - profile.sells;
+  add('Delta', `${delta > 0 ? '+' : ''}${ticksText(delta)}`, tone(delta));
+  add('POC', profile.pocPrice.toFixed(3));
+  add('POC ticks', ticksText(profile.buy[profile.poc] + profile.sell[profile.poc]));
+  add('Value area high', profile.vah.toFixed(3));
+  add('Value area low', profile.val.toFixed(3));
+  add('Value area holds', share(profile.inside));
+  add('Rows', `${profile.count} × $${profile.size.toFixed(2)}${profile.widened ? ' (widened to fit)' : ''}`);
+}
+
+function readProfileSettings() {
+  const number = (id, low, high, fallback) => { const value = Number($(id).value); return Number.isFinite(value) && value >= low && value <= high ? value : fallback; };
+  vpSettings.on = $('vpOn').checked;
+  vpSettings.rowSize = number('vpRow', 0.01, 100, 0.5);
+  vpSettings.valueArea = number('vpArea', 1, 100, 70);
+  vpSettings.width = number('vpWidth', 5, 100, 60);
+  needsDraw = true;
+}
+for (const id of ['vpOn', 'vpRow', 'vpArea', 'vpWidth']) {
+  $(id).addEventListener('input', readProfileSettings);
+  $(id).addEventListener('change', readProfileSettings);
+}
+document.querySelectorAll('[data-vpside]').forEach(button => button.addEventListener('click', () => {
+  vpSettings.side = button.dataset.vpside;
+  document.querySelectorAll('[data-vpside]').forEach(other => other.classList.toggle('on', other === button));
+  needsDraw = true;
+}));
+
+let needsDraw = true;
+let frame = null;  // price range and plot size of the last drawing, for mouse positions
+function draw() {
+  needsDraw = false;
+  if (dataChanged) refreshRows();
+  const ratio = window.devicePixelRatio || 1;
+  const width = gridCanvas.clientWidth, height = gridCanvas.clientHeight;
+  pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+  pen.clearRect(0, 0, width, height);
+  labelPen.setTransform(ratio, 0, 0, ratio, 0, 0);
+  labelPen.clearRect(0, 0, width, height);
+  $('waiting').hidden = Boolean(data);
+  const back = [], solid = [], dots = [];  // CPU shapes: back (under the line), solid (over it), dots. The line is on the GPU.
+  if (!data) { frame = null; showTimeFrame(null); showProfile(null); showLatest(); utBots.forEach(ut => ut.show()); present([], [], [], null); return; }
+  if (!view) view = { left: 0, right: spanSeconds };
+  followLive();
+
+  const started = performance.now();
+  const plotWidth = width - RIGHT, plotHeight = height - BOTTOM;
+  const candles = chartType === 'candles' ? visibleCandles(plotWidth) : null;
+  const line = candles ? null : lineRange(plotWidth);
+  const { low, high } = candles ? priceRange(candles.flatMap(c => [[c.time, c.high], [c.time, c.low]])) : priceRangeRows(line.firstRow, line.lastRow);
+  const x = seconds => (seconds - view.left) / (view.right - view.left) * plotWidth;
+  const y = price => (high - price) / (high - low) * plotHeight;
+  frame = { low, high, plotWidth, plotHeight };
+  pen.font = '12px ui-monospace, Consolas, monospace';
+  pen.textBaseline = 'middle';
+  const step = niceStep(high - low, 7);
+  const decimals = Math.max(0, Math.min(4, Math.ceil(-Math.log10(step))));
+  for (let price = Math.ceil(low / step) * step; price <= high; price += step) {
+    pen.strokeStyle = '#232a33'; pen.lineWidth = 1;
+    pen.beginPath(); pen.moveTo(0, Math.round(y(price)) + 0.5); pen.lineTo(plotWidth, Math.round(y(price)) + 0.5); pen.stroke();
+    pen.fillStyle = '#9aa4b1'; pen.textAlign = 'left';
+    pen.fillText(price.toFixed(decimals), plotWidth + 6, y(price));
+  }
+  const span = view.right - view.left;
+  const timeStep = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 21600, 43200, 86400, 172800, 604800].find(s => span / s <= 10) || 604800;
+  pen.textAlign = 'center';
+  const firstSecond = data.origin.time / 1000;
+  for (let s = Math.ceil((firstSecond + view.left) / timeStep) * timeStep; s <= firstSecond + view.right; s += timeStep) {
+    const px = Math.round(x(s - firstSecond)) + 0.5;
+    pen.strokeStyle = '#232a33';
+    pen.beginPath(); pen.moveTo(px, 0); pen.lineTo(px, plotHeight); pen.stroke();
+    pen.fillStyle = '#9aa4b1';
+    pen.fillText(span > 86400 ? stamp(s * 1000) : clock(s * 1000), px, height - 12);
+  }
+  // The time frame: the band and the highest and lowest bid inside it.
+  const frameRange = shownFrame().range();
+  drawTimeFrame(frameRange, x, y, plotWidth, plotHeight, back);
+  showTimeFrame(frameRange);
+  // The fixed range volume profile of the ticks inside the time frame (chart 3 only).
+  const profile = frameProfile(frameRange);
+  drawProfile(profile, frameRange, x, y, plotWidth, plotHeight, back);
+  showProfile(profile);
+  // The last price on the price scale.
+  const last = data.rows[data.rows.length - 1];
+  const lastY = y(last.bid);
+  if (lastY >= 0 && lastY <= plotHeight) {
+    pen.fillStyle = '#e3b341';
+    pen.fillRect(plotWidth + 1, lastY - 9, RIGHT - 2, 18);
+    pen.fillStyle = '#0f1216'; pen.textAlign = 'left';
+    pen.fillText(last.bid.toFixed(3), plotWidth + 6, lastY);
+  }
+
+  // Every plotted shape, in pixels: the price line or the candles, then the UT Bot stops and signals, the
+  // last price dot and your lines. Solid shapes are drawn first, so the dots sit on top of them.
+  const X = time => x(shiftX(time)), Y = price => y(price);
+  if (candles) {
+    const made = candleShapes(candles, x, (high - low) / plotHeight);
+    addShapes(solid, dots, made.wicks, X, Y);
+    addShapes(solid, dots, made.bodies, X, Y);
+  }
+  const utBotShapes = utBots.map(ut => ut.shapes());
+  addShapes(solid, dots, utBotShapes.flat(), X, Y);
+  addShapes(solid, dots, motionShapes(), X, Y);
+  // The price line is built on the GPU from the rows and the screen bounds (see COMPUTE_SHADER).
+  const priceStyle = styles['price-line'];
+  const lineVisible = priceStyle.visible && priceStyle.opacity > 0;
+  if (line && lineVisible && !gpu.lineOk) rowsAsLine(solid, line, X, Y, priceStyle);  // fallback: CPU line
+  const lineDraw = gpu.lineOk && line && lineVisible && line.points > 1
+    ? { ...line, low: low - data.origin.bid, high: high - data.origin.bid, plot: [plotWidth, plotHeight], thickness: priceStyle.width, color: colorOf(priceStyle, priceStyle.opacity) }
+    : null;
+  syncRows();
+  present(back, solid, dots, lineDraw);
+  utBots.forEach((ut, i) => ut.labels(utBotShapes[i]));
+  drawLineLabels();
+  showLatest();
+  utBots.forEach(ut => ut.show());
+  $('status').textContent =
+    `${data.rows.length} rows (${ticks.length} ticks), ${candles ? `${candles.length} candles` : `${line.points} points`} drawn, from ${stamp(data.rows[0].time)} to ${stamp(last.time)}  |  ${(performance.now() - started).toFixed(1)} ms`;
+}
+
+function showLatest() {
+  const box = $('latest');
+  box.replaceChildren();
+  const add = (label, text, cls) => {
+    const name = document.createElement('span'); name.textContent = label;
+    const value = document.createElement('strong'); value.textContent = text; if (cls) value.className = cls;
+    box.append(name, value);
+  };
+  if (!ticks.length) { add('Bid', '-'); return; }
+  const last = ticks[ticks.length - 1];
+  add('Bid', last.bid.toFixed(3), '');
+  add('Tick time', clock(last.time), '');
+  const change = (seconds) => {
+    const since = last.time - seconds * 1000;
+    let i = ticks.length - 1;
+    while (i > 0 && ticks[i - 1].time >= since) i -= 1;
+    return last.bid - ticks[Math.max(i - 1, 0)].bid;
+  };
+  for (const [label, seconds] of [['Change 10 s', 10], ['Change 1 min', 60], ['Change 5 min', 300]]) {
+    const move = change(seconds);
+    add(label, signed(move), tone(move));
+  }
+  let recent = 0;
+  for (let i = ticks.length - 1; i >= 0 && ticks[i].time > last.time - 10000; i -= 1) recent += 1;
+  add('Ticks last 10 s', String(recent), '');
+}
+
+// ---------------------------------------------------------------------------
+// Orders: the open orders and the closed orders, from the program that places them.
+// Call setOrders({ open: [...], closed: [...] }) with one object per order, using these fields:
+// open:   opened (open time), side ('buy' or 'sell'), lot, earned (the amount earned now)
+// closed: closed (close time), side, lot, earned (the amount earned when it closed)
+// Times are epoch milliseconds or ISO text. Only the newest ORDERS_SHOWN orders are drawn.
+// Until that program is connected the tables stay empty.
+// ---------------------------------------------------------------------------
+const ORDERS_SHOWN = 10;  // the newest orders in each panel; the panel scrolls if its box is shorter than the table
+// Each column: [field in the order, heading, how to show it]. The time column comes first and sets the newest-first order.
+const ORDER_COLUMNS = {
+  open: [['opened', 'Open time', 'time'], ['side', 'Side', 'side'], ['lot', 'Lot', 'lot'], ['earned', 'Earned now', 'money']],
+  closed: [['closed', 'Close time', 'time'], ['side', 'Side', 'side'], ['lot', 'Lot', 'lot'], ['earned', 'Earned', 'money']],
+};
+const ORDER_FORMAT = {
+  time: value => new Date(value).toLocaleString([], { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }),
+  side: value => String(value).toUpperCase(),
+  lot: value => Number(value).toFixed(2),
+  money: value => signed(Number(value), 2),
+};
+const orders = { open: [], closed: [] };
+function renderOrders(kind) {
+  const box = panelBox(kind === 'open' ? 'openOrders' : 'closedOrders');
+  box.replaceChildren();
+  const columns = ORDER_COLUMNS[kind];
+  const [timeKey] = columns[0];
+  const all = orders[kind];
+  if (!all.length) {
+    const note = document.createElement('p');
+    note.className = 'note';
+    note.textContent = kind === 'open' ? 'No open orders.' : 'No closed orders.';
+    box.append(note);
+    return;
+  }
+  const when = order => new Date(order[timeKey]).getTime() || 0;
+  const shown = [...all].sort((p, q) => when(q) - when(p)).slice(0, ORDERS_SHOWN);
+  const note = document.createElement('p');
+  note.className = 'note';
+  note.textContent = `Last ${shown.length} of ${all.length}, newest first`;
+  box.append(note);
+  const table = document.createElement('table');
+  const head = table.createTHead().insertRow();
+  for (const [, label] of columns) { const th = document.createElement('th'); th.textContent = label; head.append(th); }
+  const body = table.createTBody();
+  for (const order of shown) {
+    const row = body.insertRow();
+    for (const [key, , format] of columns) {
+      const cell = row.insertCell();
+      const value = order[key];
+      const missing = value === undefined || value === null || value === '';
+      cell.textContent = missing ? '-' : ORDER_FORMAT[format](value);
+      if (format === 'money' && !missing) cell.className = tone(Number(value));
+    }
+  }
+  box.append(table);
+}
+// Replaces the open and/or the closed orders, then redraws their panels.
+function setOrders(payload) {
+  for (const kind of ['open', 'closed']) {
+    if (Array.isArray(payload[kind])) { orders[kind] = payload[kind]; renderOrders(kind); }
+  }
+}
+renderOrders('open');
+renderOrders('closed');
+
+function loop() {
+  if ((needsDraw || dataChanged) && gpu) draw();
+  requestAnimationFrame(loop);
+}
+
+// ---------------------------------------------------------------------------
+// The live connection.
+// ---------------------------------------------------------------------------
+let stream = null;
+let loadToken = 0;  // changes whenever the symbol changes, so a slow reply for the old symbol is ignored
+function connect() {
+  if (stream) stream.close();
+  stream = new EventSource('/stream');
+  stream.onmessage = event => {
+    const message = JSON.parse(event.data);
+    if (message.type === 'status') { showPill(message); return; }
+    $('symbol').value = message.symbol;  // show the symbol the app is reading
+    if (message.type === 'reset') { clearWeek(); return; }
+    if (message.type === 'snapshot') loadWeek(message.symbol);
+    if (message.type === 'ticks') addTicks(message);
+  };
+  stream.onerror = () => showPill({ connected: false, closed: true });
+}
+
+function clearWeek() {
+  loadToken += 1;
+  pendingTicks = null;
+  ticks = []; data = null; view = null; lines.length = 0; selected = -1; dataChanged = true;
+  $('waiting').textContent = 'Loading the last 7 days from MT5...';
+  $('waiting').hidden = false;
+}
+
+// Live ticks: { start, times, bids }, where start is the position of the first one in the
+// app's list. Ticks that arrive while the history is loading wait, then only the ones the
+// history did not already have are added.
+let pendingTicks = null;
+function addTicks(message) {
+  if (pendingTicks) { pendingTicks.push(message); return; }
+  if (message.symbol !== $('symbol').value) return;
+  const have = ticks.length;
+  if (message.start > have) { loadWeek(message.symbol); return; }  // some were missed: load everything again
+  for (let i = have - message.start; i < message.times.length; i += 1) ticks.push({ time: message.times[i], bid: message.bids[i] });
+  if (ticks.length > have) dataChanged = true;
+}
+
+// Every tick so far, as sent by /api/week: an 8-byte count, every time, then every bid.
+async function loadWeek(symbol) {
+  const token = ++loadToken;
+  pendingTicks = [];
+  $('waiting').textContent = 'Loading the last 7 days from MT5...';
+  $('waiting').hidden = false;
+  try {
+    const response = await fetch(`/api/week?symbol=${encodeURIComponent(symbol)}`);
+    if (!response.ok) throw new Error((await response.json()).error);
+    const buffer = await response.arrayBuffer();
+    if (token !== loadToken) return;  // the symbol changed while this was loading
+    const count = Number(new DataView(buffer).getBigUint64(0, true));
+    const times = new Float64Array(buffer, 8, count);
+    const bids = new Float64Array(buffer, 8 + count * 8, count);
+    const week = new Array(count);
+    for (let i = 0; i < count; i += 1) week[i] = { time: times[i], bid: bids[i] };
+    ticks = week;
+    data = null; view = null; dataChanged = true;
+    $('message').textContent = count ? '' : 'MT5 has no ticks for the last 7 days yet.';
+    const waiting = pendingTicks || [];
+    pendingTicks = null;
+    waiting.forEach(addTicks);
+  } catch (error) {
+    if (token === loadToken) { pendingTicks = null; $('message').textContent = error.message || 'Could not load the ticks from MT5.'; }
+  }
+}
+
+function showPill(status) {
+  const pill = $('pill');
+  if (status.closed) {
+    pill.className = 'pill bad';
+    $('pillText').textContent = 'Live Lab app not running';
+    $('message').textContent = 'Lost the connection to the Live Lab window. If you closed it, start it again with Strategies-Test-GENERAL.bat.';
+    return;
+  }
+  $('message').textContent = '';
+  pill.className = status.connected ? 'pill live' : 'pill bad';
+  $('pillText').textContent = status.connected
+    ? `MT5 live${status.ping_ms !== null ? `, ping ${status.ping_ms} ms` : ''}`
+    : 'MT5 not connected';
+}
+
+$('symbol').addEventListener('change', async () => {
+  pendingTicks = null;
+  ticks = []; data = null; view = null; lines.length = 0; selected = -1; dataChanged = true;
+  try {
+    const response = await fetch('/api/symbol', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbol: $('symbol').value }) });
+    if (!response.ok) throw new Error((await response.json()).error);
+    connect();  // a fresh connection loads the new symbol's week
+  } catch (error) {
+    $('message').textContent = error.message || 'Could not change the symbol.';
+  }
+});
+document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => {
+  currentView = button.dataset.view;
+  document.querySelectorAll('[data-view]').forEach(other => other.classList.toggle('on', other === button));
+  syncRowCounts();
+  dataChanged = true;
+}));
+
+// How many ticks, seconds, minutes or hours per row: the number buttons next to the unit (panel 1 only).
+const UNIT_NAMES = { tick: ['tick', 'ticks'], second: ['second', 'seconds'], minute: ['minute', 'minutes'], hour: ['hour', 'hours'] };
+function syncRowCounts() {
+  const group = $('rowCounts');
+  group.replaceChildren();
+  for (const value of ROW_COUNTS[currentView]) {
+    const button = document.createElement('button');
+    button.textContent = String(value);
+    button.title = `${value} ${UNIT_NAMES[currentView][value === 1 ? 0 : 1]} per ${chartType === 'candles' ? 'candle' : 'row'}`;
+    button.classList.toggle('on', value === rowCount[currentView]);
+    button.addEventListener('click', () => { rowCount[currentView] = value; syncRowCounts(); dataChanged = true; });
+    group.append(button);
+  }
+}
+document.querySelectorAll('[data-chart]').forEach(button => button.addEventListener('click', () => {
+  chartType = button.dataset.chart;
+  document.querySelectorAll('[data-chart]').forEach(other => other.classList.toggle('on', other === button));
+  syncRowCounts();
+  needsDraw = true;
+}));
+
+// Panel 1: the row and time buttons move from the page header to the Period and Chart rows above Drawing.
+if (!document.body.classList.contains('copy')) {
+  const units = document.querySelector('[data-view]').parentElement;
+  const UNIT_LABELS = { tick: 'Tick', second: 'Seconds', minute: 'Minutes', hour: 'Hours' };
+  units.querySelectorAll('[data-view]').forEach(button => { button.textContent = UNIT_LABELS[button.dataset.view]; });
+  $('periodBody').prepend(units);
+  const shown = document.createElement('span');
+  shown.className = 'count';
+  shown.textContent = 'Time shown';
+  $('chartBody').append(shown, document.querySelector('[data-span]').parentElement, $('live'));
+}
+syncRowCounts();
+
+function setFollowing(on) {
+  following = on;
+  $('live').classList.toggle('on', on);
+  needsDraw = true;
+}
+$('live').addEventListener('click', () => setFollowing(true));
+document.querySelectorAll('[data-span]').forEach(button => button.addEventListener('click', () => {
+  spanSeconds = Number(button.dataset.span);
+  document.querySelectorAll('[data-span]').forEach(other => other.classList.toggle('on', other === button));
+  setFollowing(true);
+}));
+
+// ---------------------------------------------------------------------------
+// Zoom and move with the mouse.
+// ---------------------------------------------------------------------------
+new ResizeObserver(() => {
+  const ratio = window.devicePixelRatio || 1;
+  for (const canvas of [gridCanvas, glCanvas, labelCanvas]) {
+    canvas.width = Math.round(canvas.clientWidth * ratio);
+    canvas.height = Math.round(canvas.clientHeight * ratio);
+  }
+  needsDraw = true;
+}).observe($('chart'));
+
+glCanvas.addEventListener('wheel', event => {
+  if (!view || !data) return;
+  event.preventDefault();
+  setFollowing(false);
+  const rect = glCanvas.getBoundingClientRect();
+  const share = (event.clientX - rect.left) / rect.width;
+  const at = view.left + share * (view.right - view.left);
+  const span = Math.min(Math.max((view.right - view.left) * Math.exp(event.deltaY * 0.0015), 0.5), MAX_SPAN * 1.2);
+  view = { left: at - share * span, right: at - share * span + span };
+}, { passive: false });
+
+// ---------------------------------------------------------------------------
+// Line tool: lines you draw, pinned to time and price, with their measurements.
+// ---------------------------------------------------------------------------
+const lines = [];      // { a: [time, price], b: [time, price] }
+let selected = -1;     // index of the selected line, or -1
+let tool = 'move';
+
+function nearestRow(time) {
+  const rows = data.rows;
+  let low = 0, high = rows.length - 1;
+  while (high - low > 1) { const middle = (low + high) >> 1; if (rows[middle].time <= time) low = middle; else high = middle; }
+  return Math.abs(rows[high].time - time) < Math.abs(rows[low].time - time) ? high : low;
+}
+
+function toPixel(point) {
+  const span = view.right - view.left;
+  return [(shiftX(point[0]) - view.left) / span * frame.plotWidth, (frame.high - point[1]) / (frame.high - frame.low) * frame.plotHeight];
+}
+
+// The time and price under the mouse. With Magnet on, it sticks to the nearest row's time and bid.
+function pointAt(event) {
+  const [px, py] = mousePixel(event);
+  const time = data.origin.time + (view.left + px / frame.plotWidth * (view.right - view.left)) * 1000;
+  const price = frame.high - py / frame.plotHeight * (frame.high - frame.low);
+  if (!$('magnet').checked) return [time, price];
+  const row = data.rows[nearestRow(time)];
+  return [row.time, row.bid];
+}
+
+function mousePixel(event) {
+  const rect = glCanvas.getBoundingClientRect();
+  return [event.clientX - rect.left, event.clientY - rect.top];
+}
+
+// What a line measures: move, %, rows between its ends, time and rates.
+function measure(line) {
+  const [first, last] = line.a[0] <= line.b[0] ? [line.a, line.b] : [line.b, line.a];
+  const move = last[1] - first[1];
+  const seconds = (last[0] - first[0]) / 1000;
+  const rows = Math.abs(nearestRow(last[0]) - nearestRow(first[0]));
+  return { move, percent: move / first[1] * 100, seconds, rows, perRow: rows ? move / rows : null, perSecond: seconds > 0 ? move / seconds : null };
+}
+
+function duration(seconds) {
+  if (seconds < 60) return `${seconds.toFixed(seconds < 10 ? 3 : 1)} s`;
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}:${String(Math.round(seconds - minutes * 60)).padStart(2, '0')} min`;
+}
+
+function drawLineLabels() {
+  // Lines that end before the first row loaded go away with their prices.
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    if (Math.max(lines[i].a[0], lines[i].b[0]) < data.rows[0].time) { lines.splice(i, 1); if (selected === i) selected = -1; else if (selected > i) selected -= 1; }
+  }
+  $('lineCount').textContent = `${lines.length} line${lines.length === 1 ? '' : 's'}`;
+  labelPen.font = '600 12px ui-monospace, Consolas, monospace';
+  labelPen.textBaseline = 'top';
+  labelPen.textAlign = 'left';
+  const showBoxes = $('showBoxes').checked;
+  lines.forEach((line, index) => {
+    const [ax, ay] = toPixel(line.a), [bx, by] = toPixel(line.b);
+    if (index === selected) {
+      for (const [hx, hy] of [[ax, ay], [bx, by]]) {
+        labelPen.beginPath(); labelPen.arc(hx, hy, 7, 0, Math.PI * 2);
+        labelPen.strokeStyle = '#ffffff'; labelPen.lineWidth = 2; labelPen.stroke();
+      }
+    }
+    if (!showBoxes) return;
+    const m = measure(line);
+    const texts = [
+      `${signed(m.move)}  (${signed(m.percent, 3)}%)`,
+      `${m.rows} rows  ·  ${duration(m.seconds)}`,
+      `${m.perRow === null ? '-' : signed(m.perRow, 4)} per row  ·  ${m.perSecond === null ? '-' : signed(m.perSecond, 4)} per s`,
+    ];
+    const boxWidth = Math.max(...texts.map(text => labelPen.measureText(text).width)) + 16, boxHeight = texts.length * 16 + 10;
+    let left = bx + 10, top = by - boxHeight / 2;
+    left = Math.min(Math.max(left, 4), frame.plotWidth - boxWidth - 4);
+    top = Math.min(Math.max(top, 4), frame.plotHeight - boxHeight - 4);
+    labelPen.fillStyle = 'rgba(15, 18, 22, 0.88)';
+    labelPen.strokeStyle = m.move > 0 ? '#3ecf8e' : m.move < 0 ? '#ff6b6b' : '#9aa4b1';
+    labelPen.lineWidth = index === selected ? 2 : 1;
+    labelPen.beginPath(); labelPen.roundRect(left, top, boxWidth, boxHeight, 6); labelPen.fill(); labelPen.stroke();
+    texts.forEach((text, row) => {
+      labelPen.fillStyle = row === 0 ? labelPen.strokeStyle : '#e8ebef';
+      labelPen.fillText(text, left + 8, top + 6 + row * 16);
+    });
+  });
+}
+
+// Which line end (or line) is under the mouse, within a few pixels.
+function hitTest(px, py) {
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    for (const end of ['a', 'b']) {
+      const [hx, hy] = toPixel(lines[i][end]);
+      if (Math.hypot(px - hx, py - hy) <= 9) return { index: i, end };
+    }
+  }
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const [ax, ay] = toPixel(lines[i].a), [bx, by] = toPixel(lines[i].b);
+    const length = (bx - ax) ** 2 + (by - ay) ** 2;
+    const share = length ? Math.min(Math.max(((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / length, 0), 1) : 0;
+    if (Math.hypot(px - (ax + share * (bx - ax)), py - (ay + share * (by - ay))) <= 6) return { index: i, end: null };
+  }
+  return null;
+}
+
+function setTool(name) {
+  tool = name;
+  document.querySelectorAll('[data-tool]').forEach(button => button.classList.toggle('on', button.dataset.tool === name));
+  glCanvas.classList.toggle('drawing', name === 'line');
+}
+document.querySelectorAll('[data-tool]').forEach(button => button.addEventListener('click', () => setTool(button.dataset.tool)));
+
+function deleteSelected() {
+  if (selected < 0) return;
+  lines.splice(selected, 1);
+  selected = -1;
+  needsDraw = true;
+}
+$('deleteLine').addEventListener('click', deleteSelected);
+$('showBoxes').addEventListener('change', () => { needsDraw = true; });
+$('clearLines').addEventListener('click', () => { lines.length = 0; selected = -1; needsDraw = true; });
+document.addEventListener('keydown', event => {
+  if (event.target.closest?.('input, select, textarea')) return;
+  if (event.key === 'Delete' || event.key === 'Backspace') { deleteSelected(); event.preventDefault(); }
+  if (event.key === 'Escape') { setTool('move'); selected = -1; needsDraw = true; }
+});
+
+let drag = null;
+glCanvas.addEventListener('pointerdown', event => {
+  if (!view || !frame) return;
+  glCanvas.setPointerCapture(event.pointerId);
+  if (tool === 'line') {
+    const point = pointAt(event);
+    lines.push({ a: point, b: point });
+    selected = lines.length - 1;
+    drag = { kind: 'end', index: selected, end: 'b', start: mousePixel(event) };
+    needsDraw = true;
+    return;
+  }
+  const hit = hitTest(...mousePixel(event));
+  if (hit) {
+    selected = hit.index;
+    drag = hit.end ? { kind: 'end', index: hit.index, end: hit.end } : null;
+    needsDraw = true;
+    return;
+  }
+  const [pixelX] = mousePixel(event);
+  if (tool === 'move' && frameHit && pixelX >= frameHit.left && pixelX <= frameHit.right) {
+    // Inside the time frame rectangle: drag the rectangle along the chart.
+    selected = -1;
+    drag = { kind: 'frame', x: event.clientX, start: frameHit.start };
+    glCanvas.classList.add('dragging');
+    needsDraw = true;
+    return;
+  }
+  selected = -1;
+  drag = { kind: 'pan', x: event.clientX, left: view.left, right: view.right };
+  glCanvas.classList.add('dragging');
+  needsDraw = true;
+});
+glCanvas.addEventListener('pointermove', event => {
+  if (!drag) return;
+  if (drag.kind === 'end') {
+    lines[drag.index][drag.end] = pointAt(event);
+  } else if (drag.kind === 'frame') {
+    const moved = (event.clientX - drag.x) / frame.plotWidth * (view.right - view.left);
+    const total = shiftX(data.rows[data.rows.length - 1].time);
+    const current = shownFrame();
+    current.start = Math.min(Math.max(drag.start + moved, 0), Math.max(0, total - current.length()));
+    current.placed();  // dragged by hand: it stays where it was put
+  } else {
+    const moved = (event.clientX - drag.x) / glCanvas.getBoundingClientRect().width * (drag.right - drag.left);
+    if (moved) setFollowing(false);
+    view = { left: drag.left - moved, right: drag.right - moved };
+  }
+  needsDraw = true;
+});
+const stopDrag = event => {
+  // A click without dragging in Line mode makes no line.
+  if (drag && drag.start && event && Math.hypot(...mousePixel(event).map((value, i) => value - drag.start[i])) < 4) {
+    lines.splice(drag.index, 1);
+    selected = -1;
+    needsDraw = true;
+  }
+  drag = null;
+  glCanvas.classList.remove('dragging');
+};
+glCanvas.addEventListener('pointerup', stopDrag);
+glCanvas.addEventListener('pointercancel', stopDrag);
+glCanvas.addEventListener('dblclick', () => setFollowing(true));
+
+// ---------------------------------------------------------------------------
+// Shape styles (saved in styles.json).
+// ---------------------------------------------------------------------------
+let saveTimer = null;
+function saveStyles() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    const payload = {};
+    for (const [name, style] of Object.entries(styles)) {
+      payload[name] = { color: style.color, opacity: style.opacity, width: style.width, fill: style.fill, visible: style.visible };
+    }
+    try {
+      const response = await fetch('/api/styles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (!response.ok) throw new Error();
+      panelBox('saved').textContent = 'Changes are saved on this PC in live-lab/styles.json.';
+    } catch {
+      panelBox('saved').textContent = 'The styles could not be saved. Is the Live Lab window still open?';
+    }
+  }, 400);
+}
+
+function slider(label, min, max, step, value, decimals, change) {
+  const row = document.createElement('div');
+  row.className = 'slider';
+  const name = document.createElement('span'); name.textContent = label;
+  const input = document.createElement('input');
+  Object.assign(input, { type: 'range', min, max, step, value });
+  const output = document.createElement('output'); output.textContent = Number(value).toFixed(decimals);
+  input.addEventListener('input', () => { output.textContent = Number(input.value).toFixed(decimals); change(Number(input.value)); });
+  row.append(name, input, output);
+  return row;
+}
+
+function showStyles() {
+  const box = panelBox('styles');
+  box.replaceChildren();
+  for (const style of Object.values(styles)) {
+    const changed = () => { needsDraw = true; saveStyles(); };
+    const row = document.createElement('div');
+    row.className = 'style';
+    const top = document.createElement('div');
+    top.className = 'style-top';
+    const color = document.createElement('input');
+    color.type = 'color'; color.value = style.color; color.setAttribute('aria-label', `${style.label} colour`);
+    color.addEventListener('input', () => { style.color = color.value; changed(); });
+    const title = document.createElement('span'); title.textContent = style.label;
+    const showLabel = document.createElement('label');
+    const show = document.createElement('input');
+    show.type = 'checkbox'; show.checked = style.visible;
+    show.addEventListener('change', () => { style.visible = show.checked; changed(); });
+    showLabel.append(show, 'Show');
+    top.append(color, title, showLabel);
+    row.append(top);
+    row.append(slider('Opacity', 0, 1, 0.05, style.opacity, 2, value => { style.opacity = value; changed(); }));
+    if (style.kind === 'point') row.append(slider('Dot size', 1, 40, 0.5, style.width, 1, value => { style.width = value; changed(); }));
+    else row.append(slider('Thickness', 0.5, 20, 0.5, style.width, 1, value => { style.width = value; changed(); }));
+    box.append(row);
+  }
+}
+
+async function start() {
+  gpu = await startGpu().catch(error => { console.error(error); return null; });
+  if (!gpu) { $('waiting').textContent = 'This browser cannot use WebGPU, so Live Lab cannot draw. Open it in Chrome or Edge.'; return; }
+  try {
+    const saved = await (await fetch('/api/styles')).json();
+    for (const [name, style] of Object.entries(saved)) if (styles[name]) Object.assign(styles[name], style);
+  } catch { /* defaults stay */ }
+  showStyles();
+  timeFrameSub1.sync();
+  timeFrameSub3.sync();
+  // The page follows whatever symbol the app is reading.
+  connect();
+  requestAnimationFrame(loop);
+}
+start();
+</script>
+</body>
+</html>

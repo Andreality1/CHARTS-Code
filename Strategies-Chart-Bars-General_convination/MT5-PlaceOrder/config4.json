@@ -1,0 +1,9 @@
+{
+  "host": "127.0.0.1",
+  "port": 8792,
+  "mapping_name": "Local\\GoldOrderBridgeV4",
+  "layout": 4,
+  "params_file": "params4.json",
+  "heartbeat_timeout_seconds": 10,
+  "records_dir": "records"
+}

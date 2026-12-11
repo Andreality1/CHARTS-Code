@@ -1,0 +1,46 @@
+Validation: EMA 9/21 crossover (buys only) on XAUUSD, hourly bars from the zip files in this folder
+
+Data used (all of it inside this folder)
+  Zip files: 16 in data\HistData-XAUUSD-M1, 25.4 MB
+  One-minute rows read: 2037834. Skipped: 2336 repeated, 306988 before 15 Nov 2021. Out of order in the files, then sorted: 1023
+  Cache: cache (saved cache; built 2026-11-29 06:33:32 UTC)
+  Hourly bars used: 28837. The newest hour, 2026-11-13 21:00 UTC, is left out because it can still be forming
+  Period: 2021-11-15 00:00 to 2026-11-13 20:00 (UTC)
+  Bars whose high or low does not contain the open and close: 0
+  Hourly bars per year: 2021 774, 2022 5914, 2023 5153, 2024 5933, 2025 5905, 2026 5158
+  Prices: bid, dollars per ounce. Spread: $0.20 (200 steps of $0.001) on every bar, a fixed assumption (the data has no spread)
+
+Results are in price points (dollars per ounce).
+
+Period                   Trades   Win %        PF        Net Avg/trade
+All, closed only            633    28.4      1.34    +1970.3     +3.11
+All, open at last price     633    28.4      1.34    +1970.3     +3.11
+In-sample                   258    26.7      1.05      +53.7     +0.21
+Out-of-sample, closed       375    29.6      1.42    +1916.7     +5.11
+Out-of-sample, with open    375    29.6      1.42    +1916.7     +5.11
+
+Closed trades by exit: EMA cross down 443, stop 190
+Largest drop from a peak, open trade included bar by bar: -1022.7 points
+
+Nearby settings: out-of-sample profit factor, open trade at last price
+  fast \ stop   stop 1.5x  stop 2.0x  stop 2.5x
+  fast 8             1.38       1.32       1.33
+  fast 9             1.45       1.42       1.40
+  fast 10            1.40       1.41       1.38
+
+Pass rules
+  PASS  Out-of-sample profit factor above 1.0
+  PASS  At least 100 out-of-sample trades (375 so far, 375 closed)
+  PASS  At least two thirds of the nearby settings profitable out-of-sample (9 of 9)
+Overall: PASS
+
+Definitions
+  Trade: entered at the open of the bar after the signal, plus the spread. Closed by its stop, or at the next bar's open after the fast average crosses back below the slow one (EMA cross down).
+  Points: side x (exit price - entry price), in dollars per ounce. Side is +1 for a long trade.
+  Win: a closed trade with more than 0 points. Win %: wins divided by trades.
+  PF (profit factor): gross profit divided by gross loss. Net: the points of all trades added up. Avg/trade: Net divided by trades.
+  Open at last price: a trade still open at the newest bar, valued at that bar's close.
+  Largest drop: the largest fall of equity from a peak, checked bar by bar. Equity is the closed trades' points plus the open trade's points at each bar's close.
+  In-sample: trades entered before 1 Jan 2024. Out-of-sample: trades entered on or after 1 Jan 2024.
+  Nearby settings: stop 1.5, 2.0 and 2.5 x ATR, each with a fast average of 8, 9 and 10 hours (slow average 21 hours): 9 settings; out-of-sample PF.
+  Pass rules: out-of-sample PF above 1.0; at least 100 out-of-sample trades; at least two thirds of the nearby settings (6 of 9) with PF above 1.0.

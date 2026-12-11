@@ -1,0 +1,4 @@
+utc,signal_id,kind,status,ticket,side,volume,requested_volume,requested_stop,requested_take,price,stop_loss,take_profit,code,reason,written_us,read_us,sent_us,confirmed_us,send_to_confirm_us,hub_to_confirm_us
+2026-12-02T09:24:20.000+00:00,339901,open,placed,787598066,buy,0.01,0.01,10.0,10.0,3625.0299999999997,3615.03,3635.03,,,666040469831.2,666040478149.1,666040478197.7,666040636007.1,157809.4,166175.9
+2026-12-02T09:26:04.000+00:00,339902,close,closed,787598066,buy,0.01,,,,3623.166,,,,,666144164817.8,666144175034.3,666144175051.3,666144344793.6,169742.3,179975.8
+2026-12-02T09:26:05.000+00:00,339903,close,refused,787598066,buy,,,,,,,,14,"that order is not open: it was already closed, or it is not one of this EA's orders",666145277063.4,666145286915.6,,666145286922.5,,9859.1

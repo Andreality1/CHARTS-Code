@@ -1,0 +1,5 @@
+{
+  "start_ms": 1795766400000,
+  "started": "2026-11-27 08:00 UTC",
+  "note": "Forward test: the rules run on live MT5 bars from this time. No orders are sent. Delete this file to start a new forward test."
+}

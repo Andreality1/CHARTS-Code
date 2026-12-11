@@ -1,0 +1,22 @@
+EXPORTS
+    G4_Version
+    G4_Open
+    G4_Close
+    G4_SetInfo
+    G4_ReadParams
+    G4_Heartbeat
+    G4_HubAge
+    G4_NowUs
+    G4_WaitOrder
+    G4_TakeOrder
+    G4_PostResult
+    G4_PublishMarket
+    G4_OrdersBegin
+    G4_OrderRow
+    G4_OrdersEnd
+    G4_ClosedBegin
+    G4_ClosedRow
+    G4_ClosedEnd
+    G4_BarsBegin
+    G4_BarRow
+    G4_BarsEnd

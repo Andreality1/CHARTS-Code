@@ -1,0 +1,32 @@
+Validation: FvgGold v2.01: fair value gap, order block, killzone on XAUUSD (HistData), hourly bars
+Hourly bars from 2021-11-15 00:00 to 2026-11-13 20:00 (UTC)
+On this symbol 1 point = 0.001 dollars. Values in strategy.py: fvg_buffer 3.0, rr 1.5, min_score 50.0, min_gap 25, max_age 20, min_age 2, w_gap 30.0, w_disp 30.0, w_htf 20.0, w_fresh 10.0, w_pd 10.0, use_ob True, ob_atr 1.5, ob_lookback 50, ob_min 10, ob_bonus 20.0, ob_dist 200, ema_fast 50, ema_slow 200, daily_loss 5.0, be_atr 0.5, use_killzone True, cancel_stale False.
+Spread: 200 points ($0.20) on every bar, a typical Exness spread. HistData has bid prices only, so the spread is an assumption. Results: dollars per ounce, and R (1 R = stop distance).
+
+Period                     Trades   Win %        PF      Net $    Net R    Avg R
+All, closed only               73    38.4      0.60     -67.37    -15.0   -0.205
+All, open at last price        73    38.4      0.60     -67.37    -15.0   -0.205
+In-sample                      73    38.4      0.60     -67.37    -15.0   -0.205
+Out-of-sample, closed           0     0.0 no trades      +0.00     +0.0   +0.000
+Out-of-sample, with open        0     0.0 no trades      +0.00     +0.0   +0.000
+
+Closed trades by exit: stop 59, target 14
+Buys (closed): 41 trades, win 41.5%, PF 0.66, net -6.8 R
+Sells (closed): 32 trades, win 34.4%, PF 0.54, net -8.2 R
+Trading days with a closed trade: 59, trades per such day: 1.24
+Bars that touched both the stop and the target (stop taken first): 7
+Largest drop from a peak (open trades included): -18.2 R = -18.2% of the balance at 1% risk per trade.
+
+Nearby settings: out-of-sample profit factor, open trades at last price
+  rr \ fvg_buffer  fvg_buffer 2.3     fvg_buffer 3.0     fvg_buffer 3.8     
+  rr 1.1        no trades   no trades   no trades
+  rr 1.5        no trades   no trades   no trades
+  rr 1.9        no trades   no trades   no trades
+
+Pass rules
+  FAIL  Out-of-sample profit factor above 1.0
+  FAIL  At least 100 out-of-sample trades (0 so far, 0 closed)
+  FAIL  At least two thirds of the nearby settings profitable out-of-sample (0 of 9)
+Overall: FAIL
+
+Verdict: No trades out-of-sample: the rules are not tested on this data.

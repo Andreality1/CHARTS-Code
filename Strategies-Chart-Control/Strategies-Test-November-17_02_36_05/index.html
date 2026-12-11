@@ -1,0 +1,1777 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strategies-Test-November-17_02_36_05</title>
+<style>
+:root {
+  --bg: #0f1216; --panel: #171b21; --raised: #1f252d; --line: #2c333d;
+  --text: #e8ebef; --muted: #9aa4b1; --bid: #e3b341; --ask: #6cb6ff;
+  --gain: #3ecf8e; --loss: #ff6b6b;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+.wrap { max-width: 1700px; margin: 0 auto; padding: 16px; }
+header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+h1 { font-size: 19px; margin: 0 auto 0 0; font-weight: 650; }
+select, button { padding: 6px 10px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; font: 14px "Segoe UI", system-ui, sans-serif; cursor: pointer; }
+button.on { border-color: var(--bid); color: var(--bid); }
+.group { display: flex; gap: 4px; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; background: var(--raised); font-size: 13px; font-weight: 600; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.pill.live .dot { background: var(--gain); }
+.pill.bad .dot { background: var(--loss); }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; }
+@media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
+.tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.tools label { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.tools .count { color: var(--muted); font-size: 13px; font-family: var(--mono); }
+.panel-title { font-size: 15px; font-weight: 650; margin: 0 0 6px; }
+.chart { position: relative; height: min(72vh, 780px); min-height: 320px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+#grid, #labels { position: absolute; inset: 0; width: 100%; height: 100%; }
+#labels { pointer-events: none; }
+#gl { position: absolute; left: 0; top: 0; width: calc(100% - 76px); height: calc(100% - 26px); touch-action: none; cursor: grab; }
+#gl.dragging { cursor: grabbing; }
+#gl.drawing { cursor: crosshair; }
+.waiting { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 16px; pointer-events: none; }
+.waiting[hidden] { display: none; }
+.frame-bar { position: absolute; left: 0; right: 76px; top: 0; height: 30px; display: flex; align-items: center; justify-content: center; background: rgba(23, 27, 33, 0.88); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12.5px; cursor: crosshair; z-index: 2; user-select: none; }
+.status { color: var(--muted); font-size: 12.5px; margin-top: 6px; font-family: var(--mono); }
+#message { color: var(--loss); font-size: 13.5px; min-height: 1em; }
+aside { display: flex; flex-direction: column; gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.card h2 { font-size: 15px; margin: 0 0 8px; }
+.values { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: 13.5px; }
+.values span { color: var(--muted); }
+.values strong { font: 600 15px var(--mono); text-align: right; }
+.up { color: var(--gain); } .down { color: var(--loss); } .flat { color: var(--muted); }
+details summary { cursor: pointer; font-weight: 650; font-size: 15px; }
+.style { padding: 8px 0; border-top: 1px solid var(--line); }
+.style:first-of-type { border-top: 0; }
+.style-top { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.style-top input[type=color] { width: 30px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; cursor: pointer; }
+.style-top label { margin-left: auto; font-weight: 400; color: var(--muted); font-size: 12.5px; display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.slider { display: grid; grid-template-columns: 74px 1fr 42px; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.slider input { width: 100%; accent-color: var(--bid); }
+.slider output { font-family: var(--mono); text-align: right; color: var(--text); }
+.note { color: var(--muted); font-size: 12.5px; margin: 6px 0 0; }
+.order-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 4px 0 10px; }
+.order-grid label { display: grid; gap: 3px; color: var(--muted); font-size: 12px; }
+.order-grid input { width: 100%; padding: 5px 6px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; font: 14px var(--mono); }
+.order-buttons { display: flex; gap: 8px; }
+.order-buttons button { flex: 1; padding: 8px 10px; font-weight: 700; }
+button.buy { border-color: var(--gain); color: var(--gain); }
+button.sell { border-color: var(--loss); color: var(--loss); }
+button:disabled { opacity: 0.5; cursor: default; }
+.ticket { margin-top: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); }
+.ticket .values { margin-bottom: 10px; }
+.info-wrap { position: relative; margin-top: 4px; }
+.info-link { padding: 0; background: none; border: 0; color: var(--ask); font-size: 13px; text-decoration: underline; cursor: pointer; }
+.info-link:hover, .info-link[aria-expanded=true] { color: var(--text); }
+.info-pop { position: absolute; left: 0; top: calc(100% + 6px); z-index: 10; width: min(640px, calc(100vw - 32px)); padding: 12px 34px 12px 14px; background: var(--raised); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+.info-pop[hidden] { display: none; }
+.info-pop .note:first-of-type { margin-top: 0; }
+.info-close { position: absolute; top: 6px; right: 6px; padding: 0 7px; font-size: 16px; line-height: 22px; }
+.panels { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; align-items: start; margin-top: 12px; }
+.auto { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.auto-switch { display: flex; align-items: center; gap: 6px; font-weight: 650; cursor: pointer; margin-bottom: 6px; }
+.auto-switch input { width: 16px; height: 16px; accent-color: var(--bid); }
+.auto.on .auto-switch { color: var(--bid); }
+.auto-row { display: grid; grid-template-columns: 70px 1fr 64px; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.auto-row input { width: 100%; accent-color: var(--bid); }
+.auto-row output { font: 600 14px var(--mono); text-align: right; color: var(--text); }
+.auto-mode { display: grid; gap: 3px; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+.auto-mode select { width: 100%; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Strategies-Test-November-17_02_36_05</h1>
+    <span class="pill" id="pill"><span class="dot"></span><span id="pillText">Connecting...</span></span>
+    <select id="symbol" aria-label="Symbol">
+      <option value="XAUUSDm">XAUUSDm</option>
+      <option value="XAUUSD247m">XAUUSD247m</option>
+    </select>
+    <div class="group" role="group" aria-label="Rows">
+      <button data-view="tick" class="on">Tick</button>
+      <button data-view="second">Second</button>
+      <button data-view="minute">Minute</button>
+    </div>
+    <div class="group" role="group" aria-label="Time shown">
+      <button data-span="60">1m</button>
+      <button data-span="300">5m</button>
+      <button data-span="900">15m</button>
+      <button data-span="1800">30m</button>
+      <button data-span="3600">1h</button>
+      <button data-span="86400">1d</button>
+      <button data-span="604800" class="on">Week</button>
+    </div>
+    <button id="live" class="on">Follow live</button>
+  </header>
+
+  <div class="layout">
+    <section>
+      <div class="tools">
+        <div class="group" role="group" aria-label="Tool">
+          <button data-tool="move" class="on">&#9995; Move</button>
+          <button data-tool="line">&#128207; Line</button>
+        </div>
+        <label><input type="checkbox" id="magnet" checked> Magnet (stick to the price)</label>
+        <label><input type="checkbox" id="showBoxes" checked> Show measurement boxes</label>
+        <label id="labelsToggle"><input type="checkbox" id="showLabels" checked> Show line labels</label>
+        <label id="timesToggle"><input type="checkbox" id="showTimes" checked> Show time labels</label>
+        <button id="deleteLine">Delete selected line</button>
+        <button id="clearLines">Clear all lines</button>
+        <span class="count" id="lineCount">0 lines</span>
+      </div>
+      <div class="tools" id="frameTools">
+        <span class="count">Time frame</span>
+        <div class="group" role="group" aria-label="Time frame unit">
+          <button data-unit="seconds">Seconds</button>
+          <button data-unit="minutes" class="on">Minutes</button>
+          <button data-unit="hours">Hours</button>
+          <button data-unit="days">Days</button>
+        </div>
+        <div class="group" role="group" aria-label="Time frame length" id="frameValues"></div>
+        <button id="frameFollow" class="on" title="Keep the time frame's right edge on the newest tick">Follow latest tick</button>
+      </div>
+      <div class="panel-title">DISTANCES BETWEEN LENGTH</div>
+      <div class="chart" id="chart">
+        <canvas id="grid"></canvas>
+        <canvas id="gl"></canvas>
+        <canvas id="labels"></canvas>
+        <div class="waiting" id="waiting">Waiting for ticks from MT5...</div>
+        <div class="frame-bar" id="frameBar">Click to place the time frame at the mouse position</div>
+      </div>
+      <div class="status" id="status"></div>
+      <div class="info-wrap">
+        <button type="button" class="info-link" id="infoLink" aria-expanded="false" aria-controls="infoPop">(information)</button>
+        <div class="info-pop" id="infoPop" role="dialog" aria-label="Information" hidden>
+          <button type="button" class="info-close" id="infoClose" aria-label="Close">&times;</button>
+      <p class="note">The chart shows every tick MT5 recorded from Monday 9 November 2026 00:00 UTC to the end of Friday 13 November. Dragging or zooming the chart stops following; press Follow live to jump back. The week is kept in memory only, nothing is saved. An order goes to MT5 only when you press Send to MT5 on its ticket, or, while Automatic orders is on, when the line being drawn reaches the threshold. Automatic orders run only while this page is open.</p>
+      <p class="note">Line tool: press and drag from one point to another, and the line shows its price change, %, rows, time and rate. With Move: click a line to select it, drag its end dots to change it, Delete key removes it, Esc goes back to Move. Lines stay pinned to their time and price; they go when you clear them or close the page.</p>
+        </div>
+      </div>
+      <div id="message"></div>
+      <div class="panels">
+        <div class="card" id="lengthCard" hidden>
+          <h2>Lines in the time frame</h2>
+          <div class="values" id="lengthStats"></div>
+        </div>
+        <div class="card" id="timeCard" hidden>
+          <h2>Averages and totals in the time frame</h2>
+          <div class="values" id="timeStats"></div>
+        </div>
+        <div class="card" id="lastCard" hidden>
+          <h2>Last moves in the time frame</h2>
+          <div class="values" id="lastStats"></div>
+        </div>
+        <div class="card">
+          <h2>Latest</h2>
+          <div class="values" id="latest"></div>
+        </div>
+        <div class="card">
+          <h2>Time frame</h2>
+          <div class="values" id="rangeValues"></div>
+        </div>
+        <div class="card">
+          <details>
+            <summary>Shape styles</summary>
+            <div id="styles"></div>
+            <p class="note" id="saved">Changes are saved on this PC in live-lab/styles.json.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <aside>
+      <div class="card" id="orderCard">
+        <h2>Trade on MT5</h2>
+        <div class="note" id="accountLine">Checking the MT5 account...</div>
+        <div class="order-grid">
+          <label>Volume (lots)<input type="number" id="orderVolume" min="0" step="0.01" value="0.01"></label>
+          <label>Stop loss ($ from price)<input type="number" id="orderStop" min="0" step="0.1" placeholder="none"></label>
+          <label>Take profit ($ from price)<input type="number" id="orderTake" min="0" step="0.1" placeholder="none"></label>
+        </div>
+        <div class="order-buttons">
+          <button id="buyButton" class="buy">BUY</button>
+          <button id="sellButton" class="sell">SELL</button>
+        </div>
+        <div class="ticket" id="ticket" hidden>
+          <div class="values" id="ticketValues"></div>
+          <div class="order-buttons">
+            <button id="sendOrder">Send to MT5</button>
+            <button id="cancelOrder">Cancel</button>
+          </div>
+        </div>
+        <p class="note" id="orderMessage">Press BUY or SELL to make a ticket. MT5 checks it first; nothing is sent until you press Send to MT5.</p>
+        <div class="auto" id="autoBox">
+          <label class="auto-switch"><input type="checkbox" id="autoOn"> Automatic orders</label>
+          <div class="auto-row">
+            <span>Threshold</span>
+            <input type="range" id="autoThreshold" min="1" max="20" step="0.1" value="5" aria-label="Threshold in dollars">
+            <output id="autoValue">5.0 $</output>
+          </div>
+          <div class="order-grid">
+            <label>Slider from ($)<input type="number" id="autoMin" min="0.1" step="0.1" value="1"></label>
+            <label>Slider to ($)<input type="number" id="autoMax" min="0.1" step="0.1" value="20"></label>
+            <label>Slider step ($)<input type="number" id="autoStep" min="0.01" step="0.01" value="0.1"></label>
+          </div>
+          <label class="auto-mode">When the line reaches it
+            <select id="autoMode">
+              <option value="follow">Follow the line: UP buys, DOWN sells</option>
+              <option value="against">Against the line: UP sells, DOWN buys</option>
+            </select>
+          </label>
+          <div class="values" id="autoValues"></div>
+          <p class="note" id="autoMessage">Off. When on, an order is placed with no ticket as soon as the line being drawn is as long as the threshold. It uses the volume, stop loss and take profit above.</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const signed = (value, decimals = 3) => (value > 0 ? '+' : '') + value.toFixed(decimals);
+const tone = value => value > 0 ? 'up' : value < 0 ? 'down' : 'flat';
+const clock = time => new Date(time).toLocaleTimeString([], { hour12: false });
+const stamp = time => new Date(time).toLocaleString([], { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+const MAX_SPAN = 8 * 24 * 3600;  // the widest the chart zooms out, in seconds
+const PERIOD_MS = { tick: 0, second: 1000, minute: 60000 };
+
+// ---------------------------------------------------------------------------
+// Shape styles. kind: line (thickness), box (outline and fill), point (dot size).
+// ---------------------------------------------------------------------------
+const STYLE_DEFAULTS = {
+  'price-line':   { label: 'Price line',           kind: 'line',  color: '#e3b341', opacity: 0.9, width: 1.5, fill: 0, visible: true },
+  'last-price':   { label: 'Last price dot',       kind: 'point', color: '#e3b341', opacity: 1,   width: 7,   fill: 0, visible: true },
+  'ruler-line':   { label: 'Your lines',           kind: 'line',  color: '#b388ff', opacity: 1,   width: 2,   fill: 0, visible: true },
+  'ruler-end':    { label: 'Your lines: end dots', kind: 'point', color: '#b388ff', opacity: 1,   width: 7,   fill: 0, visible: true },
+  'walk-up':      { label: 'Dollar walk: up',      kind: 'line',  color: '#3ecf8e', opacity: 1,   width: 2,   fill: 0, visible: true },
+  'walk-down':    { label: 'Dollar walk: down',    kind: 'line',  color: '#ff6b6b', opacity: 1,   width: 2,   fill: 0, visible: true },
+};
+const styles = {};
+for (const [name, style] of Object.entries(STYLE_DEFAULTS)) styles[name] = { ...style };
+
+// ---------------------------------------------------------------------------
+// WebGL drawing.
+// ---------------------------------------------------------------------------
+const glCanvas = $('gl');
+const gl = glCanvas.getContext('webgl', { antialias: true, premultipliedAlpha: true, alpha: true });
+
+function program(vertexSource, fragmentSource) {
+  const make = (type, source) => {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+    return shader;
+  };
+  const result = gl.createProgram();
+  gl.attachShader(result, make(gl.VERTEX_SHADER, vertexSource));
+  gl.attachShader(result, make(gl.FRAGMENT_SHADER, fragmentSource));
+  gl.linkProgram(result);
+  if (!gl.getProgramParameter(result, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(result));
+  const where = {};
+  for (let i = 0; i < gl.getProgramParameter(result, gl.ACTIVE_UNIFORMS); i += 1) { const name = gl.getActiveUniform(result, i).name; where[name] = gl.getUniformLocation(result, name); }
+  for (let i = 0; i < gl.getProgramParameter(result, gl.ACTIVE_ATTRIBUTES); i += 1) { const name = gl.getActiveAttrib(result, i).name; where[name] = gl.getAttribLocation(result, name); }
+  return { id: result, where };
+}
+
+const VIEW_CODE = `
+  uniform vec4 view;   // left time, right time, low price, high price (shifted values)
+  uniform vec2 pixels; // drawing size in pixels
+  vec2 toPixels(vec2 point) {
+    return vec2((point.x - view.x) / (view.y - view.x) * pixels.x, (point.y - view.z) / (view.w - view.z) * pixels.y);
+  }
+  vec4 toScreen(vec2 pixel) { return vec4(pixel / pixels * 2.0 - 1.0, 0.0, 1.0); }
+`;
+// Thick lines: every segment is two triangles, pushed out sideways by half the thickness.
+const lineProgram = gl && program(`
+  attribute vec2 a; attribute vec2 b; attribute float side;
+  uniform float width;
+  ${VIEW_CODE}
+  void main() {
+    vec2 from = toPixels(a), to = toPixels(b);
+    vec2 along = to - from;
+    float size = length(along);
+    vec2 across = size > 0.0001 ? vec2(-along.y, along.x) / size : vec2(0.0);
+    gl_Position = toScreen(from + across * side * width * 0.5);
+  }`, `
+  precision mediump float;
+  uniform vec4 color;
+  void main() { gl_FragColor = vec4(color.rgb * color.a, color.a); }`);
+// Dots: round points of a fixed size in pixels.
+const pointProgram = gl && program(`
+  attribute vec2 a;
+  uniform float width;
+  ${VIEW_CODE}
+  void main() { gl_Position = toScreen(toPixels(a)); gl_PointSize = width; }`, `
+  precision mediump float;
+  uniform vec4 color;
+  void main() {
+    vec2 offset = gl_PointCoord - 0.5;
+    if (dot(offset, offset) > 0.25) discard;
+    gl_FragColor = vec4(color.rgb * color.a, color.a);
+  }`);
+
+// Speech bubbles: each one is a signed distance field (SDF) of a rounded box plus a small triangle
+// tail, so its outline stays sharp at any zoom. Every vertex carries the bubble's own shape, in
+// device pixels, so one buffer holds all the bubbles of one direction.
+const bubbleProgram = gl && program(`
+  attribute vec2 anchor;  // the line end the tail points at, in shifted seconds and price
+  attribute vec2 local;   // this vertex, in device pixels from the anchor (y up)
+  attribute vec4 body;    // the box: centre x, centre y, half width, half height
+  attribute vec2 tri;     // the tail: half width at its base, and the y of its base
+  ${VIEW_CODE}
+  varying vec2 vLocal; varying vec4 vBody; varying vec2 vTri;
+  void main() {
+    gl_Position = toScreen(toPixels(anchor) + local);
+    vLocal = local; vBody = body; vTri = tri;
+  }`, `
+  precision mediump float;
+  uniform vec4 color;      // outline colour
+  uniform vec4 fillColor;  // inside colour
+  uniform float radius;    // corner radius in device pixels
+  uniform float stroke;    // outline thickness in device pixels
+  varying vec2 vLocal; varying vec4 vBody; varying vec2 vTri;
+  float sdRoundBox(vec2 p, vec2 b, float r) {
+    vec2 q = abs(p) - b + r;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+  }
+  float sdTriangle(vec2 p, vec2 p0, vec2 p1, vec2 p2) {
+    vec2 e0 = p1 - p0, e1 = p2 - p1, e2 = p0 - p2;
+    vec2 v0 = p - p0, v1 = p - p1, v2 = p - p2;
+    vec2 q0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);
+    vec2 q1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);
+    vec2 q2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);
+    float s = sign(e0.x * e2.y - e0.y * e2.x);
+    vec2 d = min(min(vec2(dot(q0, q0), s * (v0.x * e0.y - v0.y * e0.x)),
+                     vec2(dot(q1, q1), s * (v1.x * e1.y - v1.y * e1.x))),
+                     vec2(dot(q2, q2), s * (v2.x * e2.y - v2.y * e2.x)));
+    return -sqrt(d.x) * sign(d.y);
+  }
+  void main() {
+    float body = sdRoundBox(vLocal - vBody.xy, vBody.zw, radius);
+    // A tail half width of 0 means a plain box with no tail (the time boxes).
+    float tail = vTri.x > 0.0 ? sdTriangle(vLocal, vec2(-vTri.x, vTri.y), vec2(vTri.x, vTri.y), vec2(0.0)) : 1e5;
+    float d = min(body, tail);
+    float inside = fillColor.a * (1.0 - smoothstep(-0.5, 0.5, d));
+    float edge = color.a * (1.0 - smoothstep(stroke * 0.5 - 0.5, stroke * 0.5 + 0.5, abs(d)));
+    float a = edge + inside * (1.0 - edge);
+    vec3 rgb = color.rgb * edge + fillColor.rgb * inside * (1.0 - edge);
+    gl_FragColor = vec4(rgb, a);
+  }`);
+
+const BUBBLE = { height: 20, tail: 7, tailHalf: 5, minWidth: 46, pad: 7, radius: 6, stroke: 1.5, gap: 3 };  // CSS px
+
+// A duration as m:ss, or h:mm:ss from one hour up.
+function clockSpan(seconds) {
+  const s = Math.max(0, Math.round(seconds)), pad = n => String(n).padStart(2, '0');
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}` : `${Math.floor(s / 60)}:${pad(s % 60)}`;
+}
+
+// Draws a bubble above each UP line (its tail points down at the line's top end) and below each
+// DOWN line (its tail points up at the line's bottom end). The number inside is the line's length.
+const MAX_LABELS = 500;  // the most bubbles painted at any time
+
+// The lines on screen. If there are more than MAX_LABELS, the MAX_LABELS lines nearest the time
+// frame's centre are painted: a window of consecutive lines, shifted toward the inside at the
+// edges so it always holds MAX_LABELS lines (at the left edge it extends right, at the right it
+// extends left).
+function linesToLabel(shapes, focus) {
+  const visible = shapes.filter(shape => {
+    const t1 = shiftX(shape.a[0]), t2 = shiftX(shape.b[0]);
+    return Math.max(t1, t2) >= view.left && Math.min(t1, t2) <= view.right;
+  });
+  if (visible.length <= MAX_LABELS) return visible;
+  const middle = shape => (shiftX(shape.a[0]) + shiftX(shape.b[0])) / 2;
+  let nearest = 0;
+  for (let i = 1; i < visible.length; i += 1) {
+    if (Math.abs(middle(visible[i]) - focus) < Math.abs(middle(visible[nearest]) - focus)) nearest = i;
+  }
+  const first = Math.min(Math.max(nearest - MAX_LABELS / 2, 0), visible.length - MAX_LABELS);
+  return visible.slice(first, first + MAX_LABELS);
+}
+
+function drawLengthBubbles(shapes, x, y, ratio, shifted, focus) {
+  if (!bubbleProgram || !$('showLabels').checked) return;  // the toggle turns the bubbles off
+  const groups = { 'walk-up': [], 'walk-down': [] };
+  const texts = [];
+  labelPen.font = 'bold 12px ui-monospace, Consolas, monospace';
+  labelPen.textAlign = 'center';
+  labelPen.textBaseline = 'middle';
+  for (const shape of linesToLabel(shapes.filter(shape => groups[shape.style]), focus)) {
+    const H = BUBBLE.height, th = BUBBLE.tail;
+    const s = shape.style === 'walk-up' ? 1 : -1;  // +1: the boxes sit above the line, -1: below
+    const u = ratio;
+    const anchorX = shiftX(shape.b[0]), anchorY = shiftY(shape.b[1]);
+    const ax = x(shiftX(shape.b[0])), ay = y(shape.b[1]);
+    // One box, its centre `offset` CSS px out from the line end, with or without the tail.
+    const addBox = (text, offset, withTail) => {
+      const W = Math.max(BUBBLE.minWidth, labelPen.measureText(text).width + BUBBLE.pad * 2);
+      const inner = s * (withTail ? 0 : offset - H / 2) * u, outer = s * (offset + H / 2) * u;
+      const lo = Math.min(inner, outer) - 2 * u, hi = Math.max(inner, outer) + 2 * u;
+      const left = -(W / 2) * u - 2 * u, right = (W / 2) * u + 2 * u;
+      const corners = [[left, lo], [right, lo], [right, hi], [left, lo], [right, hi], [left, hi]];
+      const body = [0, s * offset * u, (W / 2) * u, (H / 2) * u];
+      const tri = withTail ? [BUBBLE.tailHalf * u, s * (th - 1) * u] : [0, 0];
+      for (const [lx, ly] of corners) groups[shape.style].push(anchorX, anchorY, lx, ly, ...body, ...tri);
+      texts.push({ style: shape.style, text, cx: ax, cy: ay - s * offset });
+    };
+    // The length bubble (with the tail), then the time box (no tail) just beyond it.
+    addBox(Math.abs(shape.b[1] - shape.a[1]).toFixed(3), th + H / 2, true);
+    if ($('showTimes').checked) addBox(clockSpan(shiftX(shape.b[0]) - shiftX(shape.a[0])), th + H + BUBBLE.gap + H / 2, false);
+  }
+  gl.useProgram(bubbleProgram.id);
+  const w = bubbleProgram.where;
+  gl.uniform4fv(w.view, shifted);
+  gl.uniform2f(w.pixels, glCanvas.width, glCanvas.height);
+  gl.uniform1f(w.radius, BUBBLE.radius * ratio);
+  gl.uniform1f(w.stroke, BUBBLE.stroke * ratio);
+  gl.uniform4fv(w.fillColor, [23 / 255, 27 / 255, 33 / 255, 0.94]);
+  const stride = 40;  // 10 floats per vertex
+  for (const name of ['walk-up', 'walk-down']) {
+    const list = groups[name];
+    if (!list.length || !styles[name].visible) continue;
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(list), gl.STATIC_DRAW);
+    gl.uniform4fv(w.color, colorOf(styles[name], styles[name].opacity));
+    gl.enableVertexAttribArray(w.anchor); gl.vertexAttribPointer(w.anchor, 2, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(w.local); gl.vertexAttribPointer(w.local, 2, gl.FLOAT, false, stride, 8);
+    gl.enableVertexAttribArray(w.body); gl.vertexAttribPointer(w.body, 4, gl.FLOAT, false, stride, 16);
+    gl.enableVertexAttribArray(w.tri); gl.vertexAttribPointer(w.tri, 2, gl.FLOAT, false, stride, 32);
+    gl.drawArrays(gl.TRIANGLES, 0, list.length / 10);
+    gl.deleteBuffer(buffer);
+  }
+  for (const attribute of ['anchor', 'local', 'body', 'tri']) gl.disableVertexAttribArray(w[attribute]);
+  // The numbers, on the labels layer above the GL canvas, centred in each bubble.
+  for (const item of texts) {
+    if (!styles[item.style].visible) continue;
+    labelPen.fillStyle = styles[item.style].color;
+    labelPen.fillText(item.text, item.cx, item.cy);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Live data: ticks from the app, and rows for the chosen view.
+// ---------------------------------------------------------------------------
+let ticks = [];          // { time, bid }, the previous week, oldest first
+let currentView = 'tick';
+let data = null;         // { rows: [{ time, bid }], origin: { time, bid } }
+let dataChanged = false;
+let priceGeometry = {};
+let motionGeometry = {};
+let walkGeometry = {};
+let lengthCache = null;    // the length lines for the loaded data
+let view = null;         // { left, right } in seconds from data.origin
+let spanSeconds = 604800;  // a week, so the whole loaded week shows at first
+let following = true;
+
+function rowsFor(list) {
+  const size = PERIOD_MS[currentView];
+  if (!size) return list;
+  const rows = [];
+  for (const tick of list) {
+    const start = Math.floor(tick.time / size) * size;
+    const last = rows[rows.length - 1];
+    if (last && last.time === start) last.bid = tick.bid;  // a second or minute shows its last bid
+    else rows.push({ time: start, bid: tick.bid });
+  }
+  return rows;
+}
+
+// Times and prices are shifted to start near 0 so the graphics card keeps them exact.
+const shiftX = time => (time - data.origin.time) / 1000;
+const shiftY = price => price - data.origin.bid;
+
+function refreshRows() {
+  dataChanged = false;
+  if (!ticks.length) { data = null; return; }
+  const rows = rowsFor(ticks);
+  const origin = { time: rows[0].time, bid: rows[0].bid };
+  if (data && view) {  // keep the same time on screen when the oldest row changes
+    const moved = (origin.time - data.origin.time) / 1000;
+    view = { left: view.left - moved, right: view.right - moved };
+  }
+  data = { rows, origin };
+}
+
+// The first row at or after this many seconds from the first tick (rows are in time order).
+function indexAtSeconds(seconds) {
+  const rows = data.rows;
+  let low = 0, high = rows.length;
+  while (low < high) { const middle = (low + high) >> 1; if (shiftX(rows[middle].time) < seconds) low = middle + 1; else high = middle; }
+  return low;
+}
+
+// The points to draw for the view: every row when there are few, otherwise the highest and
+// lowest row in each pixel column, so a whole week draws as quickly as a few minutes.
+function visiblePoints(plotWidth) {
+  const rows = data.rows;
+  const first = Math.max(indexAtSeconds(view.left) - 1, 0);
+  const end = Math.min(indexAtSeconds(view.right) + 1, rows.length);
+  const points = [];
+  if (end - first <= plotWidth * 4) {
+    for (let i = first; i < end; i += 1) points.push([rows[i].time, rows[i].bid]);
+    return points;
+  }
+  const columns = Math.max(1, Math.floor(plotWidth));
+  const span = view.right - view.left;
+  let column = -1, low = -1, high = -1;
+  const add = index => {
+    if (!points.length || points[points.length - 1][0] !== rows[index].time) points.push([rows[index].time, rows[index].bid]);
+  };
+  const flush = () => {
+    if (low < 0) return;
+    if (low <= high) { add(low); add(high); } else { add(high); add(low); }
+  };
+  for (let i = first; i < end; i += 1) {
+    const place = Math.min(columns - 1, Math.max(0, Math.floor((shiftX(rows[i].time) - view.left) / span * columns)));
+    if (place !== column) { flush(); column = place; low = high = i; continue; }
+    if (rows[i].bid < rows[low].bid) low = i;
+    if (rows[i].bid > rows[high].bid) high = i;
+  }
+  flush();
+  return points;
+}
+
+// The length lines. A measure of 1 dollar, taken from every tick, is the test: once the price is a
+// dollar away from the highest (or lowest) tick since the last turn, that tick is a turn point, and
+// it is the first tick that reached that high or low. Each line runs from one turn point to the
+// next, starting at the first tick of the chart. Lines are green when they go up, red when down.
+function lengthWalk() {
+  if (lengthCache && lengthCache.data === data) return lengthCache.shapes;
+  const rows = data.rows;
+  // The first row with the highest (dir 1) or lowest (dir -1) bid from `from` to `to`.
+  const best = (dir, from, to) => {
+    let at = from;
+    for (let k = from + 1; k <= to; k += 1) {
+      if (dir > 0 ? rows[k].bid > rows[at].bid : rows[k].bid < rows[at].bid) at = k;
+    }
+    return at;
+  };
+  const turns = rows.length ? [0] : [];  // the chart's first tick, then each turn point
+  let dir = 0;     // the direction being measured: 1 up, -1 down, 0 not known yet
+  let hi = 0, lo = 0;  // the highest and lowest row since the start or the last turn
+  for (let k = 1; k < rows.length; k += 1) {
+    const p = rows[k].bid;
+    if (dir === 0) {
+      if (p >= rows[lo].bid + 1) { turns.push(lo); dir = 1; hi = best(1, lo, k); }
+      else if (p <= rows[hi].bid - 1) { turns.push(hi); dir = -1; lo = best(-1, hi, k); }
+      else {
+        if (p > rows[hi].bid) hi = k;
+        if (p < rows[lo].bid) lo = k;
+      }
+    } else if (dir > 0) {
+      if (p > rows[hi].bid) hi = k;
+      else if (p <= rows[hi].bid - 1) { turns.push(hi); dir = -1; lo = best(-1, hi, k); }
+    } else {
+      if (p < rows[lo].bid) lo = k;
+      else if (p >= rows[lo].bid + 1) { turns.push(lo); dir = 1; hi = best(1, lo, k); }
+    }
+  }
+  const shapes = [];
+  for (let i = 1; i < turns.length; i += 1) {
+    const a = rows[turns[i - 1]], b = rows[turns[i]];
+    shapes.push({
+      kind: 'line',
+      style: b.bid > a.bid ? 'walk-up' : 'walk-down',
+      a: [a.time, a.bid],
+      b: [b.time, b.bid],
+    });
+  }
+  // The line still running: from the last turn to the highest (or lowest) row so far. It is not a turn
+  // yet, so it is marked live and moves with each new tick. The tables count it too. Before the
+  // first $1 move, it runs from the first row to the newest row.
+  const from = dir > 0 ? turns[turns.length - 1] : dir < 0 ? turns[turns.length - 1] : 0;
+  const to = dir > 0 ? hi : dir < 0 ? lo : rows.length - 1;
+  if (rows.length > 1 && from !== to) {
+    const a = rows[from], b = rows[to];
+    shapes.push({
+      kind: 'line',
+      style: b.bid > a.bid ? 'walk-up' : 'walk-down',
+      a: [a.time, a.bid],
+      b: [b.time, b.bid],
+      live: true,
+    });
+  }
+  lengthCache = { data, shapes };
+  return shapes;
+}
+
+function freeGeometry(geometry) {
+  for (const parts of Object.values(geometry)) for (const part of Object.values(parts)) gl.deleteBuffer(part.buffer);
+}
+
+function buildGeometry(shapes) {
+  const lists = {};
+  const listFor = name => lists[name] || (lists[name] = { lines: [], fills: [], points: [] });
+  const segment = (list, a, b) => {
+    const [ax, ay, bx, by] = [shiftX(a[0]), shiftY(a[1]), shiftX(b[0]), shiftY(b[1])];
+    list.push(ax, ay, bx, by, 1, ax, ay, bx, by, -1, bx, by, ax, ay, -1,
+              ax, ay, bx, by, -1, bx, by, ax, ay, 1, bx, by, ax, ay, -1);
+  };
+  for (const shape of shapes) {
+    if (!styles[shape.style]) continue;
+    const list = listFor(shape.style);
+    if (shape.kind === 'path') {
+      for (let i = 1; i < shape.points.length; i += 1) segment(list.lines, shape.points[i - 1], shape.points[i]);
+    } else if (shape.kind === 'line') {
+      segment(list.lines, shape.a, shape.b);
+    } else if (shape.kind === 'point') {
+      list.points.push(shiftX(shape.a[0]), shiftY(shape.a[1]));
+    }
+  }
+  const geometry = {};
+  for (const [name, list] of Object.entries(lists)) {
+    geometry[name] = {};
+    for (const [part, values] of Object.entries(list)) {
+      if (!values.length) continue;
+      const buffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(values), gl.STATIC_DRAW);
+      geometry[name][part] = { buffer, count: values.length / (part === 'points' ? 2 : 5) };
+    }
+  }
+  return geometry;
+}
+
+// Shapes rebuilt each drawing: the last price dot and your lines.
+function motionShapes() {
+  const last = data.rows[data.rows.length - 1];
+  const shapes = [{ kind: 'point', style: 'last-price', a: [last.time, last.bid] }];
+  for (const line of lines) {
+    shapes.push({ kind: 'line', style: 'ruler-line', a: line.a, b: line.b });
+    shapes.push({ kind: 'point', style: 'ruler-end', a: line.a });
+    shapes.push({ kind: 'point', style: 'ruler-end', a: line.b });
+  }
+  return shapes;
+}
+
+function colorOf(style, alpha) {
+  const value = parseInt(style.color.slice(1), 16);
+  return [(value >> 16 & 255) / 255, (value >> 8 & 255) / 255, (value & 255) / 255, alpha];
+}
+
+// ---------------------------------------------------------------------------
+// Grid and scales (normal 2D drawing behind the WebGL layer), then the shapes.
+// ---------------------------------------------------------------------------
+const gridCanvas = $('grid');
+const pen = gridCanvas.getContext('2d');
+const labelCanvas = $('labels');
+const labelPen = labelCanvas.getContext('2d');
+const RIGHT = 76, BOTTOM = 26;
+
+function niceStep(range, count) {
+  const rough = range / count;
+  const power = Math.pow(10, Math.floor(Math.log10(rough)));
+  const scaled = rough / power;
+  return (scaled < 1.5 ? 1 : scaled < 3 ? 2 : scaled < 7 ? 5 : 10) * power;
+}
+
+function priceRange(points) {
+  let low = Infinity, high = -Infinity;
+  for (const [, bid] of points) { if (bid < low) low = bid; if (bid > high) high = bid; }
+  if (low === Infinity) { low = data.origin.bid - 1; high = data.origin.bid + 1; }
+  const padding = Math.max((high - low) * 0.08, 0.01);
+  return { low: low - padding, high: high + padding };
+}
+
+function drawGeometry(geometry, part, ratio) {
+  const shader = part === 'points' ? pointProgram : lineProgram;
+  const w = shader.where;
+  for (const [name, parts] of Object.entries(geometry)) {
+    const style = styles[name], piece = parts[part];
+    if (!piece || !style.visible) continue;
+    const alpha = part === 'fills' ? style.opacity * style.fill : style.opacity;
+    if (alpha <= 0) continue;
+    gl.uniform4fv(w.color, colorOf(style, alpha));
+    gl.uniform1f(w.width, style.width * ratio);
+    gl.bindBuffer(gl.ARRAY_BUFFER, piece.buffer);
+    if (part === 'points') {
+      gl.enableVertexAttribArray(w.a);
+      gl.vertexAttribPointer(w.a, 2, gl.FLOAT, false, 8, 0);
+      gl.drawArrays(gl.POINTS, 0, piece.count);
+    } else {
+      gl.enableVertexAttribArray(w.a); gl.vertexAttribPointer(w.a, 2, gl.FLOAT, false, 20, 0);
+      gl.enableVertexAttribArray(w.b); gl.vertexAttribPointer(w.b, 2, gl.FLOAT, false, 20, 8);
+      gl.enableVertexAttribArray(w.side); gl.vertexAttribPointer(w.side, 1, gl.FLOAT, false, 20, 16);
+      gl.drawArrays(gl.TRIANGLES, 0, piece.count);
+      gl.disableVertexAttribArray(w.b); gl.disableVertexAttribArray(w.side);
+    }
+  }
+}
+
+function followLive() {
+  if (!following || !data) return;
+  const newest = shiftX(data.rows[data.rows.length - 1].time);
+  const margin = spanSeconds * 0.04;
+  view = { left: newest + margin - spanSeconds, right: newest + margin };
+}
+
+// ---------------------------------------------------------------------------
+// Time frame: a window of a set length that slides through the loaded data, with
+// the highest and lowest bid inside it.
+// ---------------------------------------------------------------------------
+const RANGE_UNITS = {
+  seconds: { label: 'Seconds', size: 1, values: [5, 10, 15, 30, 45] },
+  minutes: { label: 'Minutes', size: 60, values: [1, 2, 3, 5, 10, 15, 30, 45] },
+  hours: { label: 'Hours', size: 3600, values: [1, 2, 3, 5, 10, 15, 30, 45] },
+  days: { label: 'Days', size: 86400, values: [1, 2, 3, 5] },
+};
+const rangeChoice = { seconds: 0, minutes: 3, hours: 0, days: 0 };  // the chosen value per unit
+let rangeUnit = 'minutes';
+let frameStart = null;   // seconds from the first loaded row where the rectangle starts (null = the newest end)
+let frameHit = null;     // the rectangle's pixel edges and start, from the last drawing
+let rangeCache = null;   // the last scan, so an unchanged rectangle is not scanned again
+
+function frameName() {
+  const unit = RANGE_UNITS[rangeUnit];
+  const value = unit.values[rangeChoice[rangeUnit]];
+  return `${value} ${value === 1 ? unit.label.slice(0, -1).toLowerCase() : unit.label.toLowerCase()}`;
+}
+
+function frameLength() {  // the window length in seconds
+  const unit = RANGE_UNITS[rangeUnit];
+  return unit.values[rangeChoice[rangeUnit]] * unit.size;
+}
+
+// Scans the rows inside the window and keeps the highest and the lowest.
+function timeFrameRange() {
+  if (!data) return null;
+  const rows = data.rows;
+  const length = frameLength();
+  const total = shiftX(rows[rows.length - 1].time);
+  const latest = Math.max(0, total - length);
+  const start = frameStart === null ? latest : Math.min(Math.max(frameStart, 0), latest);
+  const end = Math.min(total, start + length);
+  if (rangeCache && rangeCache.data === data && rangeCache.start === start && rangeCache.end === end && rangeCache.length === length) return rangeCache;
+  let high = null, low = null, count = 0;
+  for (let i = indexAtSeconds(start); i < rows.length && shiftX(rows[i].time) <= end; i += 1) {
+    count += 1;
+    if (!high || rows[i].bid > high.bid) high = rows[i];
+    if (!low || rows[i].bid < low.bid) low = rows[i];
+  }
+  rangeCache = { data, start, end, length, high, low, count };
+  return rangeCache;
+}
+
+// Draws the window as a shaded band, with the highest and lowest bid as lines.
+function drawTimeFrame(range, x, y, plotWidth, plotHeight) {
+  if (!range) { frameHit = null; return; }
+  const left = x(range.start), right = x(range.end);
+  // The grab area is at least 12 px wide, so a short frame can still be caught when zoomed out.
+  const middle = (left + right) / 2;
+  frameHit = { left: Math.min(left, middle - 6), right: Math.max(right, middle + 6), start: range.start };
+  pen.fillStyle = 'rgba(108, 182, 255, 0.10)';
+  pen.fillRect(Math.max(0, left), 0, Math.min(plotWidth, right) - Math.max(0, left), plotHeight);
+  pen.strokeStyle = 'rgba(108, 182, 255, 0.55)';
+  pen.lineWidth = 1;
+  pen.setLineDash([]);
+  pen.strokeRect(left + 0.5, 0.5, right - left - 1, plotHeight - 1);
+  pen.font = '600 12px ui-monospace, Consolas, monospace';
+  pen.lineWidth = 1;
+  pen.setLineDash([5, 4]);
+  for (const [row, color, baseline, label] of [[range.high, '#3ecf8e', 'bottom', 'High'], [range.low, '#ff6b6b', 'top', 'Low']]) {
+    if (!row) continue;
+    const py = Math.round(y(row.bid)) + 0.5;
+    if (py < 0 || py > plotHeight) continue;
+    pen.strokeStyle = color; pen.fillStyle = color;
+    pen.beginPath(); pen.moveTo(left, py); pen.lineTo(right, py); pen.stroke();
+    pen.textAlign = 'right'; pen.textBaseline = baseline;
+    pen.fillText(`${label} ${row.bid.toFixed(3)}`, right - 6, py + (baseline === 'bottom' ? -3 : 3));
+  }
+  pen.setLineDash([]);
+  pen.textBaseline = 'middle';
+}
+
+// The highest and lowest bid in the window, with their times, under the chart.
+function showTimeFrame(range) {
+  const box = $('rangeValues');
+  box.replaceChildren();
+  const add = (label, text, cls) => {
+    const name = document.createElement('span'); name.textContent = label;
+    const value = document.createElement('strong'); value.textContent = text; if (cls) value.className = cls;
+    box.append(name, value);
+  };
+  const at = seconds => {
+    const time = data.origin.time + seconds * 1000;
+    return range.length >= 86400 ? stamp(time) : clock(time);
+  };
+  add('Window', frameName());
+  if (!range || !range.high) { add('Highest', '-'); add('Lowest', '-'); return; }
+  add('From', at(range.start));
+  add('To', at(range.end));
+  add('Highest', range.high.bid.toFixed(3), 'up');
+  add('Highest at', at(shiftX(range.high.time)));
+  add('Lowest', range.low.bid.toFixed(3), 'down');
+  add('Lowest at', at(shiftX(range.low.time)));
+  add('Range', (range.high.bid - range.low.bid).toFixed(3));
+  add('Rows in window', String(range.count));
+}
+
+// How many lines lie fully inside the time frame, and the smallest and biggest of each direction,
+// in dollars. A line counts only when its start and its end are both inside.
+function showLengthStats(range) {
+  if (!range) return;
+  $('lengthCard').hidden = false;
+  $('timeCard').hidden = false;
+  $('lastCard').hidden = false;
+  const empty = () => ({ count: 0, small: null, big: null, total: 0, seconds: 0 });
+  const found = { up: empty(), down: empty() };
+  let switches = 0, switchSeconds = 0;
+  const last = { up: null, down: null };  // the latest up and the latest down line in the frame
+  for (const shape of lengthWalk()) {
+    const from = shiftX(shape.a[0]), to = shiftX(shape.b[0]);
+    if (from < range.start || to > range.end) continue;
+    const key = shape.style === 'walk-up' ? 'up' : 'down';
+    const side = found[key];
+    const size = Math.abs(shape.b[1] - shape.a[1]);
+    const seconds = to - from;
+    last[key] = { size, seconds };
+    side.count += 1;
+    side.total += size;
+    side.seconds += seconds;
+    if (side.small === null || size < side.small) side.small = size;
+    if (side.big === null || size > side.big) side.big = size;
+    switches += 1;
+    switchSeconds += seconds;
+  }
+  const fill = (id, rows) => {
+    const box = $(id);
+    box.replaceChildren();
+    for (const [label, text, cls] of rows) {
+      const name = document.createElement('span'); name.textContent = label;
+      const value = document.createElement('strong'); value.textContent = text; if (cls) value.className = cls;
+      box.append(name, value);
+    }
+  };
+  const dollars = size => size === null ? '-' : size.toFixed(3);
+  const average = (total, count) => count ? total / count : null;
+  const span = seconds => {  // a duration as m:ss, or h:mm:ss from an hour up
+    if (seconds === null) return '-';
+    const s = Math.round(seconds), pad = n => String(n).padStart(2, '0');
+    return s >= 3600 ? `${Math.floor(s / 3600)}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}` : `${Math.floor(s / 60)}:${pad(s % 60)}`;
+  };
+  fill('lengthStats', [
+    ['# of lines', String(found.up.count + found.down.count)],
+    ['# of lines UP', String(found.up.count), 'up'],
+    ['min UP (in length)', dollars(found.up.small), 'up'],
+    ['max UP (in length)', dollars(found.up.big), 'up'],
+    ['# of lines DOWN', String(found.down.count), 'down'],
+    ['min DOWN (in length)', dollars(found.down.small), 'down'],
+    ['max DOWN (in length)', dollars(found.down.big), 'down'],
+  ]);
+  fill('timeStats', [
+    ['average length UP', dollars(average(found.up.total, found.up.count)), 'up'],
+    ['average length DOWN', dollars(average(found.down.total, found.down.count)), 'down'],
+    ['total length UP', dollars(found.up.count ? found.up.total : null), 'up'],
+    ['total length DOWN', dollars(found.down.count ? found.down.total : null), 'down'],
+    ['average time per line', span(average(switchSeconds, switches))],
+    ['total time UP (m:ss)', span(found.up.count ? found.up.seconds : null), 'up'],
+    ['total time DOWN (m:ss)', span(found.down.count ? found.down.seconds : null), 'down'],
+  ]);
+  fill('lastStats', [
+    ['last UP length', last.up ? dollars(last.up.size) : '-', 'up'],
+    ['time last UP', last.up ? span(last.up.seconds) : '-', 'up'],
+    ['last DOWN length', last.down ? dollars(last.down.size) : '-', 'down'],
+    ['time last DOWN', last.down ? span(last.down.seconds) : '-', 'down'],
+  ]);
+}
+
+const UNIT_SHORT = { seconds: 's', minutes: 'min', hours: 'h', days: 'd' };
+
+// The time frame buttons at the top: the unit, then its length.
+function syncRangeControls() {
+  document.querySelectorAll('[data-unit]').forEach(button => button.classList.toggle('on', button.dataset.unit === rangeUnit));
+  const group = $('frameValues');
+  group.replaceChildren();
+  RANGE_UNITS[rangeUnit].values.forEach((value, index) => {
+    const button = document.createElement('button');
+    button.textContent = `${value} ${UNIT_SHORT[rangeUnit]}`;
+    button.classList.toggle('on', index === rangeChoice[rangeUnit]);
+    button.addEventListener('click', () => { rangeChoice[rangeUnit] = index; syncRangeControls(); needsDraw = true; });
+    group.append(button);
+  });
+}
+
+document.querySelectorAll('[data-unit]').forEach(button => button.addEventListener('click', () => {
+  rangeUnit = button.dataset.unit;
+  syncRangeControls();
+  needsDraw = true;
+}));
+
+// The top bar: centre the time frame rectangle on the mouse position when clicked.
+// Follow latest tick: on, the time frame ends at the newest tick and moves with every new one
+// (frameStart null). Off, it stays where it is now. Dragging or placing it also turns this off.
+$('frameFollow').addEventListener('click', () => {
+  if (frameStart === null) { const range = timeFrameRange(); frameStart = range ? range.start : 0; }
+  else frameStart = null;
+  needsDraw = true;
+});
+
+$('frameBar').addEventListener('click', event => {
+  if (!data || !frame || !view) return;
+  const px = Math.min(Math.max(event.clientX - glCanvas.getBoundingClientRect().left, 0), frame.plotWidth);
+  const at = view.left + px / frame.plotWidth * (view.right - view.left);
+  const length = frameLength();
+  const total = shiftX(data.rows[data.rows.length - 1].time);
+  frameStart = Math.min(Math.max(at - length / 2, 0), Math.max(0, total - length));
+  needsDraw = true;
+});
+
+let needsDraw = true;
+let frame = null;  // price range and plot size of the last drawing, for mouse positions
+function draw() {
+  needsDraw = false;
+  if (dataChanged) refreshRows();
+  const ratio = window.devicePixelRatio || 1;
+  const width = gridCanvas.clientWidth, height = gridCanvas.clientHeight;
+  pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+  pen.clearRect(0, 0, width, height);
+  labelPen.setTransform(ratio, 0, 0, ratio, 0, 0);
+  labelPen.clearRect(0, 0, width, height);
+  gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  $('waiting').hidden = Boolean(data);
+  if (!data) { frame = null; showTimeFrame(null); showLatest(); return; }
+  if (!view) view = { left: 0, right: spanSeconds };
+  followLive();
+
+  const started = performance.now();
+  const plotWidth = width - RIGHT, plotHeight = height - BOTTOM;
+  const points = visiblePoints(plotWidth);
+  const { low, high } = priceRange(points);
+  const x = seconds => (seconds - view.left) / (view.right - view.left) * plotWidth;
+  const y = price => (high - price) / (high - low) * plotHeight;
+  frame = { low, high, plotWidth, plotHeight };
+  pen.font = '12px ui-monospace, Consolas, monospace';
+  pen.textBaseline = 'middle';
+  const step = niceStep(high - low, 7);
+  const decimals = Math.max(0, Math.min(4, Math.ceil(-Math.log10(step))));
+  for (let price = Math.ceil(low / step) * step; price <= high; price += step) {
+    pen.strokeStyle = '#232a33'; pen.lineWidth = 1;
+    pen.beginPath(); pen.moveTo(0, Math.round(y(price)) + 0.5); pen.lineTo(plotWidth, Math.round(y(price)) + 0.5); pen.stroke();
+    pen.fillStyle = '#9aa4b1'; pen.textAlign = 'left';
+    pen.fillText(price.toFixed(decimals), plotWidth + 6, y(price));
+  }
+  const span = view.right - view.left;
+  const timeStep = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 21600, 43200, 86400, 172800, 604800].find(s => span / s <= 10) || 604800;
+  pen.textAlign = 'center';
+  const firstSecond = data.origin.time / 1000;
+  for (let s = Math.ceil((firstSecond + view.left) / timeStep) * timeStep; s <= firstSecond + view.right; s += timeStep) {
+    const px = Math.round(x(s - firstSecond)) + 0.5;
+    pen.strokeStyle = '#232a33';
+    pen.beginPath(); pen.moveTo(px, 0); pen.lineTo(px, plotHeight); pen.stroke();
+    pen.fillStyle = '#9aa4b1';
+    pen.fillText(span > 86400 ? stamp(s * 1000) : clock(s * 1000), px, height - 12);
+  }
+  // The time frame: the band and the highest and lowest bid inside it.
+  const frameRange = timeFrameRange();
+  $('frameFollow').classList.toggle('on', frameStart === null);  // dragging or placing the frame stops following
+  drawTimeFrame(frameRange, x, y, plotWidth, plotHeight);
+  showTimeFrame(frameRange);
+  showLengthStats(frameRange);
+  // The last price on the price scale.
+  const last = data.rows[data.rows.length - 1];
+  const lastY = y(last.bid);
+  if (lastY >= 0 && lastY <= plotHeight) {
+    pen.fillStyle = '#e3b341';
+    pen.fillRect(plotWidth + 1, lastY - 9, RIGHT - 2, 18);
+    pen.fillStyle = '#0f1216'; pen.textAlign = 'left';
+    pen.fillText(last.bid.toFixed(3), plotWidth + 6, lastY);
+  }
+
+  freeGeometry(priceGeometry);
+  priceGeometry = buildGeometry([{ kind: 'path', style: 'price-line', points }]);
+  freeGeometry(walkGeometry);
+  walkGeometry = buildGeometry(lengthWalk());
+  freeGeometry(motionGeometry);
+  motionGeometry = buildGeometry(motionShapes());
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  const shifted = [view.left, view.right, shiftY(low), shiftY(high)];
+  for (const part of ['lines', 'points']) {
+    const shader = part === 'points' ? pointProgram : lineProgram;
+    gl.useProgram(shader.id);
+    gl.uniform4fv(shader.where.view, shifted);
+    gl.uniform2f(shader.where.pixels, glCanvas.width, glCanvas.height);
+    drawGeometry(priceGeometry, part, ratio);
+    for (const name of ['walk-up', 'walk-down']) if (walkGeometry[name]) drawGeometry({ [name]: walkGeometry[name] }, part, ratio);
+    drawGeometry(motionGeometry, part, ratio);
+  }
+  drawLengthBubbles(lengthWalk(), x, y, ratio, shifted, frameRange ? (frameRange.start + frameRange.end) / 2 : (view.left + view.right) / 2);
+  drawLineLabels();
+  showLatest();
+  autoCheck();
+  $('status').textContent =
+    `${data.rows.length} rows (${ticks.length} ticks), ${points.length} points drawn, from ${stamp(data.rows[0].time)} to ${stamp(last.time)}  |  ${(performance.now() - started).toFixed(1)} ms`;
+}
+
+function showLatest() {
+  const box = $('latest');
+  box.replaceChildren();
+  const add = (label, text, cls) => {
+    const name = document.createElement('span'); name.textContent = label;
+    const value = document.createElement('strong'); value.textContent = text; if (cls) value.className = cls;
+    box.append(name, value);
+  };
+  if (!ticks.length) { add('Bid', '-'); return; }
+  const last = ticks[ticks.length - 1];
+  add('Bid', last.bid.toFixed(3), '');
+  add('Tick time', clock(last.time), '');
+  const change = (seconds) => {
+    const since = last.time - seconds * 1000;
+    let i = ticks.length - 1;
+    while (i > 0 && ticks[i - 1].time >= since) i -= 1;
+    return last.bid - ticks[Math.max(i - 1, 0)].bid;
+  };
+  for (const [label, seconds] of [['Change 10 s', 10], ['Change 1 min', 60], ['Change 5 min', 300]]) {
+    const move = change(seconds);
+    add(label, signed(move), tone(move));
+  }
+  let recent = 0;
+  for (let i = ticks.length - 1; i >= 0 && ticks[i].time > last.time - 10000; i -= 1) recent += 1;
+  add('Ticks last 10 s', String(recent), '');
+}
+
+function loop() {
+  if (needsDraw || dataChanged) draw();
+  requestAnimationFrame(loop);
+}
+
+// ---------------------------------------------------------------------------
+// The live connection.
+// ---------------------------------------------------------------------------
+let stream = null;
+let loadToken = 0;  // changes whenever the symbol changes, so a slow reply for the old symbol is ignored
+function connect() {
+  if (stream) stream.close();
+  stream = new EventSource('/stream');
+  stream.onmessage = event => {
+    const message = JSON.parse(event.data);
+    if (message.type === 'status') { showPill(message); return; }
+    if (message.type === 'ticks') { receiveTicks(message.ticks); return; }
+    $('symbol').value = message.symbol;  // show the symbol the app is reading
+    if (message.type === 'reset') { clearWeek(); return; }
+    if (message.type === 'snapshot') loadWeek(message.symbol);
+  };
+  stream.onerror = () => showPill({ connected: false, closed: true });
+}
+
+function clearWeek() {
+  loadToken += 1;
+  ticks = []; data = null; view = null; lines.length = 0; selected = -1; dataChanged = true;
+  $('waiting').textContent = 'Loading the previous week from MT5...';
+  $('waiting').hidden = false;
+}
+
+// The whole previous week, as sent by /api/week: an 8-byte count, every time, then every bid.
+// Live ticks from the app, as [time, bid] pairs. Ticks that arrive while the week is still loading
+// wait, and then join the week (the ones the week already has are skipped in loadWeek).
+let weekLoaded = false;
+let waitingTicks = [];
+function receiveTicks(list) {
+  if (!weekLoaded) { for (const [time, bid] of list) waitingTicks.push({ time, bid }); return; }
+  for (const [time, bid] of list) ticks.push({ time, bid });
+  dataChanged = true;
+  autoFromTicks();
+}
+
+async function loadWeek(symbol) {
+  const token = ++loadToken;
+  weekLoaded = false;
+  waitingTicks = [];
+  $('waiting').textContent = 'Loading the previous week from MT5...';
+  $('waiting').hidden = false;
+  try {
+    const response = await fetch(`/api/week?symbol=${encodeURIComponent(symbol)}`);
+    if (!response.ok) throw new Error((await response.json()).error);
+    const buffer = await response.arrayBuffer();
+    if (token !== loadToken) return;  // the symbol changed while this was loading
+    const count = Number(new DataView(buffer).getBigUint64(0, true));
+    const times = new Float64Array(buffer, 8, count);
+    const bids = new Float64Array(buffer, 8 + count * 8, count);
+    const week = new Array(count);
+    for (let i = 0; i < count; i += 1) week[i] = { time: times[i], bid: bids[i] };
+    ticks = week;
+    const newest = week.length ? week[week.length - 1].time : -Infinity;
+    for (const tick of waitingTicks) if (tick.time > newest) ticks.push(tick);
+    waitingTicks = [];
+    weekLoaded = true;
+    data = null; view = null; dataChanged = true;
+    $('message').textContent = count ? '' : 'MT5 has no ticks for that week.';
+  } catch (error) {
+    if (token === loadToken) $('message').textContent = error.message || 'Could not load the week from MT5.';
+  }
+}
+
+function showPill(status) {
+  const pill = $('pill');
+  if (status.closed) {
+    pill.className = 'pill bad';
+    $('pillText').textContent = 'Live Lab app not running';
+    $('message').textContent = 'Lost the connection to the Live Lab window. If you closed it, start it again with Strategies-Test-November-17_02_36_05.bat.';
+    return;
+  }
+  $('message').textContent = '';
+  pill.className = status.connected ? 'pill live' : 'pill bad';
+  $('pillText').textContent = status.connected
+    ? `MT5 live${status.ping_ms !== null ? `, ping ${status.ping_ms} ms` : ''}`
+    : 'MT5 not connected';
+}
+
+$('symbol').addEventListener('change', async () => {
+  ticks = []; data = null; view = null; lines.length = 0; selected = -1; dataChanged = true;
+  try {
+    const response = await fetch('/api/symbol', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbol: $('symbol').value }) });
+    if (!response.ok) throw new Error((await response.json()).error);
+    connect();  // a fresh connection loads the new symbol's week
+  } catch (error) {
+    $('message').textContent = error.message || 'Could not change the symbol.';
+  }
+});
+document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => {
+  currentView = button.dataset.view;
+  document.querySelectorAll('[data-view]').forEach(other => other.classList.toggle('on', other === button));
+  dataChanged = true;
+}));
+
+function setFollowing(on) {
+  following = on;
+  $('live').classList.toggle('on', on);
+  needsDraw = true;
+}
+$('live').addEventListener('click', () => setFollowing(true));
+document.querySelectorAll('[data-span]').forEach(button => button.addEventListener('click', () => {
+  spanSeconds = Number(button.dataset.span);
+  document.querySelectorAll('[data-span]').forEach(other => other.classList.toggle('on', other === button));
+  setFollowing(true);
+}));
+
+// ---------------------------------------------------------------------------
+// Zoom and move with the mouse.
+// ---------------------------------------------------------------------------
+new ResizeObserver(() => {
+  const ratio = window.devicePixelRatio || 1;
+  for (const canvas of [gridCanvas, glCanvas, labelCanvas]) {
+    canvas.width = Math.round(canvas.clientWidth * ratio);
+    canvas.height = Math.round(canvas.clientHeight * ratio);
+  }
+  needsDraw = true;
+}).observe($('chart'));
+
+glCanvas.addEventListener('wheel', event => {
+  if (!view || !data) return;
+  event.preventDefault();
+  setFollowing(false);
+  const rect = glCanvas.getBoundingClientRect();
+  const share = (event.clientX - rect.left) / rect.width;
+  const at = view.left + share * (view.right - view.left);
+  const span = Math.min(Math.max((view.right - view.left) * Math.exp(event.deltaY * 0.0015), 0.5), MAX_SPAN * 1.2);
+  view = { left: at - share * span, right: at - share * span + span };
+}, { passive: false });
+
+// ---------------------------------------------------------------------------
+// Line tool: lines you draw, pinned to time and price, with their measurements.
+// ---------------------------------------------------------------------------
+const lines = [];      // { a: [time, price], b: [time, price] }
+let selected = -1;     // index of the selected line, or -1
+let tool = 'move';
+
+function nearestRow(time) {
+  const rows = data.rows;
+  let low = 0, high = rows.length - 1;
+  while (high - low > 1) { const middle = (low + high) >> 1; if (rows[middle].time <= time) low = middle; else high = middle; }
+  return Math.abs(rows[high].time - time) < Math.abs(rows[low].time - time) ? high : low;
+}
+
+function toPixel(point) {
+  const span = view.right - view.left;
+  return [(shiftX(point[0]) - view.left) / span * frame.plotWidth, (frame.high - point[1]) / (frame.high - frame.low) * frame.plotHeight];
+}
+
+// The time and price under the mouse. With Magnet on, it sticks to the nearest row's time and bid.
+function pointAt(event) {
+  const [px, py] = mousePixel(event);
+  const time = data.origin.time + (view.left + px / frame.plotWidth * (view.right - view.left)) * 1000;
+  const price = frame.high - py / frame.plotHeight * (frame.high - frame.low);
+  if (!$('magnet').checked) return [time, price];
+  const row = data.rows[nearestRow(time)];
+  return [row.time, row.bid];
+}
+
+function mousePixel(event) {
+  const rect = glCanvas.getBoundingClientRect();
+  return [event.clientX - rect.left, event.clientY - rect.top];
+}
+
+// What a line measures: move, %, rows between its ends, time and rates.
+function measure(line) {
+  const [first, last] = line.a[0] <= line.b[0] ? [line.a, line.b] : [line.b, line.a];
+  const move = last[1] - first[1];
+  const seconds = (last[0] - first[0]) / 1000;
+  const rows = Math.abs(nearestRow(last[0]) - nearestRow(first[0]));
+  return { move, percent: move / first[1] * 100, seconds, rows, perRow: rows ? move / rows : null, perSecond: seconds > 0 ? move / seconds : null };
+}
+
+function duration(seconds) {
+  if (seconds < 60) return `${seconds.toFixed(seconds < 10 ? 3 : 1)} s`;
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}:${String(Math.round(seconds - minutes * 60)).padStart(2, '0')} min`;
+}
+
+function drawLineLabels() {
+  // Lines that end before the first row loaded go away with their prices.
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    if (Math.max(lines[i].a[0], lines[i].b[0]) < data.rows[0].time) { lines.splice(i, 1); if (selected === i) selected = -1; else if (selected > i) selected -= 1; }
+  }
+  $('lineCount').textContent = `${lines.length} line${lines.length === 1 ? '' : 's'}`;
+  labelPen.font = '600 12px ui-monospace, Consolas, monospace';
+  labelPen.textBaseline = 'top';
+  labelPen.textAlign = 'left';
+  const showBoxes = $('showBoxes').checked;
+  lines.forEach((line, index) => {
+    const [ax, ay] = toPixel(line.a), [bx, by] = toPixel(line.b);
+    if (index === selected) {
+      for (const [hx, hy] of [[ax, ay], [bx, by]]) {
+        labelPen.beginPath(); labelPen.arc(hx, hy, 7, 0, Math.PI * 2);
+        labelPen.strokeStyle = '#ffffff'; labelPen.lineWidth = 2; labelPen.stroke();
+      }
+    }
+    if (!showBoxes) return;
+    const m = measure(line);
+    const texts = [
+      `${signed(m.move)}  (${signed(m.percent, 3)}%)`,
+      `${m.rows} rows  ·  ${duration(m.seconds)}`,
+      `${m.perRow === null ? '-' : signed(m.perRow, 4)} per row  ·  ${m.perSecond === null ? '-' : signed(m.perSecond, 4)} per s`,
+    ];
+    const boxWidth = Math.max(...texts.map(text => labelPen.measureText(text).width)) + 16, boxHeight = texts.length * 16 + 10;
+    let left = bx + 10, top = by - boxHeight / 2;
+    left = Math.min(Math.max(left, 4), frame.plotWidth - boxWidth - 4);
+    top = Math.min(Math.max(top, 4), frame.plotHeight - boxHeight - 4);
+    labelPen.fillStyle = 'rgba(15, 18, 22, 0.88)';
+    labelPen.strokeStyle = m.move > 0 ? '#3ecf8e' : m.move < 0 ? '#ff6b6b' : '#9aa4b1';
+    labelPen.lineWidth = index === selected ? 2 : 1;
+    labelPen.beginPath(); labelPen.roundRect(left, top, boxWidth, boxHeight, 6); labelPen.fill(); labelPen.stroke();
+    texts.forEach((text, row) => {
+      labelPen.fillStyle = row === 0 ? labelPen.strokeStyle : '#e8ebef';
+      labelPen.fillText(text, left + 8, top + 6 + row * 16);
+    });
+  });
+}
+
+// Which line end (or line) is under the mouse, within a few pixels.
+function hitTest(px, py) {
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    for (const end of ['a', 'b']) {
+      const [hx, hy] = toPixel(lines[i][end]);
+      if (Math.hypot(px - hx, py - hy) <= 9) return { index: i, end };
+    }
+  }
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const [ax, ay] = toPixel(lines[i].a), [bx, by] = toPixel(lines[i].b);
+    const length = (bx - ax) ** 2 + (by - ay) ** 2;
+    const share = length ? Math.min(Math.max(((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / length, 0), 1) : 0;
+    if (Math.hypot(px - (ax + share * (bx - ax)), py - (ay + share * (by - ay))) <= 6) return { index: i, end: null };
+  }
+  return null;
+}
+
+function setTool(name) {
+  tool = name;
+  document.querySelectorAll('[data-tool]').forEach(button => button.classList.toggle('on', button.dataset.tool === name));
+  glCanvas.classList.toggle('drawing', name === 'line');
+}
+document.querySelectorAll('[data-tool]').forEach(button => button.addEventListener('click', () => setTool(button.dataset.tool)));
+
+function deleteSelected() {
+  if (selected < 0) return;
+  lines.splice(selected, 1);
+  selected = -1;
+  needsDraw = true;
+}
+$('deleteLine').addEventListener('click', deleteSelected);
+$('showBoxes').addEventListener('change', () => { needsDraw = true; });
+$('showLabels').addEventListener('change', () => { needsDraw = true; });
+$('showTimes').addEventListener('change', () => { needsDraw = true; });
+$('clearLines').addEventListener('click', () => { lines.length = 0; selected = -1; needsDraw = true; });
+document.addEventListener('keydown', event => {
+  if (event.target.closest?.('input, select, textarea')) return;
+  if (event.key === 'Delete' || event.key === 'Backspace') { deleteSelected(); event.preventDefault(); }
+  if (event.key === 'Escape') { setTool('move'); selected = -1; needsDraw = true; }
+});
+
+let drag = null;
+glCanvas.addEventListener('pointerdown', event => {
+  if (!view || !frame) return;
+  glCanvas.setPointerCapture(event.pointerId);
+  if (tool === 'line') {
+    const point = pointAt(event);
+    lines.push({ a: point, b: point });
+    selected = lines.length - 1;
+    drag = { kind: 'end', index: selected, end: 'b', start: mousePixel(event) };
+    needsDraw = true;
+    return;
+  }
+  const hit = hitTest(...mousePixel(event));
+  if (hit) {
+    selected = hit.index;
+    drag = hit.end ? { kind: 'end', index: hit.index, end: hit.end } : null;
+    needsDraw = true;
+    return;
+  }
+  const [pixelX] = mousePixel(event);
+  if (tool === 'move' && frameHit && pixelX >= frameHit.left && pixelX <= frameHit.right) {
+    // Inside the time frame rectangle: drag the rectangle along the chart.
+    selected = -1;
+    drag = { kind: 'frame', x: event.clientX, start: frameHit.start };
+    glCanvas.classList.add('dragging');
+    needsDraw = true;
+    return;
+  }
+  selected = -1;
+  drag = { kind: 'pan', x: event.clientX, left: view.left, right: view.right };
+  glCanvas.classList.add('dragging');
+  needsDraw = true;
+});
+glCanvas.addEventListener('pointermove', event => {
+  if (!drag) return;
+  if (drag.kind === 'end') {
+    lines[drag.index][drag.end] = pointAt(event);
+  } else if (drag.kind === 'frame') {
+    const moved = (event.clientX - drag.x) / frame.plotWidth * (view.right - view.left);
+    const total = shiftX(data.rows[data.rows.length - 1].time);
+    frameStart = Math.min(Math.max(drag.start + moved, 0), Math.max(0, total - frameLength()));
+  } else {
+    const moved = (event.clientX - drag.x) / glCanvas.getBoundingClientRect().width * (drag.right - drag.left);
+    if (moved) setFollowing(false);
+    view = { left: drag.left - moved, right: drag.right - moved };
+  }
+  needsDraw = true;
+});
+const stopDrag = event => {
+  // A click without dragging in Line mode makes no line.
+  if (drag && drag.start && event && Math.hypot(...mousePixel(event).map((value, i) => value - drag.start[i])) < 4) {
+    lines.splice(drag.index, 1);
+    selected = -1;
+    needsDraw = true;
+  }
+  drag = null;
+  glCanvas.classList.remove('dragging');
+};
+glCanvas.addEventListener('pointerup', stopDrag);
+glCanvas.addEventListener('pointercancel', stopDrag);
+glCanvas.addEventListener('dblclick', () => setFollowing(true));
+
+// ---------------------------------------------------------------------------
+// Shape styles (saved in styles.json).
+// ---------------------------------------------------------------------------
+let saveTimer = null;
+function saveStyles() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    const payload = {};
+    for (const [name, style] of Object.entries(styles)) {
+      payload[name] = { color: style.color, opacity: style.opacity, width: style.width, fill: style.fill, visible: style.visible };
+    }
+    try {
+      const response = await fetch('/api/styles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (!response.ok) throw new Error();
+      $('saved').textContent = 'Changes are saved on this PC in live-lab/styles.json.';
+    } catch {
+      $('saved').textContent = 'The styles could not be saved. Is the Live Lab window still open?';
+    }
+  }, 400);
+}
+
+function slider(label, min, max, step, value, decimals, change) {
+  const row = document.createElement('div');
+  row.className = 'slider';
+  const name = document.createElement('span'); name.textContent = label;
+  const input = document.createElement('input');
+  Object.assign(input, { type: 'range', min, max, step, value });
+  const output = document.createElement('output'); output.textContent = Number(value).toFixed(decimals);
+  input.addEventListener('input', () => { output.textContent = Number(input.value).toFixed(decimals); change(Number(input.value)); });
+  row.append(name, input, output);
+  return row;
+}
+
+function showStyles() {
+  const box = $('styles');
+  box.replaceChildren();
+  for (const [name, style] of Object.entries(styles)) {
+    const changed = () => { needsDraw = true; saveStyles(); };
+    const row = document.createElement('div');
+    row.className = 'style';
+    const top = document.createElement('div');
+    top.className = 'style-top';
+    const color = document.createElement('input');
+    color.type = 'color'; color.value = style.color; color.setAttribute('aria-label', `${style.label} colour`);
+    color.addEventListener('input', () => { style.color = color.value; changed(); });
+    const title = document.createElement('span'); title.textContent = style.label;
+    const showLabel = document.createElement('label');
+    const show = document.createElement('input');
+    show.type = 'checkbox'; show.checked = style.visible;
+    show.addEventListener('change', () => { style.visible = show.checked; changed(); });
+    showLabel.append(show, 'Show');
+    top.append(color, title, showLabel);
+    row.append(top);
+    row.append(slider('Opacity', 0, 1, 0.05, style.opacity, 2, value => { style.opacity = value; changed(); }));
+    if (style.kind === 'point') row.append(slider('Dot size', 1, 40, 0.5, style.width, 1, value => { style.width = value; changed(); }));
+    else row.append(slider('Thickness', 0.5, 20, 0.5, style.width, 1, value => { style.width = value; changed(); }));
+    box.append(row);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Trading on MT5. BUY or SELL makes a ticket that MT5 checks; nothing is sent yet. Send to MT5 places
+// that ticket's order, once. Stop loss and take profit are dollars away from the price.
+// ---------------------------------------------------------------------------
+let ticketId = null;     // the checked ticket on screen, if any
+let ticketTimer = null;  // hides the ticket when its time runs out
+let sending = false;
+
+async function callApi(path, body) {
+  const options = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+  const response = await fetch(path, options);
+  let data = {};
+  try { data = await response.json(); } catch { /* the reply was not JSON */ }
+  if (!response.ok) throw new Error(data.error || 'MT5 did not answer.');
+  return data;
+}
+
+// A dollar amount from a box: null when the box is empty, an error when it is not a number.
+function dollarsOrNull(id, name) {
+  const text = $(id).value.trim();
+  if (text === '') return null;
+  const value = Number(text);
+  if (!Number.isFinite(value) || value < 0) throw new Error(`The ${name} must be a number of dollars, or left empty.`);
+  return value;
+}
+
+function hideTicket() {
+  clearTimeout(ticketTimer);
+  ticketId = null;
+  $('ticket').hidden = true;
+}
+
+function setTradeBusy(busy) {
+  for (const id of ['buyButton', 'sellButton', 'sendOrder', 'cancelOrder']) $(id).disabled = busy;
+}
+
+function showTicket(ticket) {
+  ticketId = ticket.ticket_id;
+  const box = $('ticketValues');
+  box.replaceChildren();
+  const add = (label, text, cls) => {
+    const name = document.createElement('span'); name.textContent = label;
+    const value = document.createElement('strong'); value.textContent = text; if (cls) value.className = cls;
+    box.append(name, value);
+  };
+  const price = value => value.toFixed(ticket.digits);
+  const money = value => value === null ? '-' : `${value.toFixed(2)} ${ticket.currency}`;
+  add('Side', ticket.side.toUpperCase(), ticket.side === 'buy' ? 'up' : 'down');
+  add('Volume', `${ticket.volume} lots ${ticket.symbol}`);
+  add('Price (about)', price(ticket.entry));
+  add('Stop loss', ticket.sl ? price(ticket.sl) : 'none');
+  add('Loss at stop (about)', money(ticket.loss_at_stop), 'down');
+  add('Take profit', ticket.tp ? price(ticket.tp) : 'none');
+  add('Profit at take (about)', money(ticket.profit_at_take), 'up');
+  add('Margin needed', money(ticket.margin));
+  $('ticket').hidden = false;
+  clearTimeout(ticketTimer);
+  ticketTimer = setTimeout(() => {
+    hideTicket();
+    $('orderMessage').textContent = 'The ticket ran out of time. Press BUY or SELL to make a new one.';
+  }, ticket.expires_in * 1000);
+}
+
+async function askTicket(side) {
+  if (sending) return;
+  hideTicket();
+  setTradeBusy(true);
+  $('orderMessage').textContent = 'Checking the order with MT5...';
+  try {
+    const ticket = await callApi('/api/order/check', {
+      side,
+      volume: Number($('orderVolume').value),
+      stop: dollarsOrNull('orderStop', 'stop loss'),
+      take: dollarsOrNull('orderTake', 'take profit'),
+    });
+    showTicket(ticket);
+    $('orderMessage').textContent = 'Nothing is sent yet. Press Send to MT5 to place this order.';
+  } catch (error) {
+    $('orderMessage').textContent = error.message;
+  } finally {
+    setTradeBusy(false);
+  }
+}
+
+async function sendTicket() {
+  if (!ticketId || sending) return;
+  const id = ticketId;
+  sending = true;
+  setTradeBusy(true);
+  hideTicket();
+  $('orderMessage').textContent = 'Sending the order to MT5...';
+  try {
+    const placed = await callApi('/api/order/send', { ticket_id: id });
+    const price = value => value.toFixed(placed.digits);
+    $('orderMessage').textContent =
+      `Placed ${placed.side.toUpperCase()} ${placed.volume} lots ${placed.symbol} at ${price(placed.price)}, order ${placed.ticket}. ` +
+      `Stop loss ${placed.sl ? price(placed.sl) : 'none'}, take profit ${placed.tp ? price(placed.tp) : 'none'}.`;
+  } catch (error) {
+    $('orderMessage').textContent = error.message;
+  } finally {
+    sending = false;
+    setTradeBusy(false);
+    refreshAccount();
+  }
+}
+
+async function refreshAccount() {
+  try {
+    const account = await callApi('/api/account');
+    if (!account.connected) {
+      $('accountLine').textContent = account.blocked || 'MT5 is not connected.';
+      return;
+    }
+    autoOpen = account.auto_open;
+    autoMaxOpen = account.auto_max_open;
+    const kind = account.demo ? 'Demo account' : 'REAL account';
+    $('accountLine').textContent =
+      `${kind} ${account.login} on ${account.server}. Balance ${account.balance.toFixed(2)} ${account.currency}.` +
+      (account.blocked ? ` ${account.blocked}` : '');
+  } catch {
+    $('accountLine').textContent = 'Could not read the MT5 account.';
+  }
+}
+
+$('buyButton').addEventListener('click', () => askTicket('buy'));
+$('sellButton').addEventListener('click', () => askTicket('sell'));
+$('sendOrder').addEventListener('click', sendTicket);
+$('cancelOrder').addEventListener('click', () => {
+  hideTicket();
+  $('orderMessage').textContent = 'Ticket cancelled. Nothing was sent.';
+});
+// Changing the order makes the ticket on screen out of date, so it goes away.
+for (const id of ['orderVolume', 'orderStop', 'orderTake']) {
+  $(id).addEventListener('input', () => {
+    if (!ticketId) return;
+    hideTicket();
+    $('orderMessage').textContent = 'The order changed. Press BUY or SELL to check it again.';
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Automatic orders. The condition is the line being drawn now (the live length line): when it is
+// as long as the threshold, one order goes to MT5 with no ticket. Each line gets one try. A line
+// that is already past the threshold when you switch on, or when you move the slider, is skipped,
+// so only a line that grows past the threshold while automatic orders are on places an order.
+// The server adds its own limits: one try per line, 10 s between orders, and no new order while
+// an automatic trade is still open.
+// ---------------------------------------------------------------------------
+let autoOn = false;
+let autoBusy = false;
+let autoOpen = null, autoMaxOpen = 1;
+let autoShown = '';
+let autoLastBackground = 0;
+const autoTried = new Set();  // ids of lines that had their try, or were skipped
+
+function autoThreshold() { return Number($('autoThreshold').value); }
+
+// The line being drawn now: its id (symbol, rows, start time, direction), direction and length in dollars.
+function liveLine() {
+  if (!data || !weekLoaded) return null;
+  const shapes = lengthWalk();
+  const line = shapes[shapes.length - 1];
+  if (!line || !line.live) return null;
+  const up = line.b[1] > line.a[1];
+  return {
+    id: `${$('symbol').value}|${currentView}|${line.a[0]}|${up ? 'up' : 'down'}`,
+    up, length: Math.abs(line.b[1] - line.a[1]),
+  };
+}
+
+// The current line is skipped when it is already past the threshold.
+function skipCurrentIfPast() {
+  const line = liveLine();
+  if (line && line.length >= autoThreshold()) autoTried.add(line.id);
+}
+
+function showAuto(line) {
+  const parts = [];
+  if (line) parts.push(['Line being drawn', `${line.up ? 'UP' : 'DOWN'} ${line.length.toFixed(2)} $`, line.up ? 'up' : 'down']);
+  else parts.push(['Line being drawn', '-', '']);
+  parts.push(['Threshold', `${autoThreshold().toFixed(2)} $`, '']);
+  if (line) {
+    const left = autoThreshold() - line.length;
+    parts.push(['To go', autoTried.has(line.id) ? 'done for this line' : left > 0 ? `${left.toFixed(2)} $` : 'reached', '']);
+  }
+  parts.push(['Automatic trades open', autoOpen === null ? '-' : `${autoOpen} of ${autoMaxOpen} allowed`, '']);
+  const text = JSON.stringify(parts);
+  if (text === autoShown) return;  // the page draws often; only touch the boxes when they change
+  autoShown = text;
+  const box = $('autoValues');
+  box.replaceChildren();
+  for (const [label, value, cls] of parts) {
+    const name = document.createElement('span'); name.textContent = label;
+    const strong = document.createElement('strong'); strong.textContent = value; if (cls) strong.className = cls;
+    box.append(name, strong);
+  }
+}
+
+function autoCheck() {
+  const line = liveLine();
+  showAuto(line);
+  if (!autoOn || autoBusy || !line || autoTried.has(line.id) || line.length < autoThreshold()) return;
+  autoTried.add(line.id);
+  placeAuto(line);
+}
+
+// A page in a background tab does not draw, so new ticks run the check themselves (at most 3 times a second).
+function autoFromTicks() {
+  if (!autoOn || !document.hidden) return;
+  const now = performance.now();
+  if (now - autoLastBackground < 300) return;
+  autoLastBackground = now;
+  if (dataChanged) { refreshRows(); needsDraw = true; }
+  autoCheck();
+}
+
+async function placeAuto(line) {
+  autoBusy = true;
+  const side = line.up === ($('autoMode').value === 'follow') ? 'buy' : 'sell';
+  const what = `Line ${line.up ? 'UP' : 'DOWN'} reached ${line.length.toFixed(2)} $`;
+  $('autoMessage').textContent = `${what}. Placing ${side.toUpperCase()}...`;
+  try {
+    const placed = await callApi('/api/order/auto', {
+      side,
+      volume: Number($('orderVolume').value),
+      stop: dollarsOrNull('orderStop', 'stop loss'),
+      take: dollarsOrNull('orderTake', 'take profit'),
+      line_id: line.id,
+      line_length: Number(line.length.toFixed(3)),
+    });
+    const price = value => value.toFixed(placed.digits);
+    $('autoMessage').textContent =
+      `${clock(Date.now())} ${what}: placed ${placed.side.toUpperCase()} ${placed.volume} lots at ${price(placed.price)}, order ${placed.ticket}. ` +
+      `Stop loss ${placed.sl ? price(placed.sl) : 'none'}, take profit ${placed.tp ? price(placed.tp) : 'none'}.`;
+  } catch (error) {
+    $('autoMessage').textContent = `${clock(Date.now())} ${what}: no order. ${error.message}`;
+  } finally {
+    autoBusy = false;
+    refreshAccount();
+  }
+}
+
+function setAuto(on) {
+  autoOn = on;
+  $('autoOn').checked = on;
+  $('autoBox').classList.toggle('on', on);
+  if (on) {
+    skipCurrentIfPast();
+    $('autoMessage').textContent = `On. Waiting for a line to reach ${autoThreshold().toFixed(2)} $.`;
+  } else {
+    $('autoMessage').textContent = 'Off. No automatic orders are placed.';
+  }
+}
+
+// The slider's range and step come from the three boxes. They are kept in this browser only.
+function applyAutoRange(save) {
+  const low = Number($('autoMin').value), high = Number($('autoMax').value), step = Number($('autoStep').value);
+  if (!(low > 0) || !(high > low) || !(step > 0) || step > high - low) {
+    $('autoMessage').textContent = 'The slider needs: from above 0, to bigger than from, and a step above 0 that fits between them.';
+    return;
+  }
+  const slider = $('autoThreshold');
+  const value = Math.min(high, Math.max(low, Number(slider.value)));
+  slider.min = low; slider.max = high; slider.step = step;
+  slider.value = value;
+  $('autoValue').textContent = `${autoThreshold().toFixed(2)} $`;
+  if (save) saveAutoSettings();
+}
+
+function saveAutoSettings() {
+  try {
+    localStorage.setItem('liveLabAuto', JSON.stringify({
+      min: $('autoMin').value, max: $('autoMax').value, step: $('autoStep').value,
+      threshold: $('autoThreshold').value, mode: $('autoMode').value,
+    }));
+  } catch { /* storage not available: the settings just are not kept */ }
+}
+
+function loadAutoSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('liveLabAuto') || 'null');
+    if (saved) {
+      for (const [id, key] of [['autoMin', 'min'], ['autoMax', 'max'], ['autoStep', 'step']]) if (saved[key]) $(id).value = saved[key];
+      if (saved.mode === 'follow' || saved.mode === 'against') $('autoMode').value = saved.mode;
+      applyAutoRange(false);
+      if (saved.threshold) $('autoThreshold').value = saved.threshold;
+    }
+  } catch { /* nothing saved */ }
+  applyAutoRange(false);
+}
+
+$('autoOn').addEventListener('change', () => {
+  if ($('autoOn').checked && !confirm(
+    'Turn on automatic orders?\n\nOrders will go to MT5 with no ticket and no Send button, each time the line being drawn reaches ' +
+    `${autoThreshold().toFixed(2)} $. They use the volume, stop loss and take profit in the boxes above.`)) {
+    $('autoOn').checked = false;
+    return;
+  }
+  setAuto($('autoOn').checked);
+});
+$('autoThreshold').addEventListener('input', () => {
+  $('autoValue').textContent = `${autoThreshold().toFixed(2)} $`;
+  skipCurrentIfPast();
+  saveAutoSettings();
+  autoShown = '';
+  showAuto(liveLine());
+});
+for (const id of ['autoMin', 'autoMax', 'autoStep']) $(id).addEventListener('change', () => { applyAutoRange(true); skipCurrentIfPast(); });
+$('autoMode').addEventListener('change', saveAutoSettings);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) needsDraw = true; });
+
+// The (information) pop-up under the chart: opens on click, closes on its ×, a click outside or Esc.
+function showInfo(open) {
+  $('infoPop').hidden = !open;
+  $('infoLink').setAttribute('aria-expanded', String(open));
+}
+$('infoLink').addEventListener('click', () => showInfo($('infoPop').hidden));
+$('infoClose').addEventListener('click', () => showInfo(false));
+document.addEventListener('click', event => {
+  if (!$('infoPop').hidden && !event.target.closest('.info-wrap')) showInfo(false);
+});
+document.addEventListener('keydown', event => { if (event.key === 'Escape') showInfo(false); });
+
+async function start() {
+  if (!gl) { $('waiting').textContent = 'This browser cannot use WebGL, so Live Lab cannot draw.'; return; }
+  try {
+    const saved = await (await fetch('/api/styles')).json();
+    for (const [name, style] of Object.entries(saved)) if (styles[name]) Object.assign(styles[name], style);
+  } catch { /* defaults stay */ }
+  showStyles();
+  syncRangeControls();
+  loadAutoSettings();
+  showAuto(null);
+  // The page follows whatever symbol the app is reading.
+  connect();
+  requestAnimationFrame(loop);
+  refreshAccount();
+  setInterval(refreshAccount, 5000);
+}
+start();
+</script>
+</body>
+</html>
